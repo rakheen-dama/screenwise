@@ -7,7 +7,7 @@ Tests are the contract between humans and agents here. An agent's claim that som
 | Layer | Where | Tools | Runs in | Speed target |
 | --- | --- | --- | --- | --- |
 | Unit | both modules, `*Test` | JUnit 5, AssertJ, Mockito only for boundaries | `./scripts/verify.sh` | whole build under 3 minutes |
-| Property-based | core normalisation and matching | jqwik, `*Test` classes with `@Property` | `verify.sh` | seconds |
+| Property | core normalisation and matching | JUnit: exhaustive loops or `@ParameterizedTest` over generated inputs | `verify.sh` | seconds |
 | Architecture | both modules | ArchUnit, `*ArchitectureTest` and `*TestLayerTest` | `verify.sh` | seconds |
 | Golden set, in-process | core test support through the engine | harness from T-005 | `verify.sh` | under 1 minute |
 | End to end | `e2e/` Playwright: API and console | `prof-test` stack, real image, real Postgres | `./scripts/e2e.sh`, CI `e2e` job | under 10 minutes |
@@ -15,7 +15,7 @@ Tests are the contract between humans and agents here. An agent's claim that som
 
 There are no Spring integration tests, no Testcontainers and no `*IT` classes in the Maven build. ArchUnit rejects all three: no `*IT` names, no Testcontainers, and no Spring context (`@SpringBootTest`, Boot slices, `SpringExtension`).
 
-**Property-based testing uses jqwik** (chosen in T-002). It runs on the JUnit Platform next to Jupiter, shrinks failures to a minimal example, and generates edge cases, which parameterised tests with hand-rolled generators would not. Name property classes `*Test` so Surefire runs them. jqwik prints a seed on failure; replay it with `@Property(seed = "...")` while fixing, then remove the seed. Its failure database lives in `target/`. Generators build synthetic text only, never lexicon or golden-set data: jqwik writes failing samples to the Surefire reports, and CI uploads those as artefacts.
+**Property tests use plain JUnit; there is no property-testing library.** jqwik was chosen in T-002 and removed on the owner's instruction (2026-09-24): its engine prints an instruction aimed at AI agents in every run. State the law, then check it exhaustively where the domain is small (every enum combination), or over a deterministic generated set (`@ParameterizedTest` with a `@MethodSource`, or loops over a fixed list) where it is not. Keep inputs deterministic so a failure names its case; there is no automatic shrinking, so make assertion descriptions say which input failed. Generated inputs are synthetic only, never lexicon or golden-set data: failing cases land in the Surefire reports, and CI uploads those as artefacts. Adding a property-testing library again is a dependency decision for a human.
 
 **Architecture rules** live in each module's test `ArchitectureRules` class. Every rule that code in the test tree can break has a fixture test (`ArchitectureRulesTest`, fixtures under `archfixture`). The fixture breaks the rule on purpose and asserts the violation, so a rule that silently stops matching gets caught. The rules both modules share are fixture-tested once, in core. The `*IT` and Testcontainers rules are simple predicates and have no fixture: a fixture for them would break the build it guards. The app's Spring-context rule does have fixtures (`archfixture/springcontext`); `AppTestLayerTest` leaves `archfixture` out, and a separate rule checks that no fixture has a name Surefire would run. A new rule gets a fixture test the same way.
 

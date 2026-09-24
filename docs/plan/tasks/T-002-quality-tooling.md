@@ -20,7 +20,7 @@ Make the build refuse low-quality code, so reviews can focus on behaviour.
 - Error Prone with NullAway in JSpecify mode, packages `za.co.screenwise`; add `org.jspecify:jspecify`; `@NullMarked` on every package via `package-info.java`.
 - `-Werror` with the existing `-Xlint` set; fix or narrowly suppress with a reason.
 - ArchUnit tests: core has no Spring, JDBC, servlet or HTTP client imports; app feature packages do not reach into each other's internals; no `System.out`, no `java.util.logging`.
-- Choose and add a property-based testing library; record the choice in `testing-strategy.md`.
+- Choose and add a property-based testing library; record the choice in `testing-strategy.md`. (Superseded 2026-09-24: jqwik was removed on the owner's instruction; property tests are plain JUnit.)
 - If a tool does not yet support Java 25, record it in the inbox with a fallback instead of downgrading Java.
 
 ## Acceptance criteria
@@ -42,10 +42,10 @@ Versions checked against Central metadata on 2026-09-24, all properties in the p
   - app: a class in feature `app.<a>` may use from feature `app.<b>` only types in `<b>`'s root package that are not repositories, entities or mappers (by name or `@Repository`).
   - both: no `System.out`/`err`, no `java.util.logging`, every main package `@NullMarked`, and (ADR 0007 wiring, the "integration-test" part of the title) no `*IT` test classes and no Testcontainers.
   - Each rule that test-tree code can break has a companion test. It runs the rule against a small fixture and asserts a violation, so we know the rule can fail. The shared rules are fixture-tested in core. The `*IT` and Testcontainers predicates have no fixture.
-- **Property-based testing: jqwik 1.10.1** (test scope, core). Its database file goes to `target/` via `junit-platform.properties`. First property: `Severity.isAtLeast` is a total order. Record the choice in `testing-strategy.md`.
+- **Superseded 2026-09-24: jqwik removed on the owner's instruction; property tests are plain JUnit.** **Property-based testing: jqwik 1.10.1** (test scope, core). Its database file goes to `target/` via `junit-platform.properties`. First property: `Severity.isAtLeast` is a total order. Record the choice in `testing-strategy.md`.
 - **Proof for criterion 1:** apply each deliberate breakage in turn, run `./scripts/verify.sh`, keep the failure line for the PR, revert.
 - **Also in scope:** T-001 follow-up 4 (Surefire `failIfNoTests`, so a zero-test run cannot let `jacoco:check` skip in silence). T-001 follow-up 1 (`@SpringBootTest`) needs an ADR amendment, so it goes to the inbox.
-- **Risks:** Error Prone or palantir on JDK 25 (needs `jdk.compiler` exports; if a tool fails, inbox with a fallback, never downgrade Java); jqwik against JUnit 6 platform; build time against the 3-minute budget.
+- **Risks:** Error Prone or palantir on JDK 25 (needs `jdk.compiler` exports; if a tool fails, inbox with a fallback, never downgrade Java); jqwik against JUnit 6 platform; build time against the 3-minute budget. (The jqwik risk no longer applies: the library was removed on 2026-09-24.)
 
 ## Follow-ups
 
