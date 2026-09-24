@@ -5,7 +5,6 @@ import java.io.IOException;
 import java.io.Reader;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -42,7 +41,17 @@ public final class GoldenSetLoader {
     private static final Pattern ID = Pattern.compile("GS-(?:[A-Z]{2,4}-)?[0-9]{1,9}");
     private static final Pattern PROFILE = Pattern.compile("[a-z0-9-]{1,32}");
     private static final Set<String> FIELDS = Set.of(
-            "id", "text", "textType", "profile", "expectedVerdict", "expectedCategories", "languages", "tags", "note");
+            "id",
+            "text",
+            "textType",
+            "profile",
+            "expectedVerdict",
+            "expectedCategories",
+            "languages",
+            "localeHint",
+            "tags",
+            "note");
+
     private static final Set<String> CATEGORY_FIELDS = Set.of("category", "target", "minSeverity");
 
     private static final JsonMapper JSON = JsonMapper.builder()
@@ -126,7 +135,18 @@ public final class GoldenSetLoader {
             Verdict verdict = enumValue(node, "expectedVerdict", Verdict.class);
             List<ExpectedCategory> categories = categories(node);
             List<String> languages = languages(node);
+            Optional<String> localeHint = localeHint(node);
             Set<GoldenTag> tags = tags(node);
+            if (itemText != null && textType != null) {
+                // The API's length limit per text type (docs/design/03-api.md, section 4). Exhaustive, so a new type
+                // cannot compile without a limit.
+                int limit = switch (textType) {
+                    case GROUP_NAME -> 100;
+                };
+                if (itemText.codePointCount(0, itemText.length()) > limit) {
+                    problem("text is longer than " + limit + " code points, the " + textType + " limit");
+                }
+            }
             String note = string(node, "note", false);
 
             if (id.isEmpty()
@@ -147,6 +167,7 @@ public final class GoldenSetLoader {
                     verdict,
                     categories,
                     languages,
+                    localeHint,
                     tags,
                     note == null ? "" : note);
         }
@@ -215,7 +236,7 @@ public final class GoldenSetLoader {
                 return null;
             }
             List<ExpectedCategory> categories = new ArrayList<>();
-            Set<Category> seen = EnumSet.noneOf(Category.class);
+            Set<String> seen = new HashSet<>();
             boolean ok = true;
             int index = 0;
             for (JsonNode entry : array) {
@@ -223,8 +244,8 @@ public final class GoldenSetLoader {
                 index++;
                 if (expected == null) {
                     ok = false;
-                } else if (!seen.add(expected.category())) {
-                    problem("expectedCategories lists " + expected.category() + " twice");
+                } else if (!seen.add(expected.category() + "/" + expected.target())) {
+                    problem("expectedCategories lists " + expected.category() + " with the same target twice");
                     ok = false;
                 } else {
                     categories.add(expected);
@@ -292,11 +313,27 @@ public final class GoldenSetLoader {
                 if (!entry.isString()
                         || !LanguageTag.isPrintable(entry.stringValue())
                         || !languages.add(entry.stringValue())) {
-                    problem("languages must be distinct printable language tags");
-                    return null;
+                    languages.clear();
+                    break;
                 }
             }
+            if (languages.isEmpty()) {
+                problem("languages must be one or more distinct printable language tags");
+                return null;
+            }
             return List.copyOf(languages);
+        }
+
+        private Optional<String> localeHint(JsonNode node) {
+            String value = string(node, "localeHint", false);
+            if (value == null) {
+                return Optional.empty();
+            }
+            if (!LanguageTag.isPrintable(value)) {
+                problem("localeHint must be a printable language tag");
+                return Optional.empty();
+            }
+            return Optional.of(value);
         }
 
         private @Nullable Set<GoldenTag> tags(JsonNode node) {

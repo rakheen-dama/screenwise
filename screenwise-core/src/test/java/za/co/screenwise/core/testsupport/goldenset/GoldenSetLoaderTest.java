@@ -63,6 +63,7 @@ class GoldenSetLoaderTest {
                                 Optional.of(TargetGroup.NATIONALITY),
                                 Optional.of(Severity.HIGH))),
                         List.of("en", "zu"),
+                        Optional.empty(),
                         Set.of(GoldenTag.EVASION),
                         "synthetic"));
     }
@@ -72,7 +73,6 @@ class GoldenSetLoaderTest {
         ObjectNode node = valid();
         node.remove("note");
         node.set("expectedCategories", JSON.createArrayNode());
-        node.set("languages", JSON.createArrayNode());
         node.set("tags", JSON.createArrayNode());
         node.put("text", "");
 
@@ -272,18 +272,66 @@ class GoldenSetLoaderTest {
     }
 
     @Test
-    void rejectsTheSameCategoryTwice() {
+    void rejectsTheSameCategoryAndTargetTwice() {
         assertThat(messages(withCategory("{\"category\":\"INSULT\"},{\"category\":\"INSULT\"}")))
-                .containsExactly("expectedCategories lists INSULT twice");
+                .containsExactly("expectedCategories lists INSULT with the same target twice");
+    }
+
+    @Test
+    void oneCategoryMayBeExpectedAgainstTwoTargets() {
+        ObjectNode node = withCategory("{\"category\":\"HATE_SPEECH\",\"target\":\"RACE\"},"
+                + "{\"category\":\"HATE_SPEECH\",\"target\":\"NATIONALITY\"}");
+
+        assertThat(parse(node).entries().getFirst().expectedCategories()).hasSize(2);
+    }
+
+    @Test
+    void groupNamesAreAtMostOneHundredCodePoints() {
+        ObjectNode node = valid();
+        node.put("text", "z".repeat(99) + "\uD835\uDD1F");
+        assertThat(parse(node).problems()).isEmpty();
+
+        node.put("text", "z".repeat(101));
+        assertThat(messages(node)).containsExactly("text is longer than 100 code points, the GROUP_NAME limit");
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"[\"EN\"]", "[\"english\"]", "[\"zzbadword\"]", "[1]", "[\"en\",\"en\"]"})
+    @ValueSource(strings = {"zu", "en-ZA", "und"})
+    void aLocaleHintIsPassedToTheRequest(String hint) {
+        ObjectNode node = valid();
+        node.put("localeHint", hint);
+
+        GoldenItem item = parse(node).entries().getFirst();
+
+        assertThat(item.localeHint()).contains(hint);
+        assertThat(item.request().localeHint()).contains(java.util.Locale.forLanguageTag(hint));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"english", "EN", "zzbadword"})
+    void rejectsAMalformedLocaleHint(String hint) {
+        ObjectNode node = valid();
+        node.put("localeHint", hint);
+
+        assertThat(messages(node)).containsExactly("localeHint must be a printable language tag");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"[]", "[\"EN\"]", "[\"english\"]", "[\"zzbadword\"]", "[1]", "[\"en\",\"en\"]"})
     void rejectsBadLanguages(String languages) {
         ObjectNode node = valid();
         node.set("languages", JSON.readTree(languages));
 
-        assertThat(messages(node)).containsExactly("languages must be distinct printable language tags");
+        assertThat(messages(node)).containsExactly("languages must be one or more distinct printable language tags");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"und", "zxx"})
+    void undeterminedAndNonLinguisticTextHaveTags(String tag) {
+        ObjectNode node = valid();
+        node.set("languages", JSON.readTree("[\"" + tag + "\"]"));
+
+        assertThat(parse(node).problems()).isEmpty();
     }
 
     @ParameterizedTest
@@ -316,9 +364,12 @@ class GoldenSetLoaderTest {
         node.set("languages", JSON.readTree("[\"zzbadword\"]"));
         node.set("tags", JSON.readTree("[\"zzbadword\"]"));
         node.set("expectedCategories", JSON.readTree("[{\"category\":\"zzbadword\",\"zzbadword\":1}]"));
+        node.put("localeHint", "zzbadword");
         node.put("zzbadword", 1);
+        String duplicateKey = "{\"id\":\"GS-1\",\"zzbadword\":1,\"zzbadword\":2}";
 
-        ParseResult<GoldenItem> result = parse(JSON.writeValueAsString(node) + "\n{\"zzbadword\"\n");
+        ParseResult<GoldenItem> result =
+                parse(JSON.writeValueAsString(node) + "\n{\"zzbadword\"\n" + duplicateKey + "\n\"zzbadword\"\n");
 
         assertThat(result.problems())
                 .isNotEmpty()
