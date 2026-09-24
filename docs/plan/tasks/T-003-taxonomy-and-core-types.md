@@ -45,13 +45,22 @@ Types (all JDK-only; no new dependencies):
   - `ReasonCode` enum, one per ordered policy rule in section 10: `RESTRICTED_NAME`, `LEXICON_SEVERE` (both named in section 4), `PAST_DECISION`, `CATEGORY_THRESHOLD`, `UNCERTAIN`. Added as a table to `docs/design/09-policy-profiles.md` so the doc stays true; the list is additive.
   - `Versions(long lexicon, String model, long policy)`: lexicon and policy at least 1, model non-blank.
   - `TextType` enum: `GROUP_NAME` only (section 2: more follow).
-  - `ScreeningRequest(text, textType, Optional<Locale> localeHint, profileName)`: non-null text (length caps are per text type and belong to the API, T-012), non-blank profile name. `toString` redacts the text so an accidental log line cannot leak it.
-  - `ScreeningResult(verdict, double confidence, List<Signal> signals, List<ReasonCode> reasonCodes, versions)`: confidence in [0,1]; lists defensively copied and unmodifiable; BLOCK and REVIEW need at least one reason code (ALLOW may carry one, e.g. following a past decision).
+  - `ScreeningRequest(text, textType, Optional<Locale> localeHint, policyProfile)` (the API's field name): non-null text (length caps are per text type and belong to the API, T-012), non-blank profile name. `toString` redacts the text so an accidental log line cannot leak it.
+  - `ScreeningResult(verdict, double confidence, List<Signal> signals, List<ReasonCode> reasonCodes, versions)`: confidence in [0,1]; lists defensively copied and unmodifiable; reason codes deduplicated and sorted into rule order; BLOCK and REVIEW need at least one reason code (ALLOW may carry one, e.g. following a past decision).
 - Nulls rejected with `NullPointerException` naming the component; values with `IllegalArgumentException` naming the rule. Messages never include screened text.
-- `Optional` as a record component departs from "Optional for return values only" in the coding standard; the accessor is the return value and the alternative (nullable components) is worse. Stated in Javadoc.
+- `Optional` as a record component departed from "Optional for return values only"; the accessor is the return value and the alternative (nullable components) is worse. The coding standard now states this exception.
 
 Tests: one `*Test` per type. Name-pinning tests for every enum (exact order). Boundary tests: score and confidence at `-Double.MIN_VALUE`, 0, 1, `Math.nextUp(1.0)`, NaN, infinities; HATE_SPEECH with and without target; each null component; blank strings; versions at 0 and 1; verdict/reason-code rule for each verdict; defensive copying and unmodifiability; redacted `toString`.
 
 Risks: reason-code names become API contract once T-033 ships; flagged in the PR for a human to eyeball. Over-constraining `ScreeningResult` could fight T-010/T-025; the only cross-field rule is "non-ALLOW needs a reason", which the design implies.
 
 ## Follow-ups
+
+Foreseeable additions to these records, by the task that needs them. Each is additive, and none is T-003's to decide:
+
+1. **T-010: coverage or uncertainty on `ScreeningResult`.** Benign coverage has no category, so it cannot be a `Signal`. Section 3 still lists it among what the engine produces, and rule 5 and replay need it. T-010 should add it as its own component (for example a `double coverage` in [0,1]).
+2. **T-010: spans on `EvidenceRef`.** T-010's lexicon matcher emits "entry id and span", and the data model stores spans. Add a code-point span to the evidence and keep it out of API responses.
+3. **T-025: verified-owner claim on `ScreeningRequest`.** Rule 1 and T-025's third criterion need to know that the client asserted ownership of a restricted name. What counts as a claim is a product decision; raise it in the inbox if the design does not settle it by then.
+4. **T-010: HIGH lexicon hits should use `CATEGORY_THRESHOLD`.** Rule 2 in the skeleton blocks on any HIGH or SEVERE hit. Only SEVERE hits should report `LEXICON_SEVERE`.
+5. **T-011: `Versions` needs lexicon and policy versions of at least 1.** A snapshot built from an empty `lexicon_version` table fails, which is correct. T-011 should either seed version 1 in the first migration or fail at start-up with a clear message.
+6. **T-012 and T-033: ESCALATED is not a core `Verdict`.** It is a deep-review outcome, so the decision store and API need their own type covering it.

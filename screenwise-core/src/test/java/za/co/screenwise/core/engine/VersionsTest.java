@@ -24,6 +24,14 @@ class VersionsTest {
         assertThat(new Versions(1, "none", 1)).isEqualTo(new Versions(1, "none", 1));
     }
 
+    @Test
+    void acceptsTheLargestVersion() {
+        var versions = new Versions(Long.MAX_VALUE, "none", Long.MAX_VALUE);
+
+        assertThat(versions.lexicon()).isEqualTo(Long.MAX_VALUE);
+        assertThat(versions.policy()).isEqualTo(Long.MAX_VALUE);
+    }
+
     @ParameterizedTest
     @ValueSource(longs = {0, -1, Long.MIN_VALUE})
     void rejectsLexiconVersionBelowOne(long lexicon) {

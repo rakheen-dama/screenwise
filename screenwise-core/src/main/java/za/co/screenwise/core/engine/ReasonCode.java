@@ -4,7 +4,8 @@ package za.co.screenwise.core.engine;
  * Why a policy profile reached its verdict, one code per ordered rule. API responses carry these
  * instead of matched terms or rules, so evaders learn nothing about what to change.
  *
- * <p>Constant names are part of the API: rename none of them. New codes are additive.
+ * <p>Constant names are part of the API: rename none of them. New codes are additive. Declaration
+ * order is rule order and {@link ScreeningResult} relies on it; a new code goes where its rule sits.
  *
  * <p>See docs/design/09-policy-profiles.md, "Reason codes".
  */

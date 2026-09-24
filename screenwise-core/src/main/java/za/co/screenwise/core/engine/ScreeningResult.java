@@ -1,5 +1,6 @@
 package za.co.screenwise.core.engine;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 
@@ -11,8 +12,9 @@ import java.util.Objects;
  * @param confidence how sure the policy is of the verdict, in [0, 1]; {@code -0.0} is stored as
  *     {@code 0.0}. Its exact definition belongs to the policy engine (T-025).
  * @param signals every signal the engine produced, in any order
- * @param reasonCodes why, in rule order; never empty for {@link Verdict#BLOCK} or {@link
- *     Verdict#REVIEW}, and may be non-empty for {@link Verdict#ALLOW}
+ * @param reasonCodes why; stored once each in rule order whatever order they arrive in, so clients
+ *     see a stable list. Never empty for {@link Verdict#BLOCK} or {@link Verdict#REVIEW}; may be
+ *     non-empty for {@link Verdict#ALLOW}
  * @param versions lexicon, model and policy versions that produced this result
  * @throws NullPointerException if any component or list element is null
  * @throws IllegalArgumentException if confidence is outside [0, 1] or NaN, or a BLOCK or REVIEW
@@ -25,7 +27,10 @@ public record ScreeningResult(
         Objects.requireNonNull(verdict, "verdict");
         confidence = Checks.unitInterval(confidence, "confidence");
         signals = List.copyOf(Objects.requireNonNull(signals, "signals"));
-        reasonCodes = List.copyOf(Objects.requireNonNull(reasonCodes, "reasonCodes"));
+        // Declaration order of ReasonCode is rule order, so an EnumSet sorts and deduplicates in one step.
+        var distinct = EnumSet.noneOf(ReasonCode.class);
+        distinct.addAll(Objects.requireNonNull(reasonCodes, "reasonCodes"));
+        reasonCodes = List.copyOf(distinct);
         Objects.requireNonNull(versions, "versions");
         if (verdict != Verdict.ALLOW && reasonCodes.isEmpty()) {
             throw new IllegalArgumentException(verdict + " requires at least one reason code");

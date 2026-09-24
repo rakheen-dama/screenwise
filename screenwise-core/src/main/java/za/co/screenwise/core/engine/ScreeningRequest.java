@@ -12,28 +12,29 @@ import java.util.Optional;
  *
  * @param text the text as the client sent it
  * @param textType what kind of text it is
- * @param localeHint the client's guess at the language; adjusts weights, never skips a check
- * @param profileName the policy profile to decide with, never blank
+ * @param localeHint the client's guess at the language; adjusts weights, never skips a check, and
+ *     is never used for case conversion, which always uses {@link Locale#ROOT}
+ * @param policyProfile the policy profile to decide with, never blank
  * @throws NullPointerException if any component is null
- * @throws IllegalArgumentException if {@code profileName} is blank
+ * @throws IllegalArgumentException if {@code policyProfile} is blank
  */
-public record ScreeningRequest(String text, TextType textType, Optional<Locale> localeHint, String profileName) {
+public record ScreeningRequest(String text, TextType textType, Optional<Locale> localeHint, String policyProfile) {
 
     public ScreeningRequest {
         Objects.requireNonNull(text, "text");
         Objects.requireNonNull(textType, "textType");
         Objects.requireNonNull(localeHint, "localeHint");
-        Checks.nonBlank(profileName, "profileName");
+        Checks.nonBlank(policyProfile, "policyProfile");
     }
 
     /** A request without a locale hint. */
-    public ScreeningRequest(String text, TextType textType, String profileName) {
-        this(text, textType, Optional.empty(), profileName);
+    public ScreeningRequest(String text, TextType textType, String policyProfile) {
+        this(text, textType, Optional.empty(), policyProfile);
     }
 
     @Override
     public String toString() {
         return "ScreeningRequest[text=<" + text.codePointCount(0, text.length()) + " code points>, textType="
-                + textType + ", localeHint=" + localeHint + ", profileName=" + profileName + "]";
+                + textType + ", localeHint=" + localeHint + ", policyProfile=" + policyProfile + "]";
     }
 }

@@ -101,11 +101,17 @@ class ScreeningResultTest {
     }
 
     @Test
-    void reasonCodesKeepTheirOrder() {
-        var ordered = Arrays.asList(ReasonCode.values());
-        var result = new ScreeningResult(Verdict.BLOCK, 1.0, List.of(), ordered, VERSIONS);
+    void reasonCodesComeOutOnceEachInRuleOrder() {
+        var shuffled = List.of(
+                ReasonCode.UNCERTAIN,
+                ReasonCode.CATEGORY_THRESHOLD,
+                ReasonCode.RESTRICTED_NAME,
+                ReasonCode.CATEGORY_THRESHOLD,
+                ReasonCode.UNCERTAIN);
+        var result = new ScreeningResult(Verdict.BLOCK, 1.0, List.of(), shuffled, VERSIONS);
 
-        assertThat(result.reasonCodes()).containsExactlyElementsOf(ordered);
+        assertThat(result.reasonCodes())
+                .containsExactly(ReasonCode.RESTRICTED_NAME, ReasonCode.CATEGORY_THRESHOLD, ReasonCode.UNCERTAIN);
     }
 
     @Test

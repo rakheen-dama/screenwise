@@ -81,19 +81,13 @@ class SignalTest {
                 .withMessageContaining("target group");
     }
 
-    @Test
-    void hateSpeechWithATargetGroupIsAccepted() {
-        for (TargetGroup group : TargetGroup.values()) {
-            assertThat(new Signal(
-                                    SignalSource.MODEL,
-                                    Category.HATE_SPEECH,
-                                    Optional.of(group),
-                                    Severity.NONE,
-                                    0.0,
-                                    EVIDENCE)
-                            .targetGroup())
-                    .contains(group);
-        }
+    @ParameterizedTest
+    @EnumSource(TargetGroup.class)
+    void hateSpeechWithATargetGroupIsAccepted(TargetGroup group) {
+        var signal =
+                new Signal(SignalSource.MODEL, Category.HATE_SPEECH, Optional.of(group), Severity.NONE, 0.0, EVIDENCE);
+
+        assertThat(signal.targetGroup()).contains(group);
     }
 
     @ParameterizedTest

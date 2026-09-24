@@ -25,7 +25,7 @@ Rule 5 is what stops the system confidently allowing text it does not understand
 
 **Reason codes**
 
-Each rule that shapes a verdict adds its reason code to the response. BLOCK and REVIEW always carry at least one; ALLOW may carry one when it follows a past decision. New codes are additive.
+Each rule that shapes a verdict adds its reason code to the response, listed once each in rule order. BLOCK and REVIEW always carry at least one; ALLOW may carry one, for example when it follows a past decision. New codes are additive.
 
 | Rule | Reason code |
 | --- | --- |

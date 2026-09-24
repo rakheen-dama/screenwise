@@ -20,7 +20,7 @@ class ScreeningRequestTest {
         assertThat(request.text()).isEqualTo("zzbadword club");
         assertThat(request.textType()).isEqualTo(TextType.GROUP_NAME);
         assertThat(request.localeHint()).contains(zulu);
-        assertThat(request.profileName()).isEqualTo("default");
+        assertThat(request.policyProfile()).isEqualTo("default");
     }
 
     @Test
@@ -47,15 +47,20 @@ class ScreeningRequestTest {
                 .withMessageContaining("localeHint");
         assertThatNullPointerException()
                 .isThrownBy(() -> new ScreeningRequest("club", TextType.GROUP_NAME, Optional.empty(), null))
-                .withMessageContaining("profileName");
+                .withMessageContaining("policyProfile");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"", " ", "\t"})
-    void rejectsBlankProfileName(String profileName) {
+    void rejectsBlankProfileName(String policyProfile) {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new ScreeningRequest("club", TextType.GROUP_NAME, profileName))
-                .withMessageContaining("profileName");
+                .isThrownBy(() -> new ScreeningRequest("club", TextType.GROUP_NAME, policyProfile))
+                .withMessageContaining("policyProfile");
+    }
+
+    @Test
+    void toStringOfEmptyTextCountsZero() {
+        assertThat(new ScreeningRequest("", TextType.GROUP_NAME, "default").toString()).contains("<0 code points>");
     }
 
     @Test
