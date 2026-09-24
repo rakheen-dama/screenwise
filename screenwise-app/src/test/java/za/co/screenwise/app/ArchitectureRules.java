@@ -53,9 +53,8 @@ final class ArchitectureRules {
             .resideInAPackage("org.testcontainers..")
             .because("ADR 0007: no Testcontainers in the Maven build");
 
-    // ADR 0007: no Spring context in unit tests. @BootstrapWith sits on @SpringBootTest and every Boot slice
-    // annotation;
-    // the package ban catches SpringExtension, @ContextConfiguration and @SpringJUnitConfig.
+    // ADR 0007: no Spring context in unit tests. @BootstrapWith sits on @SpringBootTest and on every Boot slice
+    // annotation; the package ban catches SpringExtension, @ContextConfiguration and @MockitoBean.
     static final ArchRule NO_SPRING_CONTEXT_TESTS = noClasses()
             .should()
             .beMetaAnnotatedWith("org.springframework.test.context.BootstrapWith")
@@ -63,6 +62,22 @@ final class ArchitectureRules {
             .dependOnClassesThat()
             .resideInAPackage("org.springframework.test.context..")
             .because("ADR 0007: the Spring context is proven by the prof-test stack starting, not by @SpringBootTest");
+
+    // ExcludeArchFixtures hides archfixture from the rules above, so nothing there may be something Surefire runs.
+    // These are Surefire's default includes.
+    static final ArchRule FIXTURES_NEVER_RUN = classes()
+            .that()
+            .resideInAPackage(APP_ROOT + ".archfixture..")
+            .should()
+            .haveSimpleNameNotStartingWith("Test")
+            .andShould()
+            .haveSimpleNameNotEndingWith("Test")
+            .andShould()
+            .haveSimpleNameNotEndingWith("Tests")
+            .andShould()
+            .haveSimpleNameNotEndingWith("TestCase")
+            .because(
+                    "fixtures break rules on purpose and are excluded from the test-layer checks, so they must never run");
 
     /** Leaves out the fixtures that break rules on purpose, so the rules can run over every other test class. */
     static final class ExcludeArchFixtures implements ImportOption {

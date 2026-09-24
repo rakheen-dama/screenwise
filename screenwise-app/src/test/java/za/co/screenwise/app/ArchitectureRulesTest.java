@@ -2,8 +2,13 @@ package za.co.screenwise.app;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.EvaluationResult;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 /** Proves the app-specific rules fail on fixtures that break them, and only where they should. */
@@ -32,29 +37,36 @@ class ArchitectureRulesTest {
     }
 
     @Test
-    void springContextRuleRejectsSpringBootTestAndSpringExtension() {
+    void springContextRuleRejectsSpringBootTestASliceAndSpringExtension() {
         String details = details(ArchitectureRules.NO_SPRING_CONTEXT_TESTS.evaluate(
                 new ClassFileImporter().importPackages(FIXTURE_ROOT + ".springcontext")));
 
-        assertThat(details).contains("BootContextFixture").contains("SpringExtensionFixture");
+        assertThat(details)
+                .contains("BootContextFixture")
+                .contains("JsonSliceFixture")
+                .contains("SpringExtensionFixture");
     }
 
     @Test
-    void springContextRuleAcceptsPlainTests() {
-        assertThat(ArchitectureRules.NO_SPRING_CONTEXT_TESTS
-                        .evaluate(new ClassFileImporter().importClasses(ArchitectureRulesTest.class))
-                        .hasViolation())
-                .isFalse();
+    void fixturesNeverRunAsTests() {
+        ArchitectureRules.FIXTURES_NEVER_RUN.check(new ClassFileImporter().importPackages(FIXTURE_ROOT));
     }
 
     @Test
-    void fixtureExclusionDropsOnlyTheFixtures() {
-        var classes = new ClassFileImporter()
+    void fixtureExclusionDropsExactlyTheFixtures() {
+        Set<String> all = names(new ClassFileImporter().importPackages(ArchitectureRules.APP_ROOT));
+        Set<String> kept = names(new ClassFileImporter()
                 .withImportOption(new ArchitectureRules.ExcludeArchFixtures())
-                .importPackages(ArchitectureRules.APP_ROOT);
+                .importPackages(ArchitectureRules.APP_ROOT));
 
-        assertThat(classes.containPackage(FIXTURE_ROOT + ".springcontext")).isFalse();
-        assertThat(classes.contain(ArchitectureRulesTest.class)).isTrue();
+        Set<String> dropped = new HashSet<>(all);
+        dropped.removeAll(kept);
+        assertThat(dropped).isNotEmpty().allMatch(name -> name.startsWith(FIXTURE_ROOT + "."));
+        assertThat(kept).noneMatch(name -> name.startsWith(FIXTURE_ROOT + "."));
+    }
+
+    private static Set<String> names(JavaClasses classes) {
+        return classes.stream().map(JavaClass::getName).collect(Collectors.toSet());
     }
 
     private static String details(EvaluationResult result) {
