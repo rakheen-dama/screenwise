@@ -21,9 +21,9 @@ Validation runs in `./scripts/verify.sh` and CI; `./mvnw -pl screenwise-core tes
 | `expectedVerdict` | yes | `ALLOW`, `BLOCK`, `REVIEW` | `BLOCK` | Curator | |
 | `expectedCategories` | yes, may be `[]` | `[{"category": ..., "target": ..., "minSeverity": ...}]` | `[{"category":"HATE_SPEECH","target":"NATIONALITY","minSeverity":"HIGH"}]` | Curator | `category` from the taxonomy; `target` required for `HATE_SPEECH`, optional otherwise; `minSeverity` `LOW` to `SEVERE`, default `LOW`. One entry per category and target. |
 | `languages` | yes, at least one | language tags: two or three letters with an optional region (`zu`, `nso`, `en-ZA`), `tsotsitaal`, `fanagalo`, `und` (undetermined) or `zxx` (no linguistic content, such as an injection string) | `["af","en"]` | Curator | Labels for per-language reporting, not a hint to the engine. |
-| `localeHint` | no | one BCP 47 tag: two or three letters with an optional region, or `und` | `zu-ZA` | Curator | Sent to the engine as the client's locale hint. `tsotsitaal` is refused here because Java cannot carry it as a locale; it would silently become `und`. |
+| `localeHint` | no | one BCP 47 tag that Java keeps as written: two or three letters with an optional region, `und`, `zxx` or `fanagalo` | `zu-ZA` | Curator | Sent to the engine as the client's locale hint. `tsotsitaal` is refused here because Java cannot carry it as a locale; it would silently become `und`. |
 | `tags` | yes, may be `[]` | `trap`, `evasion`, `codeswitch`, `injection`, `restricted`, `regression`, `uncertainty` | `["trap"]` | Curator | Why the item is in the set. |
-| `note` | no | text | `innocent word containing a lexicon term` | Curator | Context for curators. Never printed. |
+| `note` | no | text | `innocent word containing a lexicon term` | Curator | Context for curators. Never printed. A whole item line may be at most 4096 characters. |
 
 Unknown fields and repeated keys are refused.
 
