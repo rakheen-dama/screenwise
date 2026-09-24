@@ -31,6 +31,16 @@ final class ArchitectureRules {
                     "okhttp3..")
             .because("core is pure Java: no Spring, no JDBC, no servlet API and no HTTP client");
 
+    // An allowlist, where CORE_IS_PURE_JAVA is a denylist: a library that rule does not name still fails here.
+    // JSpecify is allowed because its annotations are compile-time only (provided scope).
+    static final ArchRule CORE_DEPENDS_ONLY_ON_THE_JDK = classes()
+            .that()
+            .resideInAPackage("za.co.screenwise.core..")
+            .should()
+            .onlyDependOnClassesThat()
+            .resideInAnyPackage("java..", "org.jspecify.annotations..", "za.co.screenwise.core..")
+            .because("core has no runtime dependency outside the JDK");
+
     static final ArchRule NO_STANDARD_STREAMS = GeneralCodingRules.NO_CLASSES_SHOULD_ACCESS_STANDARD_STREAMS;
 
     // Stricter than GeneralCodingRules.NO_CLASSES_SHOULD_USE_JAVA_UTIL_LOGGING, which only sees logger fields.

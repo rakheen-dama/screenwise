@@ -21,7 +21,11 @@ class VersionsTest {
 
     @Test
     void acceptsTheFirstVersion() {
-        assertThat(new Versions(1, "none", 1)).isEqualTo(new Versions(1, "none", 1));
+        var versions = new Versions(1, "none", 1);
+
+        assertThat(versions.lexicon()).isEqualTo(1);
+        assertThat(versions.model()).isEqualTo("none");
+        assertThat(versions.policy()).isEqualTo(1);
     }
 
     @Test

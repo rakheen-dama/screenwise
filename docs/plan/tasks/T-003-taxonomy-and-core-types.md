@@ -27,10 +27,10 @@ The shared vocabulary of the engine as immutable Java types, so every later task
 
 ## Acceptance criteria
 
-- [x] Types are records, enums or sealed interfaces, immutable, with no dependency outside the JDK. Immutability: `ScreeningResultTest.listsAreCopiedAndUnmodifiable`; JDK-only: `JdkOnlyDependenciesTest` scans main-source imports (proven to fail when its allowlist is narrowed); kept after T-002 because `CORE_IS_PURE_JAVA` is a denylist and this is an allowlist, with compile-time-only JSpecify allowed. Also held by `CoreArchitectureTest`.
+- [x] Types are records, enums or sealed interfaces, immutable, with no dependency outside the JDK. Immutability: `ScreeningResultTest.listsAreCopiedAndUnmodifiable`; JDK-only: ArchUnit allowlist `ArchitectureRules.CORE_DEPENDS_ONLY_ON_THE_JDK` applied in `CoreArchitectureTest`, proven to fail by `ArchitectureRulesTest.jdkOnlyRuleRejectsALibraryTheDenylistDoesNotName` (a fixture the `CORE_IS_PURE_JAVA` denylist lets through).
 - [x] Invalid construction is rejected with specific exceptions; boundary tests cover each rule. `SignalTest`, `ScreeningResultTest`, `ScreeningRequestTest`, `VersionsTest`, `EvidenceRefTest`: NPE naming the component for each null, IAE naming the rule for score/confidence at `-Double.MIN_VALUE`, `nextUp(1.0)`, NaN and infinities, HATE_SPEECH without target, blank strings, versions below 1, BLOCK/REVIEW without a reason code.
 - [x] Enum constants match the design tables exactly; a test pins the names so an accidental rename fails. `CategoryTest`, `TargetGroupTest`, `SeverityTest`, `EnumNamesTest` pin names and order as strings.
-- [x] `./scripts/verify.sh` passes with core coverage gates met. 98 core tests, "All coverage checks have been met".
+- [x] `./scripts/verify.sh` passes with core coverage gates met. 117 core tests, "All coverage checks have been met".
 
 ## Plan
 
@@ -64,3 +64,4 @@ Foreseeable additions to these records, by the task that needs them. Each is add
 4. **T-010: HIGH lexicon hits should use `CATEGORY_THRESHOLD`.** Rule 2 in the skeleton blocks on any HIGH or SEVERE hit. Only SEVERE hits should report `LEXICON_SEVERE`.
 5. **T-011: `Versions` needs lexicon and policy versions of at least 1.** A snapshot built from an empty `lexicon_version` table fails, which is correct. T-011 should either seed version 1 in the first migration or fail at start-up with a clear message.
 6. **T-012 and T-033: ESCALATED is not a core `Verdict`.** It is a deep-review outcome, so the decision store and API need their own type covering it.
+7. **T-012: validate `policyProfile` against the known profiles before building a `ScreeningRequest`.** It is client-supplied and `toString` prints it, so an unknown value should be rejected at the API rather than reach a log line.
