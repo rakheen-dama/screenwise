@@ -7,13 +7,17 @@ Tests are the contract between humans and agents here. An agent's claim that som
 | Layer | Where | Tools | Runs in | Speed target |
 | --- | --- | --- | --- | --- |
 | Unit | both modules, `*Test` | JUnit 5, AssertJ, Mockito only for boundaries | `./scripts/verify.sh` | whole build under 3 minutes |
-| Property-based | core normalisation and matching | jqwik or parameterised generators (chosen in T-002) | `verify.sh` | seconds |
-| Architecture | both modules | ArchUnit | `verify.sh` | seconds |
+| Property-based | core normalisation and matching | jqwik, `*Test` classes with `@Property` | `verify.sh` | seconds |
+| Architecture | both modules | ArchUnit, `*ArchitectureTest` and `*TestLayerTest` | `verify.sh` | seconds |
 | Golden set, in-process | core test support through the engine | harness from T-005 | `verify.sh` | under 1 minute |
 | End to end | `e2e/` Playwright: API and console | `prof-test` stack, real image, real Postgres | `./scripts/e2e.sh`, CI `e2e` job | under 10 minutes |
 | Latency | engine JMH and API load against `prof-test` | T-038 | on demand and at gates | |
 
-There are no Spring integration tests, no Testcontainers and no `*IT` classes in the Maven build.
+There are no Spring integration tests, no Testcontainers and no `*IT` classes in the Maven build. ArchUnit rejects the last two.
+
+**Property-based testing uses jqwik** (chosen in T-002). It runs on the JUnit Platform next to Jupiter, shrinks failures to a minimal example, and generates edge cases, which parameterised tests with hand-rolled generators would not. Name property classes `*Test` so Surefire runs them. jqwik prints a seed on failure; replay it with `@Property(seed = "...")` while fixing, then remove the seed. Its failure database lives in `target/`.
+
+**Architecture rules** live in each module's test `ArchitectureRules` class. Every rule has a fixture test that breaks it on purpose and asserts the violation, so a rule that silently stops matching is caught. Add a rule the same way.
 
 ## What goes where
 
