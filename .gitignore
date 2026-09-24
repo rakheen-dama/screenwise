@@ -20,6 +20,9 @@ logs/
 CLAUDE.local.md
 .claude/settings.local.json
 
+# Local tool state
+.serena/
+
 # Autonomous loop
 .claude-stop
 .claude/worktrees/
