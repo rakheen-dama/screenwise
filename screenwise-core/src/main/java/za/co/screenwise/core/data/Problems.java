@@ -18,10 +18,6 @@ final class Problems {
         this.source = source;
     }
 
-    String source() {
-        return source;
-    }
-
     void add(int line, Optional<String> entryId, String message) {
         found.add(new DataProblem(source, line, entryId, message));
     }

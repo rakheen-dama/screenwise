@@ -28,10 +28,6 @@ final class RowFields {
         return row.line();
     }
 
-    Optional<String> id() {
-        return id;
-    }
-
     void problem(String message) {
         problems.add(row.line(), id, message);
     }

@@ -11,4 +11,4 @@ One folder per source, for example `profanitybench/`. The files use the formats 
 | `target_group` on `HATE_SPEECH` | required | may be empty |
 | Benign vocabulary lines | one token | may be a multi-word phrase |
 
-Every other rule applies, and validation checks these files in `./scripts/verify.sh` like the rest of `data/`. Import scripts write here; humans review rows, give accepted ones a `LEX-` id and complete values, and move them into `../lexicon/`. Candidate and lexicon ids are checked for uniqueness together.
+Any `.csv` here is read as a lexicon candidate and any `.txt` as a benign-vocabulary candidate. Every other rule applies, and validation checks these files in `./scripts/verify.sh` like the rest of `data/`. Import scripts write here; humans review rows, give accepted ones a `LEX-` id and complete values, and move them into `../lexicon/`. Candidate and lexicon ids are checked for uniqueness together.

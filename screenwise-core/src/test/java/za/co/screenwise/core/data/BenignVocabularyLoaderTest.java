@@ -21,7 +21,7 @@ class BenignVocabularyLoaderTest {
     }
 
     private static ParseResult<BenignVocabulary> parseCandidate(String text) throws Exception {
-        return BenignVocabularyLoader.parse(SOURCE, new StringReader(text), LexiconLoader.Origin.CANDIDATE);
+        return BenignVocabularyLoader.parse(SOURCE, new StringReader(text), Origin.CANDIDATE);
     }
 
     private static List<String> messages(String text) throws Exception {
@@ -44,7 +44,7 @@ class BenignVocabularyLoaderTest {
 
     @Test
     void acceptsAByteOrderMarkAndWindowsLineEnds() throws Exception {
-        assertThat(parse("﻿" + HEADER.replace("\n", "\r\n") + "club\r\n")
+        assertThat(parse("\uFEFF" + HEADER.replace("\n", "\r\n") + "club\r\n")
                         .entries()
                         .getFirst()
                         .tokens())

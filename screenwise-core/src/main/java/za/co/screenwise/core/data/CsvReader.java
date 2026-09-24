@@ -18,6 +18,9 @@ final class CsvReader {
     private static final int NONE = -2;
 
     private final Reader in;
+    // Two slots, because they fill at different levels: `raw` holds the character read past a lone CR,
+    // `pending` a normalised character pushed back by readQuoted. One slot let the second overwrite the first.
+    private int raw = NONE;
     private int pending = NONE;
 
     private CsvReader(Reader in) {
@@ -68,7 +71,7 @@ final class CsvReader {
         boolean afterClosingQuote = false;
 
         int c = next();
-        if (c == '﻿') {
+        if (c == '\uFEFF') {
             c = next();
         }
         while (true) {
@@ -98,6 +101,8 @@ final class CsvReader {
             } else if (c == '"') {
                 throw new SyntaxException(line, "quote inside an unquoted field; quote the whole field");
             } else {
+                // Per UTF-16 unit is safe: both halves of a surrogate pair pass through in order, and every decision
+                // here is on ASCII delimiters, which never occur inside a pair.
                 field.append((char) c);
             }
             c = next();
@@ -127,20 +132,28 @@ final class CsvReader {
 
     /** Next character with CRLF and lone CR turned into LF, or -1 at the end. */
     private int next() throws IOException {
-        int c;
-        if (pending == NONE) {
-            c = in.read();
-        } else {
-            c = pending;
+        if (pending != NONE) {
+            int c = pending;
             pending = NONE;
+            return c;
         }
+        int c = readRaw();
         if (c == '\r') {
-            int following = in.read();
+            int following = readRaw();
             if (following != '\n') {
-                pending = following;
+                raw = following;
             }
             return '\n';
         }
         return c;
+    }
+
+    private int readRaw() throws IOException {
+        if (raw != NONE) {
+            int c = raw;
+            raw = NONE;
+            return c;
+        }
+        return in.read();
     }
 }

@@ -41,13 +41,28 @@ class CsvReaderTest {
     }
 
     @Test
+    void aLoneCarriageReturnAfterAClosingQuoteKeepsTheNextCharacter() throws Exception {
+        assertThat(read("\"a\"\rb,c\r")).containsExactly(new Row(1, List.of("a")), new Row(2, List.of("b", "c")));
+    }
+
+    @Test
+    void aLoneCarriageReturnAfterAClosingQuoteBeforeAnotherQuotedField() throws Exception {
+        assertThat(read("\"a\",\"b\"\r\"c\"")).containsExactly(new Row(1, List.of("a", "b")), new Row(2, List.of("c")));
+    }
+
+    @Test
+    void aCrlfAfterAClosingQuoteEndsTheRow() throws Exception {
+        assertThat(read("\"a\"\r\nb")).containsExactly(new Row(1, List.of("a")), new Row(2, List.of("b")));
+    }
+
+    @Test
     void acceptsACarriageReturnAtTheVeryEnd() throws Exception {
         assertThat(read("a\r")).containsExactly(new Row(1, List.of("a")));
     }
 
     @Test
     void stripsAByteOrderMark() throws Exception {
-        assertThat(read("﻿id,term\n")).containsExactly(new Row(1, List.of("id", "term")));
+        assertThat(read("\uFEFFid,term\n")).containsExactly(new Row(1, List.of("id", "term")));
     }
 
     @Test

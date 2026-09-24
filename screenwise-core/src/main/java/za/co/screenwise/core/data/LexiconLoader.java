@@ -51,17 +51,6 @@ public final class LexiconLoader {
     static final Pattern CURATED_ID = Pattern.compile("LEX-" + ID_LANGUAGE + "-[0-9]{1,9}");
     static final Pattern CANDIDATE_ID = Pattern.compile("[A-Z]{2,8}-" + ID_LANGUAGE + "-[0-9]{1,9}");
 
-    /** Where a file lives, which decides the few rules that differ. */
-    enum Origin {
-        /** {@code data/lexicon/} and {@code data/examples/}: every rule applies. */
-        CURATED,
-        /**
-         * {@code data/candidates/}: unreviewed imports. Ids may carry a source prefix other than
-         * LEX, the target group may be empty, and every row must be DRAFT.
-         */
-        CANDIDATE
-    }
-
     private LexiconLoader() {}
 
     /** Parses a curated lexicon file. {@code source} names the file in problems. */

@@ -11,7 +11,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import za.co.screenwise.core.data.LexiconLoader.Origin;
 
 /**
  * Reads a benign vocabulary file (data/benign-vocab/README.md): a comment header, then one token
@@ -55,7 +54,7 @@ public final class BenignVocabularyLoader {
         int number = 0;
         for (String line = lines.readLine(); line != null; line = lines.readLine()) {
             number++;
-            if (number == 1 && line.startsWith("﻿")) {
+            if (number == 1 && line.startsWith("\uFEFF")) {
                 line = line.substring(1);
             }
             if (line.startsWith("#")) {

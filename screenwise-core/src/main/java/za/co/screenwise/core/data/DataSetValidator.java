@@ -5,7 +5,6 @@ import java.io.Reader;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import za.co.screenwise.core.data.LexiconLoader.Origin;
 
 /**
  * Validates a whole {@code data/} tree, one file at a time: each file against the rules for its

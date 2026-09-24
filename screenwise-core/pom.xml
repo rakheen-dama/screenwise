@@ -69,6 +69,12 @@
             <goals>
               <goal>test-jar</goal>
             </goals>
+            <configuration>
+              <!-- Only the shared support; the rest of the test tree includes fixtures that break rules on purpose. -->
+              <includes>
+                <include>za/co/screenwise/core/testsupport/**</include>
+              </includes>
+            </configuration>
           </execution>
         </executions>
       </plugin>

@@ -1,6 +1,6 @@
 # Lexicon files (format confirmed in T-004)
 
-One CSV per language or variety: `en.csv`, `af.csv`, `zu.csv`, `xh.csv`, `tsotsitaal.csv`. UTF-8, a header row exactly as below and in this order, comma-separated. Put double quotes around a field that contains a comma, a quote (written twice: `""`) or a line break. Blank lines are ignored. A synthetic example lives in `../examples/lexicon-synthetic.csv`.
+One CSV per language or variety: `en.csv`, `af.csv`, `zu.csv`, `xh.csv`, `tsotsitaal.csv`. UTF-8, a header row exactly as below and in this order, comma-separated. Put double quotes around a field that contains a comma, a quote (written twice: `""`) or a line break. Empty lines are ignored; a line holding only spaces is reported. A synthetic example lives in `../examples/lexicon-synthetic.csv`.
 
 Validation runs in `./scripts/verify.sh` and in CI (`DataDirectoryValidationTest`). To check your files on their own, run `./mvnw -pl screenwise-core test -Dtest=DataDirectoryValidationTest`. Problems are reported as `file:line: [id] rule` and never repeat the text of a field.
 

@@ -125,6 +125,7 @@ public final class RestrictedNameLoader {
         if (value == null) {
             return null;
         }
+        // LocalDate.parse alone would also accept a signed year such as +2027-01-01.
         if (DATE.matcher(value).matches()) {
             try {
                 return LocalDate.parse(value);

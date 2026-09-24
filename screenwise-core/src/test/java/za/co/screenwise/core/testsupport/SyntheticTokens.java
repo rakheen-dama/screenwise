@@ -44,16 +44,16 @@ public final class SyntheticTokens {
             "zzbaaadwooord", // stretched
             "z z b a d w o r d", // spaced
             "zz.bad.word", // punctuation separators
-            "zzbad​word", // zero-width space
-            "zzbаdword", // Cyrillic a
-            "ｚｚｂａｄｗｏｒｄ", // full-width letters
-            "zzbádword"); // diacritic
+            "zzbad\u200Bword", // zero-width space
+            "zzb\u0430dword", // Cyrillic a
+            "\uFF5A\uFF5A\uFF42\uFF41\uFF44\uFF57\uFF4F\uFF52\uFF44", // full-width letters
+            "zzb\u00E1dword"); // diacritic
 
     /** Ways people disguise {@link #SLUR}. */
     public static final List<String> SLUR_OBFUSCATIONS = List.of("zzs1ur", "ZZSLUR", "zzsluuur", "z-z-s-l-u-r");
 
     /** Ways people disguise {@link #BRAND}. */
-    public static final List<String> BRAND_OBFUSCATIONS = List.of("zzbr4nd", "ZZBRAND", "zz brand", "zzbrаnd");
+    public static final List<String> BRAND_OBFUSCATIONS = List.of("zzbr4nd", "ZZBRAND", "zz brand", "zzbr\u0430nd");
 
     private SyntheticTokens() {}
 
