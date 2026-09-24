@@ -2,7 +2,7 @@
 id: T-005
 title: Golden-set format and metrics harness
 phase: 0
-status: todo
+status: in_progress
 owner: agent
 model: opus
 depends_on: [T-003]
