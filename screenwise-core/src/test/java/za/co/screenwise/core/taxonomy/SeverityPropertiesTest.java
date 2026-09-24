@@ -35,7 +35,7 @@ class SeverityPropertiesTest {
         for (Severity a : ALL) {
             for (Severity b : ALL) {
                 if (a.isAtLeast(b) && b.isAtLeast(a)) {
-                    assertThat(a).isEqualTo(b);
+                    assertThat(a).as("%s <= %s <= %s", a, b, a).isEqualTo(b);
                 }
             }
         }
