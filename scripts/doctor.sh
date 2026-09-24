@@ -10,7 +10,7 @@ fail() { echo "  FAIL $1"; bad=$((bad+1)); }
 echo "screenwise doctor"
 v=$(java -version 2>&1 | grep -oE 'version "[0-9]+' | grep -oE '[0-9]+' || echo 0)
 [[ "${v:-0}" -ge 25 ]] && pass "java $v" || fail "java 25 required (found ${v:-none})"
-if [[ -x ./mvnw ]]; then pass "maven wrapper present"; elif command -v mvn >/dev/null; then pass "mvn on PATH (wrapper arrives with T-001)"; else fail "maven not found"; fi
+if [[ -x ./mvnw ]]; then pass "maven wrapper present"; elif command -v mvn >/dev/null; then pass "mvn on PATH (no ./mvnw: run 'mvn -N wrapper:wrapper')"; else fail "maven not found"; fi
 command -v docker >/dev/null && docker info >/dev/null 2>&1 && pass "docker running" || fail "docker not running"
 docker compose version >/dev/null 2>&1 && pass "docker compose v2" || fail "docker compose v2 missing"
 nv=$(node -v 2>/dev/null | grep -oE '[0-9]+' | head -1 || echo 0)

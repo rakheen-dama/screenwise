@@ -28,7 +28,7 @@ You are building this largely on your own. Humans steer, review, merge and own t
 ./scripts/e2e.sh                    # build image, start prof-test, run Playwright, tear down (request paths, persistence, console, LLM tier)
 ./scripts/e2e.sh --grep @smoke      # quick stack check
 ./scripts/doctor.sh                 # can this machine run the stacks?
-./mvnw -pl screenwise-app -am test  # one module plus what it depends on (use mvn until the wrapper exists)
+./mvnw -pl screenwise-app -am test  # one module plus what it depends on
 ./mvnw -pl screenwise-core test -Dtest=ClassNameTest
 docker compose up --wait            # prof-dev: local Postgres with pg_trgm and vector created at start
 docker compose -f docker-compose.test.yml up --build --wait   # prof-test by hand (scripts/e2e.sh does this for you)
