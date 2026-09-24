@@ -1,0 +1,48 @@
+# Testing strategy
+
+Tests are the contract between humans and agents here. An agent's claim that something works counts only when a test shows it. There are two layers, each fast for what it does (ADR 0007).
+
+## Layers
+
+| Layer | Where | Tools | Runs in | Speed target |
+| --- | --- | --- | --- | --- |
+| Unit | both modules, `*Test` | JUnit 5, AssertJ, Mockito only for boundaries | `./scripts/verify.sh` | whole build under 3 minutes |
+| Property-based | core normalisation and matching | jqwik or parameterised generators (chosen in T-002) | `verify.sh` | seconds |
+| Architecture | both modules | ArchUnit | `verify.sh` | seconds |
+| Golden set, in-process | core test support through the engine | harness from T-005 | `verify.sh` | under 1 minute |
+| End to end | `e2e/` Playwright: API and console | `prof-test` stack, real image, real Postgres | `./scripts/e2e.sh`, CI `e2e` job | under 10 minutes |
+| Latency | engine JMH and API load against `prof-test` | T-038 | on demand and at gates | |
+
+There are no Spring integration tests, no Testcontainers and no `*IT` classes in the Maven build.
+
+## What goes where
+
+**Unit tests** cover everything that can be reasoned about without a process boundary: engine logic, policy rules, application services with repositories and providers behind interfaces (fakes, not mocks of the class under test), controller mapping and validation with MockMvc or `RestTestClient` against faked services, security configuration with a mock user, view models. Anything with a `client_id` in it gets a unit test that the id is passed through.
+
+**End-to-end tests** cover everything that crosses a boundary: migrations apply on an empty database (the stack starts), seed and snapshot loading, hot reload through `LISTEN/NOTIFY`, the async writer under a paused database, authentication and tenant isolation through real HTTP, problem-details bodies, the console flows, the fake deep-review provider, log redaction (the app log is collected), and the golden set through the API once real data exists.
+
+If a behaviour cannot be unit-tested because the boundary is tangled into it, the fix is to untangle the code, not to skip the test.
+
+## Rules
+
+- Test first. The failing test is committed with or before the code that fixes it. For e2e, the spec is committed ahead of the feature with `test.fixme(true, "T-0xx: ...")` and the task removes the fixme.
+- A test must be able to fail: no assertion-free tests, no mocking the class under test, no `Thread.sleep` (use Awaitility in Java, `expect.poll` in Playwright).
+- Deterministic: inject clocks and random sources, fix seeds, no dependence on order. E2e specs that mutate state use unique synthetic terms.
+- Test data uses synthetic tokens only (`zzbadword`, `zzslur`, `zzmild`, `zzbrand`, obfuscations). See `sensitive-content.md`.
+- Coverage gates: core 90% line and 85% branch, app 80% line and 70% branch. Coverage is a floor; reviewers look for missing behaviours.
+- A production bug or reviewer-found defect gets a regression test at the lowest layer that can catch it.
+- Console specs locate elements by label, role or `data-testid`, never CSS classes; templates carry `data-testid` on anything a test needs.
+
+## What must always be covered
+
+- Unicode: empty, 100 code points exactly, 101, surrogate pairs, combining marks, zero-width characters, right-to-left marks, mixed scripts, emoji sequences.
+- Normalisation: idempotence, bounded candidate count, offset map back to the original text.
+- Matching: match modes, allow-phrases, fuzzy limits, the innocent-word traps.
+- Policy: threshold boundaries, rule order, strictest-verdict-wins, the uncertainty rule.
+- Concurrency: snapshot swap during screening; cache invalidation on version change.
+- API (e2e): validation limits, problem details, idempotency, per-client authorisation, no matched terms in any response.
+- Failure (e2e): database paused, provider timeout or malformed output; the system degrades as the design says.
+
+## Golden set
+
+The golden set in `data/golden-set/` is human-curated. The harness reports precision and recall by category and language and fails the build when a metric drops below the committed baseline. It runs in-process in `verify` and, from T-014, through the API against `prof-test`. Agents may add synthetic-token cases for engine mechanics; only humans add real-language cases.

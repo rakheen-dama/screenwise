@@ -1,0 +1,26 @@
+---
+id: T-025
+title: Decision lookup, taxonomy and appeal endpoints
+phase: 1
+status: todo
+owner: agent
+model: opus
+depends_on: [T-024]
+human_gate: false
+design_refs: [docs/design/03-api.md]
+---
+
+## Goal
+
+The remaining Phase 1 endpoints: `GET /v1/decisions/{id}`, `GET /v1/taxonomy`, `POST /v1/decisions/{id}/appeal`.
+
+## Acceptance criteria
+
+- [ ] Decision lookup works before and after the row lands in the database (queue-backed read), scoped to the calling client.
+- [ ] Taxonomy endpoint reflects the enums and is cacheable with an ETag.
+- [ ] Appeals are stored for the Phase 2 queue and are idempotent.
+- [ ] Contract tests and OpenAPI updated.
+
+## Plan
+
+## Follow-ups

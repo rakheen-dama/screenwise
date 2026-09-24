@@ -1,0 +1,19 @@
+# 14. Privacy, security and compliance
+
+Group names often contain personal names, so stored decisions are personal information under POPIA and need a defined purpose, retention period and access controls. This section is a design input, not legal advice; the information officer should confirm the approach.
+
+| Topic | Design position |
+| --- | --- |
+| Purpose | Text is processed and stored only for moderation, audit and improving moderation accuracy |
+| Retention | Original text kept for a fixed period (proposed 12 months), then replaced by a salted hash; signals and verdicts are kept for metrics |
+| Exemplars and training data | Reviewed items kept longer only where needed; personal names masked where they add no signal |
+| Cross-border transfer | Sending text to an offshore LLM is a transfer under POPIA section 72; needs a compliant provider agreement or an in-region model |
+| LLM provider terms | No training on submitted data; zero or short retention at the provider |
+| Client isolation | Every row carries `client_id`; clients never see each other's decisions; exemplar sharing across clients is opt-in |
+| Access control | Roles: reviewer, lexicon editor, legal editor, approver, auditor. The lexicon itself is sensitive and is not exposed by any client API |
+| Audit | Append-only log of lexicon, policy, model and review actions |
+| API security | OAuth2 client credentials, per-client rate limits, request size cap, TLS only |
+
+**Abuse of the service itself.** An attacker can probe the screen endpoint to map what passes. Rate limits, the absence of matched terms in responses, and monitoring for bursts of near-identical inputs from one client reduce this.
+
+**Statutory reporting.** Some content, such as credible threats, may create duties for the client platform. The service flags such items with a reason code; what the client must do with them is the client's legal question.

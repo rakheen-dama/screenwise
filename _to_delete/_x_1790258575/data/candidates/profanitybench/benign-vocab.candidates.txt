@@ -1,0 +1,384 @@
+# kind: WORD
+# languages: en
+# source: ProfanityBench literal translations of mild entries
+# licence: MIT
+# status: candidates, review before use
+afternoon
+again
+albino or white one
+all
+almighty
+ancestors
+animal
+ankle
+ask
+at night
+aunt or older woman
+babble mouth
+baboon
+back
+bake arse
+bald spot
+ball sack
+be lazy
+be lazy idle
+be lazy indolent
+beard
+beautiful one
+bent crooked
+betrayer
+betrothed or engaged woman
+big
+big head
+big large
+bird
+blind person
+bling bling
+blood
+bloody
+blue arse
+boat or ship
+body
+boers
+bomb
+bone
+bottom below
+bowl good
+brain
+breaking a shop
+bride or newlywed woman
+brother
+brother bond member
+brother or friend
+brother-in-law
+brown man
+bud or flower
+buffalo
+bull
+bush fucked
+cannabis leaves or drink
+car
+cat
+cell
+cherry
+chicken
+chivvas
+chop
+church
+collect or grab
+comrade-tsotsi
+cool or good
+cow
+coward
+cowardice
+cramped or rigid
+crazy person
+creator
+damn or oh no
+daughter-in-law
+deaf person
+definitely not
+deprive or deny
+dipper or strict calvinist
+dirtiness
+dirty
+dirty arse
+disabled person
+dog
+dog shit
+donkey
+dorp-dweller
+eagle or vulture
+eh or tag question
+elder brother's wife
+elephant
+emphasis particle
+empty head
+enlightened one
+exclamation
+exclamation of dismay
+exclamation of feeling
+exclamation of surprise
+expert or knowledgeable person
+expression of disbelief
+expression of disgust
+expression of surprise
+face
+fail
+fake hong kong goods
+farmer
+farmers
+fart hole
+fat grease
+father-in-law
+feces
+fed up
+female bovine
+filth
+flat-lander
+fool
+fool or stupid person
+foolish
+friend or chum
+fright
+frying pan
+ghost
+giant
+girl or daughter
+goat
+god
+goddess
+good evening
+good morning
+gossip mouth
+grandfather
+grandmother
+grass widow
+green blue
+gum-hole
+guys or chaps
+guys or the boys
+gyppo
+haggard old woman
+half blood
+half pint
+hangover
+hard arse
+hare
+harmless idiot
+hash or resin
+head
+hello
+help
+hemp
+how are you
+how is it going
+husband's elder brother
+husband's elder brother's wife
+husband's sister
+husband's younger brother
+i don't know
+i thank you
+idiot
+imitation not up to standard
+induna
+informal shop
+informer
+informer or pimp
+insane one
+interjection of surprise
+intoxication or addiction
+it deprives
+it is stingy
+jesus
+johannesburg
+joint
+joint or rolled cigarette
+judas
+just or simply
+korpie
+laborer
+lack of courage in adversity
+ladies' man or player
+lady or wife
+law-breaker
+laziness
+laziness indifference
+lazy
+lazy idle person
+lazy person
+lazy servant
+lazy useless cur
+liberal
+liberalist
+lightning
+lightning or to strike
+line
+lion
+little buck
+little shell
+location or township
+loner
+long play
+lord
+loser
+made to retreat or held back
+maid
+maid or girl
+male vervet monkey
+mamma major
+man-like woman or amazon
+marijuana
+mat
+mattress
+men
+mendicant or poor holy man
+moderate
+money
+monkey
+mother
+mother-in-law
+mouse
+my brother
+my sister
+nice hair styles
+nice or beautiful
+nice or tasty
+night ape
+oath
+oh or filler
+okay or fine
+okay or goodbye
+old man
+old man or father figure
+old or guy
+old widow
+one who betrays
+one who fears
+one who fumbles or gropes
+one who lacks eyes
+one who leads or commands
+one who limps
+one who limps or waddles
+one who sells out
+one who sits on the fence
+one-eyed person
+ouch
+ouch or surprise exclamation
+outside
+parsimonious
+party or fun
+peace
+peewee
+peon or messenger
+pickle guy
+pig
+pig pan
+pig sty
+pigeon or dove
+pity or shame
+play
+play music or drink liquor
+police
+prison
+pulling a string
+puppet
+puppy
+quarter loaf
+rat
+red neck
+rhino
+roofie
+sacred syllable om
+samba
+scared pants
+sell out
+seller
+sharp
+sheep
+shit
+shit or crap
+short one
+shortened surprise exclamation
+simpleton
+sister's husband
+sister-in-law
+sit or stay
+sita and rama
+skate or hobo
+slams
+slap or clap
+small
+small mammal or scolding woman
+smashed or broken
+snake
+soft one
+son-in-law
+soon or in a moment
+spine backbone
+steel rod
+steel roof
+stick-hair
+stingy one
+stingy person
+stupid
+stupid head
+stupid one
+stupid person
+take
+tall boy
+tall one
+thanks dude
+that girl
+that thing
+the blind one
+the bypassed one
+the collaborator or assistant
+the cripple
+the cuckoo or outsider egg
+the deaf one
+the deceiver
+the deformed or bent one
+the depriver
+the disabled one
+the dumb one
+the fool
+the injured or maimed one
+the little stingy one
+the one who deprives
+the parasites
+the seller
+the snitch or informer
+the stingy one
+the stingy ones
+the stupid one
+the widowed one
+the widowed woman
+they are incomplete
+they are stingy
+they deprive
+thin malnourished
+thug or robber
+thug or sharpened one
+thunder
+thunder-ish or damn thing
+tiffy
+timid or apprehensive
+to be skinny
+to be stingy
+to complain
+to deprive
+to fart
+to pinch or steal playfully
+to plan or snitch
+to run away or escape
+to sit with the hands
+to smoke
+train
+traitor
+traitor or rebel
+tree
+trembler
+tycoon or white man
+uncle
+unknown literal
+vervet monkey
+what's happening
+what's up
+white head
+whoonga mixture
+wildcat
+wind hole
+witch
+woman
+work or employment
+work-thief
+worker
+wow
+yes-no
+you are a dog
+you talk too much or meddle
+young boy
+young man
+young woman of marriageable age
+your mother's

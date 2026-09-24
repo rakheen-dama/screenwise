@@ -1,0 +1,35 @@
+# Optional: automatic Claude review on every pull request.
+# To enable: run /install-github-app in Claude Code, add the ANTHROPIC_API_KEY repository
+# secret, then rename this file to claude-review.yml. Check the action's README for the
+# current inputs before enabling; they change between releases.
+name: Claude review
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            Review this pull request for the Screenwise project.
+            Follow .claude/agents/code-reviewer.md exactly, including its output format.
+            Read CLAUDE.md, the task file named in the PR title or branch, and the design
+            sections that task cites. If the change touches the API, authentication,
+            persistence, logging, the LLM tier or dependencies, also apply
+            .claude/agents/security-reviewer.md.
+            Post one consolidated review comment. Do not push commits.

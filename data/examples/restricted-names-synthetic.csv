@@ -1,0 +1,3 @@
+id,name,aliases,list_type,match_rule,qualifiers,exceptions,legal_basis,owner,review_date,status
+RN-0001,zzbrand,zzb,CLIENT_BRAND,CONTAINS_WORD,,zzbrand fan club,synthetic fixture,engineering,2027-01-01,ACTIVE
+RN-0002,zzagency,,IMPERSONATION,CONTAINS_WITH_QUALIFIER,official|support|grants,,synthetic fixture,engineering,2027-01-01,ACTIVE

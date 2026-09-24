@@ -1,0 +1,38 @@
+# 15. Technology stack and deployment
+
+Java 25, Spring Boot 4, Maven and Postgres; the only addition outside that stack is a small offline Python pipeline for model training. Library versions must be checked for Spring Boot 4 compatibility at build time, and versions come from the Spring Boot BOM wherever it manages them.
+
+| Concern | Choice | Notes |
+| --- | --- | --- |
+| Runtime | Java 25, Spring Boot 4 | Virtual threads for the LLM tier's blocking calls |
+| Build | Maven with the wrapper; two modules (ADR 0001) | |
+| Database | Postgres with `pg_trgm` and `pgvector` | Monthly partitions on `decision` |
+| Unicode and confusables | ICU4J | Normaliser and SpoofChecker skeletons |
+| Multi-pattern matching | An Aho-Corasick library, or a small in-house double-array trie | Immutable automaton, swapped atomically on reload |
+| Fuzzy matching | Levenshtein automata for severe terms only | Bounded to edit distance 1 or 2 |
+| Model inference | ONNX Runtime for Java | n-gram model first; transformer later in the same slot |
+| Caching | Caffeine | Decision cache and hot exemplars |
+| LLM integration | Spring AI with the Anthropic provider, behind an interface (ADR 0005) | Structured output with schema validation |
+| Hot reload | Postgres LISTEN/NOTIFY | Lexicon live within minutes of approval |
+| Migrations | Flyway | Lexicon seed data managed separately from schema |
+| Observability | Micrometer, OpenTelemetry | Per-tier latency and per-signal contribution |
+| Training | Python: scikit-learn or fastText, Hugging Face for the transformer | Exports ONNX artefacts to object storage |
+| Admin console | Thymeleaf and HTMX in the same app (ADR 0004) | Role-based access |
+| CI | GitHub Actions | Build, tests, coverage, static analysis, data validation |
+
+**Latency budget for the first call**
+
+| Stage | Budget |
+| --- | --- |
+| Cache lookup | under 1 ms |
+| Normalisation, all candidates | 1 ms |
+| Restricted-name and lexicon matching | 1 to 2 ms |
+| Benign coverage | under 1 ms |
+| n-gram model | under 1 ms |
+| Transformer model, when added | 10 to 20 ms on CPU |
+| Similarity against in-memory exemplars | 2 to 5 ms |
+| Policy evaluation and async decision write | 1 ms |
+
+The decision row is written asynchronously after the response, with a durable queue in front, so database latency never sits on the request path. Deep review and polling read a decision from the queue-backed cache until the row lands.
+
+**Deployment.** The service is stateless apart from its in-memory structures, so it scales horizontally behind a load balancer. Hosting in an SA region keeps first-call data in the country. Two instances minimum; each loads lexicon and model versions at start and on notification.

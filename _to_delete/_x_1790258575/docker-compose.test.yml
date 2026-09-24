@@ -1,0 +1,52 @@
+# prof-test: the end-to-end test stack. Fresh database every run, app built from the working tree,
+# e2e profile (seed data from data/examples, fake deep-review provider, static test credentials).
+# Run through scripts/e2e.sh; or by hand:  docker compose -f docker-compose.test.yml up --build --wait
+# Ports are offset so prof-dev and prof-test can run side by side.
+name: prof-test
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: prof-test-postgres
+    environment:
+      POSTGRES_DB: screenwise
+      POSTGRES_USER: screenwise
+      POSTGRES_PASSWORD: screenwise
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U screenwise -d screenwise && psql -U screenwise -d screenwise -tAc \"select count(*) from pg_extension where extname in ('pg_trgm','vector')\" | grep -q '^2$'"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: screenwise-app:e2e
+    container_name: prof-test-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: e2e
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/screenwise
+      SPRING_DATASOURCE_USERNAME: screenwise
+      SPRING_DATASOURCE_PASSWORD: screenwise
+      SCREENWISE_SEED_PATH: /seed
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+    volumes:
+      - ./data/examples:/seed:ro
+    ports:
+      - "8081:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health/readiness | grep -q '\"UP\"'"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+      start_period: 20s
