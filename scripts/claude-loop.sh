@@ -5,6 +5,10 @@
 # Usage:   ./scripts/claude-loop.sh
 # Stop:    touch .claude-stop        (the loop exits before starting the next task)
 #
+# Output:
+#   logs/<timestamp>-<ID>.json   full transcript of the session
+#   logs/SUMMARY.md              the agent's own closing summary for every task, newest last: read this
+#
 # Environment:
 #   MAX_TASKS        tasks to attempt this run                 (default 5)
 #   MAX_TURNS        turn cap per task session                 (default 250)
@@ -46,6 +50,23 @@ for ((i = 1; i <= MAX_TASKS; i++)); do
     --output-format json >"$log" 2>&1
   code=$?
 
+  # Keep the agent's closing summary where a human will read it.
+  python3 - "$log" "$id" "$model" >>logs/SUMMARY.md <<'PY' || true
+import json, sys, datetime
+raw = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+try:
+    data = json.loads(raw)
+except json.JSONDecodeError:
+    data = []
+items = data if isinstance(data, list) else [data]
+results = [x for x in items if isinstance(x, dict) and x.get("type") == "result"]
+last = results[-1] if results else {}
+text = (last.get("result") or "").strip() or "(no closing summary; see the transcript)"
+print(f"\n## {datetime.datetime.now():%Y-%m-%d %H:%M}  {sys.argv[2]} on {sys.argv[3]}  "
+      f"({last.get('num_turns', '?')} turns, ${last.get('total_cost_usd', 0):.2f})\n")
+print(text)
+PY
+
   # Success means the task moved: it is done on main (merged), or a task branch exists
   # (PR open, or parked as blocked with a draft PR).
   git switch -q main 2>/dev/null && git pull -q --ff-only 2>/dev/null
@@ -64,4 +85,7 @@ for ((i = 1; i <= MAX_TASKS; i++)); do
 done
 
 git switch -q main 2>/dev/null || true
-python3 scripts/tasks.py status
+echo
+echo "================ where things stand ================"
+python3 scripts/tasks.py report
+echo "Agent summaries: logs/SUMMARY.md"

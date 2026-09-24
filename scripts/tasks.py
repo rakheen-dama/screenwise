@@ -7,6 +7,7 @@ Commands:
   show ID             print the task file
   set ID STATUS       change status: todo | in_progress | review | done | blocked
   validate            check ids, fields, dependencies and cycles (exit 1 on error)
+  report              plain-language state for a human: done, waiting for merge, blocked, what needs you
 
 A task is READY when status is todo, owner is agent, every dependency is done,
 and no git branch named task/<ID>-* exists locally or on origin (that means it is in flight).
@@ -172,6 +173,115 @@ def cmd_set(tasks: dict[str, dict], tid: str, status: str) -> int:
     return 0
 
 
+def branch_map() -> dict[str, list[str]]:
+    """task id -> branch names that exist for it (local or origin)."""
+    try:
+        out = subprocess.run(
+            ["git", "branch", "-a", "--list", "*task/*", "--format=%(refname:short)"],
+            cwd=ROOT, capture_output=True, text=True, timeout=15, check=False,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    result: dict[str, list[str]] = {}
+    for line in out.split():
+        m = re.search(r"task/([TH]-\d{3})", line)
+        if m:
+            result.setdefault(m.group(1), []).append(line)
+    return result
+
+
+def branch_status(tid: str) -> str:
+    """Status of the task file on its branch (may differ from the working tree on main)."""
+    for ref in (f"origin/task/{tid}", f"task/{tid}"):
+        try:
+            out = subprocess.run(
+                ["git", "for-each-ref", "--format=%(refname:short)", f"refs/remotes/{ref}-*", f"refs/heads/{ref}-*"],
+                cwd=ROOT, capture_output=True, text=True, timeout=15, check=False,
+            ).stdout.split()
+        except (OSError, subprocess.SubprocessError):
+            return "?"
+        for branch in out:
+            files = subprocess.run(["git", "ls-tree", "--name-only", branch, "docs/plan/tasks/"],
+                                   cwd=ROOT, capture_output=True, text=True, timeout=15, check=False).stdout.split()
+            for f in files:
+                if f.split("/")[-1].startswith(tid):
+                    text = subprocess.run(["git", "show", f"{branch}:{f}"], cwd=ROOT, capture_output=True,
+                                          text=True, timeout=15, check=False).stdout
+                    m = re.search(r"(?m)^status:\s*(\S+)", text)
+                    return m.group(1) if m else "?"
+    return "?"
+
+
+def open_inbox() -> list[str]:
+    path = ROOT / "docs" / "plan" / "HUMAN-INBOX.md"
+    if not path.exists():
+        return []
+    seen_rule, items = False, []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip() == "---":
+            seen_rule = True
+        elif seen_rule and line.startswith("### [OPEN]"):
+            items.append(line[len("### [OPEN] "):].strip())
+    return items
+
+
+def cmd_report(tasks: dict[str, dict]) -> int:
+    branches = branch_map()
+    done_main = [t for t in tasks.values() if t.get("status") == "done"]
+    print(f"DONE ON MAIN ({len(done_main)}):")
+    for t in sorted(done_main, key=lambda r: r["id"]):
+        print(f"  {t['id']}  {t['title']}")
+
+    waiting_merge, blocked, in_flight = [], [], []
+    for tid, t in sorted(tasks.items()):
+        if t.get("status") == "done" or tid not in branches:
+            continue
+        bs = branch_status(tid)
+        if bs == "done":
+            waiting_merge.append(t)
+        elif bs == "blocked" or t.get("status") == "blocked":
+            blocked.append(t)
+        else:
+            in_flight.append((t, bs))
+    print(f"\nFINISHED, WAITING FOR MERGE ({len(waiting_merge)}):  (a PR exists; nothing depending on it can start until merged)")
+    for t in waiting_merge:
+        print(f"  {t['id']}  {t['title']}")
+    print(f"\nBLOCKED ({len(blocked)}):  (draft PR + a question in HUMAN-INBOX.md)")
+    for t in blocked:
+        print(f"  {t['id']}  {t['title']}")
+    if in_flight:
+        print(f"\nIN FLIGHT ({len(in_flight)}):")
+        for t, bs in in_flight:
+            print(f"  {t['id']}  [{bs}]  {t['title']}")
+
+    inbox = open_inbox()
+    print(f"\nOPEN QUESTIONS FOR YOU ({len(inbox)}):")
+    for q in inbox:
+        print(f"  - {q}")
+
+    gates = [t for t in sorted(tasks.values(), key=lambda r: r["id"])
+             if t.get("human_gate") == "true" and t.get("status") != "done"]
+    if gates:
+        print(f"\nNEXT MILESTONE NEEDING YOU:  {gates[0]['id']}  {gates[0]['title']}")
+
+    rdy = ready(tasks)
+    print(f"\nREADY FOR THE LOOP ({len(rdy)}):" + ("" if rdy else "  none"))
+    for t in rdy:
+        print(f"  {t['id']}  ({t.get('model')})  {t['title']}")
+
+    todo = [t for t in tasks.values() if t.get("owner") == "agent" and t.get("status") != "done"]
+    print(f"\nWHAT TO DO NOW:")
+    if waiting_merge:
+        print("  1. Merge the finished PRs above (squash). Then re-run the loop; dependents become ready.")
+    if inbox or blocked:
+        print("  2. Answer the open questions in docs/plan/HUMAN-INBOX.md (change [OPEN] to [ANSWERED]), then `/next-task <ID>` for each blocked task.")
+    if not waiting_merge and not inbox and not blocked and not rdy and todo:
+        print("  Nothing is ready and nothing is waiting for you: check `python3 scripts/tasks.py status` for human-owned tasks on the critical path.")
+    if not todo:
+        print("  All agent tasks are done. Run /phase-gate for the current phase.")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     if len(argv) < 2:
         print(__doc__)
@@ -191,6 +301,8 @@ def main(argv: list[str]) -> int:
         return 1 if errors else 0
     if cmd == "status":
         return cmd_status(tasks)
+    if cmd == "report":
+        return cmd_report(tasks)
     if cmd == "next":
         rdy = ready(tasks)
         if not rdy:

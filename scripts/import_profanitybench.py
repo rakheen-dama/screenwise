@@ -118,7 +118,7 @@ def main(argv: list[str]) -> int:
         n = 0
         counts = collections.Counter()
         with path.open("w", encoding="utf-8", newline="") as fh:
-            w = csv.writer(fh)
+            w = csv.writer(fh, lineterminator="\n")
             w.writerow(header)
             for r in sorted(rs, key=lambda x: (-int(x.get("severity", 0)), x["word"].lower())):
                 term = str(r["word"]).strip().lower()

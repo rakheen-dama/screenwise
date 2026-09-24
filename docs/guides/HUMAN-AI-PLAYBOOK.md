@@ -123,7 +123,7 @@ claude --model opus        # or fable, as the task file says
 ```
 Read the plan it writes into the task file before it codes; interrupt with Esc if the plan is wrong. Afterwards `/clear` or quit; start a new session for the next task. One task per session keeps context clean and quality high.
 
-**Batch autonomous (once you trust the loop).**
+**Batch autonomous (once you trust the loop).** Agents may merge their own PRs, edit `scripts/`, `e2e/` config, the `Dockerfile` and Compose files. They still cannot touch `.github/`, `.claude/`, or `data/` unattended, and hooks and `settings.json` are locked to humans.
 ```bash
 MAX_TASKS=5 ./scripts/claude-loop.sh                 # you merge the PRs
 AUTONOMY=2 MAX_TASKS=8 ./scripts/claude-loop.sh      # agents merge green, reviewed PRs
@@ -138,15 +138,27 @@ claude --worktree T-024 --model opus     # in another terminal: /next-task T-024
 ```
 Two or three at once is the sweet spot; more than that and you become the bottleneck at review. The skeleton tasks T-010 to T-015 run one at a time. After the skeleton gate, good parallel sets: {T-020, T-025, T-030}, then {T-021, T-023, T-024}, then {T-036, T-037}.
 
-### 6.3 Your daily routine (20 to 40 minutes)
+### 6.3 Reading the state in two minutes
 
-1. `claude` then `/status`: one screen of where things stand and what needs you.
+You never need to read branches or transcripts. Three things tell you everything:
+
+```bash
+python3 scripts/tasks.py report      # done, waiting for merge, blocked, questions for you, next milestone, what to do now
+cat logs/SUMMARY.md                  # each agent's closing summary, in order, with cost
+gh pr list                           # the PRs behind "waiting for merge" and "blocked"
+```
+
+`report` is what the loop prints when it stops. The two states that need you are "finished, waiting for merge" (merge it; at autonomy 2 this only happens for `human_gate` tasks or when CI or review was not clean) and "blocked" (answer the inbox item, then `/next-task <ID>`). `docs/plan/PROGRESS.md` is the longer history when you want the reasoning behind a change.
+
+### 6.4 Your daily routine (20 to 40 minutes)
+
+1. `python3 scripts/tasks.py report`: one screen of where things stand and what needs you.
 2. **Inbox first.** Answer `[OPEN]` items in `docs/plan/HUMAN-INBOX.md`, mark them `[ANSWERED]`, commit, then `/next-task <ID>` to resume the blocked task. An unanswered inbox is the most common reason the build stalls.
 3. **PRs.** For each open PR read, in this order: the task's acceptance criteria, the tests, the reviewer verdict in the PR, then the code. Section 7 lists what to look for. Merge, or comment and run `/next-task <ID>` to have the agent address comments on the same branch.
 4. **Feed the loop.** Start the next batch.
 5. **Human tasks.** Nudge H-002 to H-005.
 
-### 6.4 Phase boundaries
+### 6.5 Phase boundaries
 
 - When the last task of a phase merges: `claude --model fable`, then `/phase-gate <n>`. Read the gate report, challenge the evidence, merge to sign off.
 - Then `/plan-phase <n+1>` on Fable. It reads the code as it really is, writes task files and any ADRs, and opens a plan PR. **Review this PR harder than any code PR**: task boundaries, acceptance criteria and dependencies decide the quality of everything that follows. Merge to approve, and the loop has work again.
