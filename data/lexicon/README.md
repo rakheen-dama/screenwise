@@ -1,19 +1,34 @@
-# Lexicon files (draft format, confirmed in T-004)
+# Lexicon files (format confirmed in T-004)
 
-One CSV per language or variety: `en.csv`, `af.csv`, `zu.csv`, `xh.csv`, `tsotsitaal.csv`. UTF-8, header row, comma-separated, double quotes around fields containing commas.
+One CSV per language or variety: `en.csv`, `af.csv`, `zu.csv`, `xh.csv`, `tsotsitaal.csv`. UTF-8, a header row exactly as below and in this order, comma-separated. Put double quotes around a field that contains a comma, a quote (written twice: `""`) or a line break. Blank lines are ignored. A synthetic example lives in `../examples/lexicon-synthetic.csv`.
 
-| Column | Required | Values | Notes |
-| --- | --- | --- | --- |
-| `id` | yes | `LEX-<lang>-<number>` | Stable for life; never reused |
-| `term` | yes | text | Canonical spelling, lower case |
-| `variants` | no | `\|`-separated | Known alternative spellings; obfuscations are handled by normalisation, do not list them |
-| `languages` | yes | `\|`-separated BCP 47 codes | A term offensive in several languages lists them all |
-| `category` | yes | see `docs/design/07-taxonomy.md` 8.1 | |
-| `target_group` | if HATE_SPEECH | 8.2 | |
-| `severity` | yes | LOW, MEDIUM, HIGH, SEVERE | |
-| `match_mode` | yes | WHOLE_WORD, PREFIX, STEM, ANYWHERE | STEM for roots inside agglutinated forms |
-| `fuzzy_tolerance` | yes | 0, 1, 2 | 0 for short terms; 1 or 2 only for long SEVERE or HIGH terms |
-| `allow_phrases` | no | `\|`-separated | Innocent contexts that contain the term |
-| `status` | yes | DRAFT, ACTIVE, RETIRED | |
-| `provenance` | yes | text | Who supplied it, when, source if any |
-| `notes` | no | text | Context for reviewers |
+Validation runs in `./scripts/verify.sh` and in CI (`DataDirectoryValidationTest`). To check your files on their own, run `./mvnw -pl screenwise-core test -Dtest=DataDirectoryValidationTest`. Problems are reported as `file:line: [id] rule` and never repeat the text of a field.
+
+## Columns
+
+"Who fills" says who must supply the value. **Curator** means the linguist or native-speaker consultant adding the row. **Reviewer** means the second person, who approves it.
+
+| Column | Required | Values | Example | Who fills | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `id` | yes | `LEX-<lang>-<number>` | `LEX-zu-0042` | Curator | Stable for life, never reused. Unique across every lexicon file. `<lang>` is the file's language code. |
+| `term` | yes | text, lower case | `zzbadword` | Curator | Canonical spelling. May contain spaces for a multi-word term. |
+| `variants` | no | `\|`-separated, lower case | `zzbadwerd\|zzbadwurd` | Curator | Known alternative spellings. Leave obfuscations (`zzb4dw0rd`) out: normalisation handles those. |
+| `languages` | yes | `\|`-separated language tags | `zu\|xh` | Curator | A term offensive in several languages lists them all. Use a BCP 47 tag (`en`, `en-ZA`, `nso`). A variety with no code uses its lower-case name (`tsotsitaal`, `fanagalo`). |
+| `category` | yes | one of `docs/design/07-taxonomy.md` 8.1 | `PROFANITY` | Curator | Upper case, exactly as in the taxonomy. |
+| `target_group` | if `category` is `HATE_SPEECH` | one of 8.2 | `RACE` | Curator | May also be set for other categories where it adds meaning, e.g. `GENDER` on a threat. |
+| `severity` | yes | `LOW`, `MEDIUM`, `HIGH`, `SEVERE` | `HIGH` | Curator, confirmed by Reviewer | `NONE` is not allowed in the lexicon. |
+| `match_mode` | yes | `WHOLE_WORD`, `PREFIX`, `STEM`, `ANYWHERE` | `WHOLE_WORD` | Curator | `STEM` for roots inside agglutinated forms. |
+| `fuzzy_tolerance` | yes | `0`, `1`, `2` | `0` | Curator | Edit distance allowed. Use `0` unless the term is HIGH or SEVERE **and** every spelling is long: `1` needs at least 6 characters, `2` at least 10. Short fuzzy terms would block innocent words. |
+| `allow_phrases` | no | `\|`-separated | `zzbadword lime` | Curator | Innocent contexts that contain the term. Each phrase must contain the term or one of its variants (any case). |
+| `status` | yes | `DRAFT`, `ACTIVE`, `RETIRED` | `ACTIVE` | Reviewer sets `ACTIVE` | Only `ACTIVE` rows are screened. `RETIRED` rows stay in the file so their id is never reused. |
+| `provenance` | yes | text | `consultant zu-2, 2026-10-02, interview` | Curator | Who supplied it, when, and the source, if any. |
+| `notes` | no | text | `reclaimed in some communities` | Anyone | Context for reviewers. |
+
+## Rules validation enforces
+
+- The header is exactly the columns above, in order, and every row has 13 fields.
+- No field starts or ends with a space. No `|` list has an empty item (`a||b`, or a trailing `|`).
+- Enum columns use one of the listed values exactly, in upper case.
+- Ids match the pattern and are unique across all lexicon files, candidates included.
+- `term` and `variants` are lower case.
+- The fuzzy tolerance, target group and allow-phrase rules in the table.
