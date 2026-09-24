@@ -42,7 +42,8 @@ class DataDirectoryValidationTest {
                                 .map(DataProblem::toString)
                                 .collect(Collectors.joining("\n")))
                 .isEmpty();
-        // Guards against a walk that silently finds nothing.
+        // Guards against a walk that silently finds nothing. The curated folders are allowed to be empty: they stay
+        // empty until humans deliver H-002 to H-004, and examples/ always holds one file of each kind.
         assertThat(counts)
                 .containsKeys(DataFileKind.LEXICON, DataFileKind.RESTRICTED_NAMES, DataFileKind.BENIGN_VOCABULARY);
     }
