@@ -2,7 +2,7 @@
 id: T-004
 title: Data file formats, loaders, validation and synthetic fixtures
 phase: 0
-status: in_progress
+status: done
 owner: agent
 model: opus
 depends_on: [T-003]
@@ -28,10 +28,10 @@ Run this task in an interactive session, not the headless loop: it edits files u
 
 ## Acceptance criteria
 
-- [ ] Example files load; each validation rule has a failing-case test.
-- [ ] Error messages identify file, line and entry id, and contain no term text (tested).
-- [ ] `data/*/README.md` documents every field with an example and states which fields humans must fill.
-- [ ] CI runs data validation as part of `verify`.
+- [x] Example files load; each validation rule has a failing-case test. (`DataDirectoryValidationTest.theExampleFilesLoadForTheEngine`; one test per rule in `LexiconLoaderTest`, `RestrictedNameLoaderTest`, `BenignVocabularyLoaderTest`, `DataSetValidatorTest`, `CsvReaderTest`.)
+- [x] Error messages identify file, line and entry id, and contain no term text (tested). (`problemsNameFileLineAndId`, `aMalformedIdIsNotRepeatedInTheProblem`, and the jqwik `ProblemMessagesPropertiesTest`, shown to fail when a message echoes a value.)
+- [x] `data/*/README.md` documents every field with an example and states which fields humans must fill. (`lexicon/`, `restricted-names/`, `benign-vocab/`, new `candidates/`; golden set is T-005's.)
+- [x] CI runs data validation as part of `verify`. (`DataDirectoryValidationTest` walks all of `data/` in the core Surefire run; shown to fail on a planted bad file with id-only output.)
 
 ## Plan
 
@@ -52,3 +52,12 @@ Tests: one failing-case test per rule; a jqwik property that no problem message 
 Risks: the candidates files are real content, so validation output must stay id-only (tested); a rule too strict for the candidates would turn the build red, so the rules were checked against counts from those files first (all rows pass except multi-word benign phrases, handled above).
 
 ## Follow-ups
+
+Proposed; none blocks this task.
+
+1. **Report benign tokens that are also lexicon terms** (the benign-vocab README promised it; left out as a cross-dataset check). Best done in T-024, where the vocabulary is merged; report by token line and entry id only.
+2. **Make the fuzzy length limits configurable** (6 and 10 code points are constants on `LexiconLoader`). T-022 already says "a configured length"; it should read these constants rather than repeat them.
+3. **App tests use the core test-jar** when they first need the synthetic fixtures (T-010/T-011): add `screenwise-core` with `<type>test-jar</type>`, `test` scope.
+4. **233 of the 379 benign-vocabulary candidates are multi-word phrases.** Reviewers must split them before moving rows into `benign-vocab/`, which accepts one token per line. Human work, recorded here and in the PR.
+5. **Per-field size limit in `CsvReader`** before the Phase 2 importer reads files from outside the repository (security-reviewer nit; today the files are in the repository and written by humans).
+6. **`<lang>` in a lexicon id is not checked against the row's `languages`.** It is guidance only. Add the rule if curators want it.

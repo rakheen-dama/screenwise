@@ -2,6 +2,16 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-24: T-004 data formats, loaders and validation
+
+- New package `core.data`: an in-house RFC 4180 `CsvReader` (core stays JDK only), value types `LexiconEntry`, `RestrictedName`, `BenignVocabulary` and their enums, and loaders with `parse` (every valid row plus every `DataProblem`) and `load` (throws on any problem, returns ACTIVE rows only). `DataFileKind` classifies every path under `data/`; `DataSetValidator` applies the per-file rules and the cross-file duplicate-id rule.
+- `DataDirectoryValidationTest` walks the real `data/` tree in `verify`, so CI fails on bad data. All 13 candidate CSVs (1,316 DRAFT rows) and the candidate vocabulary pass.
+- **No field value ever reaches a message.** Problems name file, line, id and rule. An id is printed only if it passes its format's strict pattern; the language part of an id is a closed shape, so a term cannot hide in one (security review). A jqwik property drives a synthetic marker through every column, and it fails when a message echoes a value. `toString` on the value types shows the id only.
+- **Format decisions for human approval in the PR:** `tsotsitaal` and `fanagalo` as language names (they have no BCP 47 code); candidate ids `<SOURCE>-<lang>-<n>`; fuzzy tolerance 1 needs 6 or more code points, 2 needs 10 or more, both only for HIGH or SEVERE; exact header order; no padded fields or empty list items; qualifiers only with `CONTAINS_WITH_QUALIFIER`; exceptions and allow-phrases must contain their name or term; candidate vocabulary may hold phrases, curated vocabulary may not.
+- Allow-phrases and exceptions stay `List<String>` on their entry, so there is no separate `LexiconException` type (the task named one).
+- Also closed T-002 follow-up 7: ArchUnit `NO_FILE_SYSTEM` bans `java.nio.file` and `java.io.File*` in core, with fixtures. The synthetic fixtures (`SyntheticTokens`) ship in a core test-jar holding `testsupport` only.
+- Trap: the code review found that a lone CR after a closing quote dropped the next character. The CR lookahead and the quote pushback now use separate slots, and regression tests cover it. Write non-ASCII test data as `\u` escapes: an editing tool turned escapes into invisible literals.
+
 ## 2026-09-24: T-003 taxonomy and core value types
 
 - `taxonomy`: `Category` (12) and `TargetGroup` (9), in design-table order; `Category.requiresTargetGroup()` is the single source for the HATE_SPEECH rule.
