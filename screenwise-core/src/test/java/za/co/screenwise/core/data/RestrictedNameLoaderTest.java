@@ -90,9 +90,15 @@ class RestrictedNameLoaderTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"RN-", "RN-x1", "rn-1", "RN-zz-1", "LEX-zz-1"})
+    @ValueSource(strings = {"RN-", "RN-x1", "rn-1", "RN-zz-1", "LEX-zz-1", "RN-zzbrand-1"})
     void rejectsAMalformedId(String id) throws Exception {
         assertThat(messages(VALID.with("id", id))).containsExactly("id must look like RN-<number>");
+    }
+
+    @Test
+    void aMalformedIdIsNotRepeatedInTheProblem() throws Exception {
+        assertThat(parse(VALID.with("id", "RN-zzbrand-1")).problems().getFirst().toString())
+                .doesNotContain("zzbrand");
     }
 
     @Test

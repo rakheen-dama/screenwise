@@ -10,7 +10,7 @@ Validation runs in `./scripts/verify.sh` and in CI (`DataDirectoryValidationTest
 
 | Column | Required | Values | Example | Who fills | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `id` | yes | `LEX-<lang>-<number>` | `LEX-zu-0042` | Curator | Stable for life, never reused. Unique across every lexicon file. `<lang>` is the file's language code. |
+| `id` | yes | `LEX-<lang>-<number>` | `LEX-zu-0042` | Curator | Stable for life, never reused. Unique across every lexicon file. `<lang>` is a two- or three-letter code with an optional region (`zu`, `nso`, `en-ZA`), or `tsotsitaal` or `fanagalo`. `<number>` is 1 to 9 digits. Ids appear in validation messages, so they have no room for free text. |
 | `term` | yes | text, lower case | `zzbadword` | Curator | Canonical spelling. May contain spaces for a multi-word term. |
 | `variants` | no | `\|`-separated, lower case | `zzbadwerd\|zzbadwurd` | Curator | Known alternative spellings. Leave obfuscations (`zzb4dw0rd`) out: normalisation handles those. |
 | `languages` | yes | `\|`-separated language tags | `zu\|xh` | Curator | A term offensive in several languages lists them all. Use a BCP 47 tag (`en`, `en-ZA`, `nso`). A variety with no code uses its lower-case name (`tsotsitaal`, `fanagalo`). |

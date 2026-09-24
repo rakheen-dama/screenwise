@@ -8,8 +8,8 @@ import java.util.regex.Pattern;
 /** Collects the problems found in one file. */
 final class Problems {
 
-    // Ids end in a number; anything else in the id column is not repeated in a problem.
-    private static final Pattern SAFE_ID = Pattern.compile("[A-Z][A-Z0-9]*(?:-[A-Za-z0-9]+)*-[0-9]+");
+    /** Longer ids are refused before any pattern runs on them. */
+    static final int MAX_ID_LENGTH = 64;
 
     private final String source;
     private final List<DataProblem> found = new ArrayList<>();
@@ -38,8 +38,15 @@ final class Problems {
         return found;
     }
 
-    /** Returns {@code candidate} if it is shaped like an id and so safe to repeat in a message. */
-    static Optional<String> safeId(String candidate) {
-        return SAFE_ID.matcher(candidate).matches() ? Optional.of(candidate) : Optional.empty();
+    /**
+     * Returns {@code candidate} if it is a well-formed id under the file's own id pattern, and so
+     * safe to repeat in a message. The patterns leave no room for free text, so a term typed into
+     * the id column is never printed.
+     */
+    static Optional<String> safeId(String candidate, Pattern idPattern) {
+        return candidate.length() <= MAX_ID_LENGTH
+                        && idPattern.matcher(candidate).matches()
+                ? Optional.of(candidate)
+                : Optional.empty();
     }
 }

@@ -10,7 +10,7 @@ Validation runs in `./scripts/verify.sh` and in CI; run `./mvnw -pl screenwise-c
 
 | Column | Required | Values | Example | Who fills | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `id` | yes | `RN-<number>` | `RN-0007` | Legal | Stable for life, never reused, unique. |
+| `id` | yes | `RN-<number>` | `RN-0007` | Legal | Stable for life, never reused, unique. 1 to 9 digits. |
 | `name` | yes | text | `zzagency` | Legal | As commonly written; case does not matter for matching. |
 | `aliases` | no | `\|`-separated | `zza\|zz agency` | Legal | Abbreviations, former names. |
 | `list_type` | yes | `IMPERSONATION`, `STATUTORY`, `PROTECTED_MARK`, `CLIENT_BRAND` | `IMPERSONATION` | Legal | |

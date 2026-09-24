@@ -2,6 +2,7 @@ package za.co.screenwise.core.data;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import za.co.screenwise.core.data.CsvReader.Row;
 
@@ -16,11 +17,11 @@ final class RowFields {
     private final Problems problems;
     private final Optional<String> id;
 
-    RowFields(List<String> header, Row row, Problems problems) {
+    RowFields(List<String> header, Row row, Pattern idPattern, Problems problems) {
         this.header = header;
         this.row = row;
         this.problems = problems;
-        this.id = Problems.safeId(row.fields().getFirst());
+        this.id = Problems.safeId(row.fields().getFirst(), idPattern);
     }
 
     int line() {

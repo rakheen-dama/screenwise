@@ -200,21 +200,57 @@ class LexiconLoaderTest {
     // --- ids
 
     @ParameterizedTest
-    @ValueSource(strings = {"LEX-zz", "lex-zz-1", "LEX-ZZ-1", "LEX-zz-x1", "PB-zz-1", "LEX-z-1"})
+    @ValueSource(
+            strings = {
+                "LEX-zz",
+                "lex-zz-1",
+                "LEX-ZZ-1",
+                "LEX-zz-x1",
+                "PB-zz-1",
+                "LEX-z-1",
+                "LEX-zzbadword-1",
+                "LEX-en-za-1"
+            })
     void rejectsAMalformedCuratedId(String id) throws Exception {
         assertThat(messages(parse(VALID.with("id", id)))).containsExactly("id must look like LEX-<lang>-<number>");
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"LEX-zz-1", "LEX-en-ZA-0012", "LEX-tsotsitaal-7"})
+    @ValueSource(strings = {"LEX-zz-1", "LEX-nso-3", "LEX-en-ZA-0012", "LEX-tsotsitaal-7", "LEX-fanagalo-1"})
     void acceptsCuratedIds(String id) throws Exception {
         assertThat(parse(VALID.with("id", id)).problems()).isEmpty();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"zzbadword", "LEX-zzbadword-1", "ZZBADWORD-1", "RN-zzbadword-1"})
+    void aMalformedIdIsNotRepeatedInTheProblem(String id) throws Exception {
+        DataProblem problem = parse(VALID.with("id", id)).problems().getFirst();
+
+        assertThat(problem.entryId()).isEmpty();
+        assertThat(problem.toString()).doesNotContainIgnoringCase("zzbadword");
+    }
+
     @Test
-    void aMalformedIdIsNotRepeatedInTheProblem() throws Exception {
-        assertThat(parse(VALID.with("id", "zzbadword")).problems().getFirst().entryId())
+    void aMalformedIdIsNotRepeatedEvenOnARowWithTooFewFields() throws Exception {
+        String text = VALID.text() + "LEX-zzbadword-1,x\n";
+
+        assertThat(LexiconLoader.parse(SOURCE, new StringReader(text))
+                        .problems()
+                        .getFirst()
+                        .entryId())
                 .isEmpty();
+    }
+
+    @Test
+    void refusesAnOverlongIdBeforeMatchingIt() throws Exception {
+        String id = "LEX-zz" + "-1".repeat(10_000);
+
+        ParseResult<LexiconEntry> result = parse(VALID.with("id", id));
+
+        assertThat(result.problems())
+                .extracting(DataProblem::message)
+                .containsExactly("id must look like LEX-<lang>-<number>");
+        assertThat(result.problems().getFirst().entryId()).isEmpty();
     }
 
     @Test
@@ -368,7 +404,7 @@ class LexiconLoaderTest {
 
     @Test
     void candidatesStillRejectAMalformedId() throws Exception {
-        assertThat(messages(parseCandidate(VALID.with("id", "pb-en-1").with("status", "DRAFT"))))
+        assertThat(messages(parseCandidate(VALID.with("id", "PB-zzbadword-1").with("status", "DRAFT"))))
                 .containsExactly("id must look like <SOURCE>-<lang>-<number>");
     }
 

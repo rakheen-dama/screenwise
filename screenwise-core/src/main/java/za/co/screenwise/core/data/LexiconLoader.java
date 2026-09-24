@@ -42,10 +42,14 @@ public final class LexiconLoader {
     /** Shortest spelling, in code points, that may carry fuzzy tolerance 2. */
     public static final int MIN_LENGTH_FOR_TOLERANCE_2 = 10;
 
-    private static final String LANGUAGE = "[a-z]{2,}(?:-[A-Za-z0-9]+)*";
-    private static final Pattern LANGUAGE_TAG = Pattern.compile(LANGUAGE);
-    private static final Pattern CURATED_ID = Pattern.compile("LEX-" + LANGUAGE + "-[0-9]+");
-    private static final Pattern CANDIDATE_ID = Pattern.compile("[A-Z][A-Z0-9]*-" + LANGUAGE + "-[0-9]+");
+    // The languages column is never printed, so any tag-shaped value is accepted there.
+    private static final Pattern LANGUAGE_TAG = Pattern.compile("[a-z]{2,}(?:-[A-Za-z0-9]+)*");
+
+    // Ids are printed in problems, so the language part is closed: a two- or three-letter code, an optional region,
+    // or one of the named varieties. No free text fits, so no term can hide in a well-formed id.
+    private static final String ID_LANGUAGE = "(?:[a-z]{2,3}(?:-[A-Z]{2})?|tsotsitaal|fanagalo)";
+    static final Pattern CURATED_ID = Pattern.compile("LEX-" + ID_LANGUAGE + "-[0-9]{1,9}");
+    static final Pattern CANDIDATE_ID = Pattern.compile("[A-Z]{2,8}-" + ID_LANGUAGE + "-[0-9]{1,9}");
 
     /** Where a file lives, which decides the few rules that differ. */
     enum Origin {
@@ -84,9 +88,10 @@ public final class LexiconLoader {
     static ParseResult<LexiconEntry> parse(String source, Reader in, Origin origin, IdRegistry ids) throws IOException {
         Problems problems = new Problems(source);
         List<LexiconEntry> entries = new ArrayList<>();
-        for (CsvReader.Row row : CsvTable.dataRows(in, COLUMNS, problems)) {
+        Pattern idPattern = origin == Origin.CURATED ? CURATED_ID : CANDIDATE_ID;
+        for (CsvReader.Row row : CsvTable.dataRows(in, COLUMNS, idPattern, problems)) {
             int before = problems.count();
-            RowFields fields = new RowFields(COLUMNS, row, problems);
+            RowFields fields = new RowFields(COLUMNS, row, idPattern, problems);
             LexiconEntry entry = entry(fields, origin, ids, source);
             if (entry != null && problems.count() == before) {
                 entries.add(entry);
@@ -175,7 +180,8 @@ public final class LexiconLoader {
 
     private static void checkId(RowFields f, String id, Origin origin, IdRegistry ids, String source) {
         boolean curated = origin == Origin.CURATED;
-        if (!(curated ? CURATED_ID : CANDIDATE_ID).matcher(id).matches()) {
+        if (id.length() > Problems.MAX_ID_LENGTH
+                || !(curated ? CURATED_ID : CANDIDATE_ID).matcher(id).matches()) {
             f.problem(curated ? "id must look like LEX-<lang>-<number>" : "id must look like <SOURCE>-<lang>-<number>");
             return;
         }

@@ -14,8 +14,9 @@ import net.jqwik.api.Provide;
 /**
  * Whatever lands in whichever columns, no problem message, exception message or {@code toString}
  * contains it. Each generated value carries a marker, the synthetic token {@code zzbadword} plus
- * random letters, which occurs in no rule text or column name. Ids are the exception: a well-formed
- * id is how problems point at a row.
+ * random letters, which occurs in no rule text or column name. That holds for the id column too:
+ * id patterns leave no room for free text, so an id-shaped value carrying a term is malformed and
+ * never printed.
  */
 class ProblemMessagesPropertiesTest {
 
@@ -26,7 +27,7 @@ class ProblemMessagesPropertiesTest {
             @ForAll("shapes") int shape) {
         CsvFixture fixture = LexiconLoaderTest.VALID;
         for (String column : columns) {
-            fixture = fixture.with(column, shaped(marker, shape, column));
+            fixture = fixture.with(column, shaped(marker, shape));
         }
         String text = fixture.textWithSecondRow(fixture.value("id"));
 
@@ -40,7 +41,7 @@ class ProblemMessagesPropertiesTest {
             @ForAll("shapes") int shape) {
         CsvFixture fixture = RestrictedNameLoaderTest.VALID;
         for (String column : columns) {
-            fixture = fixture.with(column, shaped(marker, shape, column));
+            fixture = fixture.with(column, shaped(marker, shape));
         }
         String text = fixture.textWithSecondRow(fixture.value("id"));
 
@@ -49,7 +50,7 @@ class ProblemMessagesPropertiesTest {
 
     @Property
     void vocabularyProblemsNeverContainTokenText(@ForAll("markers") String marker, @ForAll("shapes") int shape) {
-        String line = shaped(marker, shape, "token");
+        String line = shaped(marker, shape);
         String text = "# kind: " + line + "\n# languages: " + line + "\n# source: s\n# licence: l\n" + line + "\n"
                 + line + "\n";
 
@@ -86,14 +87,8 @@ class ProblemMessagesPropertiesTest {
         }
     }
 
-    /**
-     * The marker as a plain value, padded, upper-cased, as a list, inside a phrase, or shaped like an
-     * id. A well-formed id is printed by design, so the id column never gets the id shape.
-     */
-    private static String shaped(String marker, int shape, String column) {
-        if (column.equals("id") && shape == 5) {
-            return marker;
-        }
+    /** The marker as a plain value, padded, upper-cased, as a list, inside a phrase, or inside something id-shaped. */
+    private static String shaped(String marker, int shape) {
         return switch (shape) {
             case 0 -> marker;
             case 1 -> " " + marker;
@@ -101,7 +96,8 @@ class ProblemMessagesPropertiesTest {
             case 3 -> marker + "|" + marker;
             case 4 -> "lime " + marker + " pickle";
             case 5 -> "LEX-" + marker + "-1";
-            default -> "RN-" + marker;
+            case 6 -> "RN-" + marker + "-1";
+            default -> marker.toUpperCase(Locale.ROOT) + "-1";
         };
     }
 
@@ -116,7 +112,7 @@ class ProblemMessagesPropertiesTest {
 
     @Provide
     Arbitrary<Integer> shapes() {
-        return Arbitraries.integers().between(0, 6);
+        return Arbitraries.integers().between(0, 7);
     }
 
     @Provide

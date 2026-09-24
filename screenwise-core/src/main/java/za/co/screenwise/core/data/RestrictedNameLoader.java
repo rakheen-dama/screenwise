@@ -30,7 +30,7 @@ public final class RestrictedNameLoader {
             "review_date",
             "status");
 
-    private static final Pattern ID = Pattern.compile("RN-[0-9]+");
+    static final Pattern ID = Pattern.compile("RN-[0-9]{1,9}");
     private static final Pattern DATE = Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}");
 
     private RestrictedNameLoader() {}
@@ -59,9 +59,9 @@ public final class RestrictedNameLoader {
     static ParseResult<RestrictedName> parse(String source, Reader in, IdRegistry ids) throws IOException {
         Problems problems = new Problems(source);
         List<RestrictedName> entries = new ArrayList<>();
-        for (CsvReader.Row row : CsvTable.dataRows(in, COLUMNS, problems)) {
+        for (CsvReader.Row row : CsvTable.dataRows(in, COLUMNS, ID, problems)) {
             int before = problems.count();
-            RestrictedName entry = entry(new RowFields(COLUMNS, row, problems), ids, source);
+            RestrictedName entry = entry(new RowFields(COLUMNS, row, ID, problems), ids, source);
             if (entry != null && problems.count() == before) {
                 entries.add(entry);
             }
@@ -72,7 +72,7 @@ public final class RestrictedNameLoader {
     private static @Nullable RestrictedName entry(RowFields f, IdRegistry ids, String source) {
         String id = f.text("id", true);
         if (id != null) {
-            if (!ID.matcher(id).matches()) {
+            if (id.length() > Problems.MAX_ID_LENGTH || !ID.matcher(id).matches()) {
                 f.problem("id must look like RN-<number>");
             } else {
                 String earlier = ids.register(id, source, f.line());
