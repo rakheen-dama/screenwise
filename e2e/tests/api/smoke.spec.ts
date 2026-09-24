@@ -7,7 +7,11 @@ test.describe("smoke @smoke", () => {
     expect(live.status()).toBe(200);
     const ready = await request.get("/actuator/health/readiness");
     expect(ready.status()).toBe(200);
-    expect((await ready.json()).status).toBe("UP");
+    const readiness = await ready.json();
+    expect(readiness.status).toBe("UP");
+    // T-006: readiness includes the Postgres extension check (details shown in the e2e profile).
+    expect(readiness.components["db-extensions"].status).toBe("UP");
+    expect(readiness.components["db-extensions"].details.extensions).toEqual(["pg_trgm", "vector"]);
   });
 
   test("info exposes the snapshot versions (T-011)", async ({ request }) => {
