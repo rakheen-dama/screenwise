@@ -26,7 +26,7 @@ Make the build refuse low-quality code, so reviews can focus on behaviour.
 ## Acceptance criteria
 
 - [x] A deliberately mis-formatted file, a nullable dereference, a Spring import in core and a compiler warning each fail `./scripts/verify.sh` (show this in the PR, then remove the examples). *The four failure lines are in the PR description. The permanent guard is `ArchitectureRulesTest` in each module, which proves the rules fail on fixtures.*
-- [x] `./scripts/verify.sh` passes and CI is green.
+- [x] `./scripts/verify.sh` passes and CI is green. *CI `build` (the required check) is green on PR #8. `e2e` stays red until T-014 commits `e2e/package-lock.json` (T-001 follow-up 5); it is not yet required.*
 - [x] Full gate runs in under 3 minutes on a laptop at this stage. *About 15 s from `clean`.*
 
 ## Plan
@@ -57,3 +57,4 @@ Proposed; none blocks this task.
 4. **`--strict-checksums` in `.mvn/maven.config`** (security-reviewer). Right now artefact checksum mismatches only warn. `.mvn/` is protected from agent edits, so a human makes this one-line change.
 5. **Spotless warns about `sun.misc.Unsafe`** (`ModuleHelper`, spotless-lib 4.10.2) on JDK 25. The build is unaffected; the warning is noise until a Spotless release drops that call. Watch Dependabot bumps.
 6. **Advisory scan in CI** (T-001 follow-up 6) should cover the build-time tools this task added: the Spotless formatter and the Error Prone and NullAway processor paths, which Dependabot may not track.
+7. **File-I/O ban in core, for T-004** (CodeRabbit on PR #8). `screenwise-core/CLAUDE.md` forbids file I/O outside loader classes that take a `Reader` or `InputStream`, and no ArchUnit rule enforces this yet. When T-004 adds the loaders, it should add a rule banning `java.nio.file`, `java.io.File*` and similar outside those loader classes, plus a fixture test.
