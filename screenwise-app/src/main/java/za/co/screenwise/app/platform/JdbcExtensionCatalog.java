@@ -5,6 +5,7 @@ import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
+/** Reads {@code pg_extension} through {@link JdbcClient} with a bound {@code IN} list. */
 @Component
 class JdbcExtensionCatalog implements ExtensionCatalog {
 

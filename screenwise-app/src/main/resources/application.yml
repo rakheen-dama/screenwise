@@ -1,8 +1,9 @@
 spring:
   application:
     name: screenwise
-  # No default datasource: without SPRING_DATASOURCE_URL, USERNAME and PASSWORD the app fails to
-  # start rather than guessing a database. prof-dev values are in docs/runbook/prerequisites.md.
+  # No default datasource: without SPRING_DATASOURCE_URL the app fails to start rather than guess a
+  # database; wrong credentials show as readiness DOWN. prof-dev values: docs/runbook/prerequisites.md.
+  # Health details stay hidden outside the e2e profile: they would reveal database state.
   threads:
     virtual:
       enabled: true

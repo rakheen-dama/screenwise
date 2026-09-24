@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
@@ -58,13 +59,15 @@ class DbExtensionsHealthIndicatorTest {
     }
 
     @Test
-    void downWhenTheCatalogCannotBeQueried() {
+    void downWithoutTheDriverMessageWhenTheCatalogCannotBeQueried() {
         ExtensionCatalog failing = names -> {
-            throw new IllegalStateException("connection refused");
+            throw new IllegalStateException("Connection to db-host:5432 refused");
         };
 
         Health health = new DbExtensionsHealthIndicator(failing).health();
 
         assertThat(health.getStatus()).isEqualTo(Status.DOWN);
+        // Driver messages name hosts and users; they must not reach a health response.
+        assertThat(health.getDetails()).containsExactly(Map.entry("error", "query failed"));
     }
 }

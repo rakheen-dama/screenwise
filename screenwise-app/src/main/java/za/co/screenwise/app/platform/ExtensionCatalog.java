@@ -7,7 +7,8 @@ import java.util.Set;
 interface ExtensionCatalog {
 
     /**
-     * Returns the subset of {@code names} that are installed. Never null; empty when none are.
+     * Returns the subset of {@code names} that are installed. {@code names} must not be empty.
+     * Never returns null; the result is empty when none are installed.
      * Throws an unchecked exception when the database cannot be queried.
      */
     Set<String> installed(Collection<String> names);
