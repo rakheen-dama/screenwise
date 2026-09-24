@@ -18,8 +18,7 @@ jobs:
     timeout-minutes: 30
     steps:
       # Actions are pinned to commit SHAs, not tags: a tag is mutable, and both jobs
-      # run PR-authored code. Dependabot keeps these current and updates the trailing
-      # comment. When you change a SHA, change its comment to match.
+      # run PR-authored code. When you change a SHA, change its trailing comment to match.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Both jobs execute PR-authored code (Maven plugins, test code), which could

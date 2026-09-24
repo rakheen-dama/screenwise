@@ -44,11 +44,15 @@
       authenticator or security constraint yet - but the authenticated API and admin console are
       coming, and this is the task that sets the baseline.
 
-      Dependabot does NOT track this property: no <dependency> element in these POMs declares
-      Tomcat, so nothing links the property to an artifact. That makes this comment load-bearing.
-      DELETE this property once the Boot parent's managed tomcat.version is 11.0.25 or higher,
-      otherwise a stale override will eventually hold Tomcat BELOW what Boot ships. Check with
+      DELETE this property once the Boot parent's managed tomcat.version is greater than or equal
+      to the version pinned here, and not before: while Boot still ships something older, removing
+      it downgrades Tomcat. Stating the rule against "the version pinned here" rather than a fixed
+      number keeps it correct if the pin moves again. Check with
       ./mvnw -pl screenwise-app -am dependency:tree | grep tomcat-embed-core
+
+      Nothing watches this property automatically, so a later Tomcat advisory would pass in silence
+      while this override held us on a by-then-vulnerable version. Until an advisory scan runs in
+      CI, re-checking it is a human's job when Boot moves.
     -->
     <tomcat.version>11.0.26</tomcat.version>
 
