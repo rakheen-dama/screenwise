@@ -6,7 +6,8 @@
 
   <!--
     Spring Boot's BOM manages most dependency and plugin versions; only add an explicit
-    version when the BOM does not manage it, and then only as a property below.
+    version when the BOM does not manage it, or when a security advisory forces overriding
+    a version it does manage, and then only as a property below, documented at the override.
   -->
   <parent>
     <groupId>org.springframework.boot</groupId>

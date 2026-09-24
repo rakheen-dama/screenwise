@@ -1,6 +1,6 @@
 # 15. Technology stack and deployment
 
-Java 25, Spring Boot 4, Maven and Postgres; the only addition outside that stack is a small offline Python pipeline for model training. Library versions must be checked for Spring Boot 4 compatibility at build time, and versions come from the Spring Boot BOM wherever it manages them.
+Java 25, Spring Boot 4, Maven and Postgres; the only addition outside that stack is a small offline Python pipeline for model training. Library versions must be checked for Spring Boot 4 compatibility at build time, and versions come from the Spring Boot BOM wherever it manages them. The one reason to override a version the BOM manages is a security advisory against what Boot ships; an override is a property in the parent POM, carries the advisory and the condition for removing it, and goes as soon as Boot catches up.
 
 | Concern | Choice | Notes |
 | --- | --- | --- |
