@@ -22,6 +22,18 @@
 
   <dependencies>
     <!-- Keep this list short. Any new runtime dependency in core needs an ADR. -->
+
+    <!--
+      Nullness annotations for NullAway (T-002). Provided scope: they matter at compile time only,
+      nothing reads them at run time, so core gains no runtime dependency. The app already has
+      JSpecify through Spring.
+    -->
+    <dependency>
+      <groupId>org.jspecify</groupId>
+      <artifactId>jspecify</artifactId>
+      <scope>provided</scope>
+    </dependency>
+
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>
@@ -30,6 +42,16 @@
     <dependency>
       <groupId>org.assertj</groupId>
       <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.tngtech.archunit</groupId>
+      <artifactId>archunit-junit5</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>net.jqwik</groupId>
+      <artifactId>jqwik</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>
