@@ -49,4 +49,4 @@ If a behaviour cannot be unit-tested because the boundary is tangled into it, th
 
 ## Golden set
 
-The golden set in `data/golden-set/` is human-curated. The harness reports precision and recall by category and language and fails the build when a metric drops below the committed baseline. It runs in-process in `verify` and, from T-014, through the API against `prof-test`. Agents may add synthetic-token cases for engine mechanics; only humans add real-language cases.
+The golden set in `data/golden-set/` is human-curated. The harness (`core.testsupport.goldenset`, T-005) reports precision, recall and F1 by category and language, and resolution, false-allow and false-block rates by language, and fails the build when a metric crosses a limit in the committed baseline. The synthetic examples are gated by exact match (`assertNoMismatches`) instead. `HttpScreener` runs the same items against a base URL. It runs in-process in `verify` and, from T-014, through the API against `prof-test`. Agents may add synthetic-token cases for engine mechanics; only humans add real-language cases.
