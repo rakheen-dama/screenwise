@@ -64,6 +64,14 @@ class ScreeningRequestTest {
     }
 
     @Test
+    void toStringCountsCombiningAndZeroWidthMarksAsCodePoints() {
+        // "e" + combining acute (U+0301) + zero-width space (U+200B) + "x": four code points.
+        var request = new ScreeningRequest("e\u0301\u200Bx", TextType.GROUP_NAME, "default");
+
+        assertThat(request.toString()).contains("<4 code points>");
+    }
+
+    @Test
     void toStringNeverContainsTheText() {
         var request = new ScreeningRequest("zzslur 😀 club", TextType.GROUP_NAME, "strict");
 
