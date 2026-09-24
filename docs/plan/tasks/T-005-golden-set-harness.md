@@ -65,6 +65,22 @@ Test support, package `za.co.screenwise.core.testsupport.goldenset`, published i
 - **In `verify`:** `DataDirectoryValidationTest` validates every golden-set file and the baseline. The synthetic items run through a stub screener in the harness tests; the real engine run arrives in T-010/T-026.
 - **Dependency:** Jackson 3 (`tools.jackson.core:jackson-databind`, from the Boot BOM), core **test** scope only; core main stays JDK only.
 
+**Amended after the architect's review (PROCEED_WITH_CHANGES):**
+
+1. **Counting:** one outcome per item and category. *Matched* means any finding satisfies the category, the target if given, and severity at least `minSeverity`. Expected and matched is a TP; expected and not matched is an FN; not expected but a finding of that category exists is an FP. A severity shortfall is therefore an FN only.
+2. **Verdict metrics:** `falseAllowRate` = observed ALLOW whose expected verdict is not ALLOW, over observed ALLOW. `falseBlockRate` works the same way for BLOCK. These, `resolution` and the confusion matrix live on `category = ALL` rows only. `verdictAccuracy` is dropped. Precision, recall and F1 live on category rows.
+3. **Languages:** at least one is required. `und` (undetermined) and `zxx` (no linguistic content) cover the rest. The synthetic example is fixed to match (a format change, for human approval).
+4. **`expectedCategories`** is unique on (category, target).
+5. **`Observed`** carries `Optional<Versions>`. The report prints the versions seen and flags more than one.
+6. **`HttpScreener`:** filters severity NONE, takes an optional bearer token, and fails with the item id and the status.
+7. **Baseline:** `DataFileKind.GOLDEN_SET_BASELINE` covers `golden-set/baseline.json`. The file has `"version": 1`. Each entry has exactly one of `minimum` or `maximum`, compared inclusively after rounding to 4 decimal places.
+8. **Exact-match gate:** `mismatches()` and `assertNoMismatches()` gate `data/examples` by exact match; `data/golden-set` is gated by the baseline.
+9. **Reuse:** `GoldenItem` has a public constructor, and `findDataDirectory()` moves to test support as `DataDirectory.find()`.
+10. **Length cap:** GROUP_NAME text is at most 100 code points, as at the API.
+11. **Leak test:** covers every field and shape, including unknown fields and duplicate keys.
+12. **`localeHint`:** an optional field, passed to the request.
+13. **HTTP entry point:** the base-URL runner is not wired into `scripts/e2e.sh` here. That is a T-014 follow-up, because a Maven run against a live URL needs a decision under ADR 0007. The tag vocabulary (`uncertainty` added) goes to the inbox as product-owned.
+
 Risks: text leaking through Jackson exceptions or the report (tested); metric definitions humans disagree with (documented in the README, for review in the PR).
 
 ## Follow-ups
