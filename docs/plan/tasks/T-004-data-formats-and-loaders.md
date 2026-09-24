@@ -60,4 +60,5 @@ Proposed; none blocks this task.
 3. **App tests use the core test-jar** when they first need the synthetic fixtures (T-010/T-011): add `screenwise-core` with `<type>test-jar</type>`, `test` scope.
 4. **233 of the 379 benign-vocabulary candidates are multi-word phrases.** Reviewers must split them before moving rows into `benign-vocab/`, which accepts one token per line. Human work, recorded here and in the PR.
 5. **Per-field size limit in `CsvReader`** before the Phase 2 importer reads files from outside the repository (security-reviewer nit; today the files are in the repository and written by humans).
-6. **`<lang>` in a lexicon id is not checked against the row's `languages`.** It is guidance only. Add the rule if curators want it.
+6. **Close the candidate id prefix and id language codes to fixed lists** (security-reviewer nit). Today a short term typed in capitals as a candidate prefix (`<TERM>-zu-1`), or a three-letter term as the language part, would form a well-formed id and be printed. Only `PB` exists today, so a closed list would cost a code change per new import source.
+7. **`<lang>` in a lexicon id is not checked against the row's `languages`.** It is guidance only. Add the rule if curators want it.
