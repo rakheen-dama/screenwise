@@ -2,7 +2,7 @@
 id: T-004
 title: Data file formats, loaders, validation and synthetic fixtures
 phase: 0
-status: todo
+status: in_progress
 owner: agent
 model: opus
 depends_on: [T-003]
