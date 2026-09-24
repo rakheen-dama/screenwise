@@ -2,7 +2,7 @@
 id: T-001
 title: Prove the build, add the Maven wrapper, resolve versions, get CI green
 phase: 0
-status: todo
+status: in_progress
 owner: agent
 model: opus
 depends_on: [H-001]
