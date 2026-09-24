@@ -46,9 +46,12 @@ public final class DataSetValidator {
                 List.of(new DataProblem(
                         relativePath, 0, Optional.empty(), "not a recognised data file; see data/README.md"));
             // Golden sets are the T-005 harness's to validate.
-            case GOLDEN_SET, DOCUMENTATION, IGNORED -> List.of();
+            case GOLDEN_SET, GOLDEN_SET_BASELINE, DOCUMENTATION, IGNORED -> List.of();
         };
-        if (kind != DataFileKind.GOLDEN_SET && kind != DataFileKind.DOCUMENTATION && kind != DataFileKind.IGNORED) {
+        if (kind != DataFileKind.GOLDEN_SET
+                && kind != DataFileKind.GOLDEN_SET_BASELINE
+                && kind != DataFileKind.DOCUMENTATION
+                && kind != DataFileKind.IGNORED) {
             filesChecked++;
         }
         problems.addAll(found);

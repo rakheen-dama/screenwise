@@ -45,11 +45,9 @@ public final class LexiconLoader {
     // The languages column is never printed, so any tag-shaped value is accepted there.
     private static final Pattern LANGUAGE_TAG = Pattern.compile("[a-z]{2,}(?:-[A-Za-z0-9]+)*");
 
-    // Ids are printed in problems, so the language part is closed: a two- or three-letter code, an optional region,
-    // or one of the named varieties. No free text fits, so no term can hide in a well-formed id.
-    private static final String ID_LANGUAGE = "(?:[a-z]{2,3}(?:-[A-Z]{2})?|tsotsitaal|fanagalo)";
-    static final Pattern CURATED_ID = Pattern.compile("LEX-" + ID_LANGUAGE + "-[0-9]{1,9}");
-    static final Pattern CANDIDATE_ID = Pattern.compile("[A-Z]{2,8}-" + ID_LANGUAGE + "-[0-9]{1,9}");
+    // Ids are printed in problems, so their language part has the closed printable shape: no term can hide in one.
+    static final Pattern CURATED_ID = Pattern.compile("LEX-" + LanguageTag.SHAPE + "-[0-9]{1,9}");
+    static final Pattern CANDIDATE_ID = Pattern.compile("[A-Z]{2,8}-" + LanguageTag.SHAPE + "-[0-9]{1,9}");
 
     private LexiconLoader() {}
 
