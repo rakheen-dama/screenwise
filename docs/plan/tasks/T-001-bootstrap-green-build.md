@@ -32,11 +32,47 @@ Run this task in an interactive session: it may need to edit `.github/`, which a
 
 ## Acceptance criteria
 
-- [ ] `./scripts/verify.sh` passes locally on JDK 25 using `./mvnw`.
+- [x] `./scripts/verify.sh` passes locally on JDK 25 using `./mvnw`. Proven twice: in the working tree, and from a fresh `git clone` of this branch (`mvnw` mode 755, Maven 3.9.16 fetched by the wrapper).
 - [ ] CI check `build` is green on the PR.
-- [ ] Every version in the POMs is a current stable release; the VERSION NOTE comment in the parent POM is removed.
-- [ ] `PROGRESS.md` records the versions chosen and anything surprising about Spring Boot 4.
+- [x] Every version in the POMs is a current stable release; the VERSION NOTE comment in the parent POM is removed. `versions:display-parent-updates`, `display-plugin-updates` and `display-property-updates` report nothing stale except `4.2.0-M2`, a milestone.
+- [x] `PROGRESS.md` records the versions chosen and anything surprising about Spring Boot 4.
 
 ## Plan
 
+Environment checked first: JDK 25.0.1 (Corretto), Maven 3.9.9, Maven Central reachable.
+
+**Versions resolved against Central metadata (not guessed):**
+
+| What | Was | Now | Why |
+| --- | --- | --- | --- |
+| Maven (wrapper) | none | 3.9.16 | latest 3.9.x; wrapper generated with `wrapper:3.3.4` |
+| `spring-boot-starter-parent` | 4.0.0 | 4.1.1 | latest stable 4.x (4.2.0-M2 is a milestone, not stable) |
+| `jacoco-maven-plugin` | 0.8.14 | 0.8.15 | latest release; 0.8.14+ supports Java 25 class files |
+
+**Steps**
+
+1. Generate the wrapper with `-Dtype=only-script` so no `maven-wrapper.jar` binary lands in the repository; the script fetches the pinned distribution.
+2. Bump the parent POM to Spring Boot 4.1.1 and JaCoCo 0.8.15; delete the VERSION NOTE comment.
+3. Run `./scripts/verify.sh` and fix every real failure: starter artifact names under Boot 4, plugin configuration, `-Xlint:all` warnings on JDK 25. No check is skipped or weakened to get green.
+4. Cross-check with `versions:display-parent-updates`, `display-plugin-updates`, `display-property-updates` that nothing else is stale.
+5. Update `.github/workflows/ci.yml` action majors (Dependabot already flags checkout v7, setup-java v6, setup-node v7, upload-artifact v7); verify each tag exists before pinning.
+6. Update `README.md` / `CLAUDE.md` command lines that say `mvn` where `./mvnw` now exists.
+7. Gate, `code-reviewer`, PR, watch CI. The `e2e` job is expected to fail until T-014; only `build` must be green.
+
+**No tests are added.** This task changes build configuration only; the existing `SeverityTest` is the thing that proves the toolchain compiles and runs tests. Acceptance is "`verify.sh` green locally and `build` green in CI", which is itself the evidence.
+
+**Risks**
+
+- Spring Boot 4.1 may rename starters again relative to the 4.0 scaffold (`spring-boot-starter-webmvc`). Resolution failure will say so plainly.
+- `-Xlint:all` with `showWarnings` on JDK 25 can surface warnings from generated or Spring-annotated code; fix the code, do not silence the lint.
+- JaCoCo needs to instrument Java 25 bytecode; if 0.8.15 cannot, that is a blocker for a human, not a reason to drop the coverage gate.
+- `screenwise-app/src/test/.../ScreenwiseApplicationTests` is a `@SpringBootTest`, which the root `CLAUDE.md` and ADR 0007 forbid ("no Spring integration tests"). Scaffold contradiction; recorded under Follow-ups rather than silently deleted.
+
 ## Follow-ups
+
+Proposed tasks; none of these is fixed here, and none blocks a green `build`.
+
+1. **`ScreenwiseApplicationTests` is a `@SpringBootTest`, which the architecture forbids.** The root `CLAUDE.md` says "no Spring integration tests" and ADR 0007 puts everything that crosses a process boundary behind a Playwright spec. The scaffold nevertheless ships a `contextLoads()` test. It passes in about 2 seconds with no Docker, and right now it is the only thing proving the Spring context assembles under Boot 4.1.1, so deleting it inside a task called "prove the build" would remove evidence rather than add it. **T-002 owns the call**: either write the ArchUnit rule with a named, justified exemption for this one smoke test, or delete the test and let `e2e/`'s stack start-up be the proof. Deciding it here would pre-empt T-002 and needs an ADR amendment either way.
+2. **Mockito self-attaches a Java agent at test time.** `spring-boot-starter-test` pulls in Mockito, which dynamically loads `byte-buddy-agent`; the JDK already warns that "dynamic loading of agents will be disallowed by default in a future release". Harmless on JDK 25, a build break on some later JDK. Fix is to declare Mockito as a `-javaagent` on Surefire's `argLine`, which has to compose with JaCoCo's `argLine` rather than overwrite it. Belongs with T-002's build hardening. Falls away entirely if follow-up 1 removes the only Spring test.
+3. **`Dockerfile` still shells out to `mvn`, not `./mvnw`.** Fine inside the `maven:3.9-eclipse-temurin-25` base image, so the wrapper's pinned 3.9.16 is not what builds the image, and the two can drift. The file is marked a draft that T-014 proves; raise it there.
+4. **The CI `e2e` job cannot pass yet.** `actions/setup-node` is configured with `cache: npm` and `cache-dependency-path: e2e/package-lock.json`, and no lockfile is committed, so the job fails before it reaches Playwright. Expected until T-014, which should commit the lockfile.

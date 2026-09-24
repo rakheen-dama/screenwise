@@ -2,6 +2,17 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-24: T-001 first green build
+
+- The build had never run. It now does: `./scripts/verify.sh` is green on JDK 25.0.1 from a clean clone, using `./mvnw`.
+- Versions resolved against Central metadata, not guessed. Maven wrapper 3.9.16 (`wrapper:3.3.4`); `spring-boot-starter-parent` 4.0.0 -> **4.1.1**, the latest stable 4.x (4.2.0-M2 exists but is a milestone); `jacoco-maven-plugin` 0.8.14 -> **0.8.15**. `versions:display-parent-updates`, `display-plugin-updates` and `display-property-updates` now report nothing stale apart from that milestone.
+- Wrapper generated with `-Dtype=only-script`, so no `maven-wrapper.jar` binary is committed; `mvnw` fetches the pinned distribution from Central. `mvnw` is committed mode 755 and `.gitattributes` already forces LF on it and CRLF on `mvnw.cmd`.
+- GitHub Actions majors bumped, each tag confirmed against the API: checkout v7.0.1, setup-java v6.0.1, setup-node v7.0.0, upload-artifact v7.0.1.
+- **Nothing about Spring Boot 4 broke.** The scaffold's guesses were already right: `spring-boot-starter-webmvc` (Boot 4's rename of `spring-boot-starter-web`) resolves, and the 4.0.0 -> 4.1.1 move needed no source or configuration change. No compiler warnings under `-Xlint:all` with `showWarnings`.
+- Coverage gates are live and met: `screenwise-core` is 100% line and branch on its one class, and `jacoco:check` reports "All coverage checks have been met" rather than skipping. `screenwise-app` still has `jacoco.check.skip=true` (flips in T-033), and its only class is excluded from the bundle by the `**/*Application.class` exclude, so its report reads "0 classes" — expected, not a gate failure.
+- Two things left alone deliberately and written up as follow-ups on the task: `ScreenwiseApplicationTests` is a `@SpringBootTest`, which the root `CLAUDE.md` and ADR 0007 forbid; and it drags in Mockito's dynamic self-attach, which the JDK warns will stop working. `Dockerfile` still says `mvn` and is T-014's to prove.
+- The CI `e2e` job still fails (no `e2e/package-lock.json` for `setup-node`'s cache). Expected until T-014; only `build` is required.
+
 ## 2026-09-24: test strategy and skeleton restructure
 
 - ADR 0007: unit tests in Maven, Playwright against the `prof-test` stack, no Testcontainers. ADR 0008: walking skeleton first.
