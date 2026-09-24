@@ -5,7 +5,9 @@ import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
-@AnalyzeClasses(packages = ArchitectureRules.APP_ROOT, importOptions = ImportOption.OnlyIncludeTests.class)
+@AnalyzeClasses(
+        packages = ArchitectureRules.APP_ROOT,
+        importOptions = {ImportOption.OnlyIncludeTests.class, ArchitectureRules.ExcludeArchFixtures.class})
 class AppTestLayerTest {
 
     @ArchTest
@@ -13,4 +15,7 @@ class AppTestLayerTest {
 
     @ArchTest
     static final ArchRule noTestcontainers = ArchitectureRules.NO_TESTCONTAINERS;
+
+    @ArchTest
+    static final ArchRule noSpringContextTests = ArchitectureRules.NO_SPRING_CONTEXT_TESTS;
 }
