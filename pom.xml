@@ -35,7 +35,7 @@
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
     <!-- Versions NOT managed by the Spring Boot BOM -->
-    <jacoco.version>0.8.14</jacoco.version>
+    <jacoco.version>0.8.15</jacoco.version>
 
     <!-- Coverage gates; modules may raise these, never lower them without an ADR -->
     <jacoco.line.minimum>0.80</jacoco.line.minimum>
