@@ -33,7 +33,7 @@ Run this task in an interactive session: it may need to edit `.github/`, which a
 ## Acceptance criteria
 
 - [x] `./scripts/verify.sh` passes locally on JDK 25 using `./mvnw`. Proven twice: in the working tree, and from a fresh `git clone` of this branch (`mvnw` mode 755, Maven 3.9.16 fetched by the wrapper).
-- [ ] CI check `build` is green on the PR.
+- [x] CI check `build` is green on the PR. PR #7, run 36015539061: `build` passed in 48s — 3 tests, "All coverage checks have been met", `verify: OK`. The wrapper fetched Maven 3.9.16 on the Linux runner and its SHA-256 validated, or the job would have stopped there. `e2e` failed in 6s with "Some specified paths were not resolved, unable to cache dependencies", which is exactly the missing `e2e/package-lock.json` named in Follow-up 5; it is not required until T-014.
 - [x] Every version in the POMs is a current stable release; the VERSION NOTE comment in the parent POM is removed. `versions:display-parent-updates`, `display-plugin-updates` and `display-property-updates` report nothing stale except `4.2.0-M2`, a milestone.
 - [x] `PROGRESS.md` records the versions chosen and anything surprising about Spring Boot 4.
 
