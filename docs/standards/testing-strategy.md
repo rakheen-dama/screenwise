@@ -15,7 +15,7 @@ Tests are the contract between humans and agents here. An agent's claim that som
 
 There are no Spring integration tests, no Testcontainers and no `*IT` classes in the Maven build. ArchUnit rejects the last two.
 
-**Property-based testing uses jqwik** (chosen in T-002). It runs on the JUnit Platform next to Jupiter, shrinks failures to a minimal example, and generates edge cases, which parameterised tests with hand-rolled generators would not. Name property classes `*Test` so Surefire runs them. jqwik prints a seed on failure; replay it with `@Property(seed = "...")` while fixing, then remove the seed. Its failure database lives in `target/`.
+**Property-based testing uses jqwik** (chosen in T-002). It runs on the JUnit Platform next to Jupiter, shrinks failures to a minimal example, and generates edge cases, which parameterised tests with hand-rolled generators would not. Name property classes `*Test` so Surefire runs them. jqwik prints a seed on failure; replay it with `@Property(seed = "...")` while fixing, then remove the seed. Its failure database lives in `target/`. Generators build synthetic text only, never lexicon or golden-set data: jqwik writes failing samples to the Surefire reports, and CI uploads those as artefacts.
 
 **Architecture rules** live in each module's test `ArchitectureRules` class. Every rule has a fixture test that breaks it on purpose and asserts the violation, so a rule that silently stops matching is caught. Add a rule the same way.
 

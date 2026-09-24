@@ -35,6 +35,12 @@
 
     <!-- Versions NOT managed by the Spring Boot BOM -->
     <jacoco.version>0.8.15</jacoco.version>
+    <!--
+      Build tools below run code at build time, including in CI on PR-authored code. The formatter
+      (inside Spotless's configuration) and the Error Prone and NullAway processor paths may not be
+      seen by Dependabot, and no advisory scan runs in CI yet (T-001 follow-up 6). Re-check them
+      by hand when Boot moves.
+    -->
     <spotless.version>3.10.2</spotless.version>
     <palantir-java-format.version>2.99.0</palantir-java-format.version>
     <error-prone.version>2.50.0</error-prone.version>
