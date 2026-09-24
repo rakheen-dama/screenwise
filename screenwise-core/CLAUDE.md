@@ -6,4 +6,4 @@
 - Every package gets a `package-info.java` with `@NullMarked`; `CoreArchitectureTest` fails without it.
 - Hot-path code must not allocate carelessly: no regex compilation, no stream pipelines, no boxing inside per-character loops.
 - Tests use synthetic tokens from the test fixtures (for example `zzbadword`, `zzslur`). Never put real offensive terms in Java sources or tests. See `docs/standards/sensitive-content.md`.
-- Coverage gate here is 90% line, 85% branch. Property-based tests are welcome for normalisation and matching.
+- Coverage gate here is 90% line, 85% branch. Property tests (a law checked over many inputs) are welcome for normalisation and matching, written in plain JUnit; there is no property-testing library (see `docs/standards/testing-strategy.md`).
