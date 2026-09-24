@@ -44,13 +44,18 @@ final class ArchitectureRules {
             .resideInAnyPackage("java..", "org.jspecify.annotations..", "za.co.screenwise.core..")
             .because("core has no runtime dependency outside the JDK");
 
-    // These classes also open a file when their first constructor argument is a String: it is a file name, and the
+    // These classes open a file when their first constructor argument is a String: it is a file name, and the
     // call depends on no File or Path type.
     private static final DescribedPredicate<JavaConstructorCall> OPENS_A_FILE_BY_NAME =
             DescribedPredicate.describe("a constructor that opens a file by name", call -> {
                 var target = call.getTarget();
                 var parameters = target.getRawParameterTypes();
-                return Set.of("java.io.PrintWriter", "java.io.PrintStream", "java.util.Formatter")
+                return Set.of(
+                                        "java.io.PrintWriter",
+                                        "java.io.PrintStream",
+                                        "java.util.Formatter",
+                                        "java.util.zip.ZipFile",
+                                        "java.util.jar.JarFile")
                                 .contains(target.getOwner().getName())
                         && !parameters.isEmpty()
                         && parameters.getFirst().isEquivalentTo(String.class);

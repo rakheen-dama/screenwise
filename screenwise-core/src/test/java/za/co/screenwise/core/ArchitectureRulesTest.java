@@ -8,6 +8,7 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.EvaluationResult;
 import org.junit.jupiter.api.Test;
 import za.co.screenwise.core.archfixture.OpensFileByName;
+import za.co.screenwise.core.archfixture.OpensZipByName;
 import za.co.screenwise.core.archfixture.UsesFileReader;
 import za.co.screenwise.core.archfixture.UsesFileSystem;
 import za.co.screenwise.core.archfixture.UsesHttpClient;
@@ -90,6 +91,14 @@ class ArchitectureRulesTest {
 
         assertThat(result.hasViolation()).isTrue();
         assertThat(details(result)).contains("java.io.PrintWriter.<init>");
+    }
+
+    @Test
+    void fileSystemRuleRejectsArchivesOpenedByName() {
+        var result = ArchitectureRules.NO_FILE_SYSTEM.evaluate(importOf(OpensZipByName.class));
+
+        assertThat(result.hasViolation()).isTrue();
+        assertThat(details(result)).contains("java.util.zip.ZipFile.<init>");
     }
 
     @Test
