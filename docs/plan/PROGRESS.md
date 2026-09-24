@@ -2,6 +2,18 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-24: T-003 taxonomy and core value types
+
+- `taxonomy`: `Category` (12) and `TargetGroup` (9), in design-table order; `Category.requiresTargetGroup()` is the single source for the HATE_SPEECH rule.
+- `engine`: `Signal`, `SignalSource`, `EvidenceRef`, `Verdict`, `ReasonCode`, `Versions`, `TextType`, `ScreeningRequest`, `ScreeningResult`. All records or enums, JDK only, validated in compact constructors; messages name the field, never the text.
+- Decisions: `Optional` record components for genuinely absent values (the coding standard now says so); `ScreeningRequest.policyProfile` uses the API's field name; `toString` redacts the text (code-point count only); reason codes are one per policy rule, stored once each in rule order, and documented in `09-policy-profiles.md`; BLOCK and REVIEW must carry a reason code; `Versions` needs lexicon and policy of at least 1.
+- Benign coverage is deliberately not a `SignalSource`: it has no category. T-010 adds it to `ScreeningResult`.
+- "Core is JDK only" is now the ArchUnit allowlist `CORE_DEPENDS_ONLY_ON_THE_JDK` (JDK, core, compile-time JSpecify) with a fixture. It replaces the import-scan stopgap, which missed fully-qualified references. `CORE_IS_PURE_JAVA` stays as the denylist with the clearer message.
+- Branch updated by merging `main`, not rebasing: the root `CLAUDE.md` forbids force-push.
+- After merging T-002: `@throws` moved from record Javadoc to compact constructors (Error Prone `InvalidBlockTag`); `engine` is `@NullMarked`; tests that pass null on purpose carry a method-level `@SuppressWarnings("NullAway")` with the reason.
+- Trap: another `/next-task T-003` process ran on the same working tree at the same time and committed review fixes mid-session. When several sessions share a checkout, use a git worktree per task.
+- Follow-ups for T-010, T-011, T-012/T-033 and T-025 are listed in the task file.
+
 ## 2026-09-24: T-002 quality tooling
 
 - **The build now refuses:** unformatted code (Spotless 3.10.2 + palantir-java-format 2.99.0, `check` at `verify`); compiler and Error Prone warnings (`failOnWarning`, the existing `-Xlint` set); nullable dereferences (Error Prone 2.50.0 + NullAway 0.14.1, JSpecify mode, `za.co.screenwise`); architecture breaches (ArchUnit 1.5.0); and a run that executes zero tests (Surefire `failIfNoTests`, which closes T-001 follow-up 4: `jacoco:check` used to skip in silence). Each breakage was shown to fail `verify.sh`; the failure lines are in the PR.

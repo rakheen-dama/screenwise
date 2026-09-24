@@ -12,6 +12,9 @@ class CoreArchitectureTest {
     static final ArchRule coreIsPureJava = ArchitectureRules.CORE_IS_PURE_JAVA;
 
     @ArchTest
+    static final ArchRule coreDependsOnlyOnTheJdk = ArchitectureRules.CORE_DEPENDS_ONLY_ON_THE_JDK;
+
+    @ArchTest
     static final ArchRule noStandardStreams = ArchitectureRules.NO_STANDARD_STREAMS;
 
     @ArchTest

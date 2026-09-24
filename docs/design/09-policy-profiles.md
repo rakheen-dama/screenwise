@@ -23,6 +23,18 @@ The final verdict is the strictest result across all categories: any BLOCK block
 
 Rule 5 is what stops the system confidently allowing text it does not understand.
 
+**Reason codes**
+
+Each rule that shapes a verdict adds its reason code to the response, listed once each in rule order. BLOCK and REVIEW always carry at least one; ALLOW may carry one, for example when it follows a past decision. New codes are additive.
+
+| Rule | Reason code |
+| --- | --- |
+| 1 | RESTRICTED_NAME |
+| 2 | LEXICON_SEVERE |
+| 3 | PAST_DECISION |
+| 4 | CATEGORY_THRESHOLD |
+| 5 | UNCERTAIN |
+
 **Example profiles**
 
 | Profile | PROFANITY LOW | PROFANITY HIGH | HATE_SPEECH any | Uncertainty rule |

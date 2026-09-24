@@ -4,12 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.EvaluationResult;
 import org.junit.jupiter.api.Test;
 import za.co.screenwise.core.archfixture.UsesHttpClient;
 import za.co.screenwise.core.archfixture.UsesJavaUtilLogging;
 import za.co.screenwise.core.archfixture.UsesJdbc;
 import za.co.screenwise.core.archfixture.UsesStandardOut;
+import za.co.screenwise.core.archfixture.UsesThirdPartyLibrary;
 import za.co.screenwise.core.taxonomy.Severity;
 
 /** Proves each rule in {@link ArchitectureRules} can fail, using fixtures that break it on purpose. */
@@ -35,6 +37,30 @@ class ArchitectureRulesTest {
     void pureJavaRuleAcceptsPlainJava() {
         assertThat(ArchitectureRules.CORE_IS_PURE_JAVA
                         .evaluate(importOf(Severity.class))
+                        .hasViolation())
+                .isFalse();
+    }
+
+    @Test
+    void jdkOnlyRuleRejectsALibraryTheDenylistDoesNotName() {
+        var result = ArchitectureRules.CORE_DEPENDS_ONLY_ON_THE_JDK.evaluate(importOf(UsesThirdPartyLibrary.class));
+
+        assertThat(result.hasViolation()).isTrue();
+        assertThat(details(result)).contains("org.assertj.core.api.Assertions");
+        assertThat(ArchitectureRules.CORE_IS_PURE_JAVA
+                        .evaluate(importOf(UsesThirdPartyLibrary.class))
+                        .hasViolation())
+                .isFalse();
+    }
+
+    @Test
+    void jdkOnlyRuleAcceptsCoreTypes() {
+        var classes = new ClassFileImporter()
+                .withImportOption(new ImportOption.DoNotIncludeTests())
+                .importPackages("za.co.screenwise.core.taxonomy", "za.co.screenwise.core.engine");
+
+        assertThat(ArchitectureRules.CORE_DEPENDS_ONLY_ON_THE_JDK
+                        .evaluate(classes)
                         .hasViolation())
                 .isFalse();
     }
