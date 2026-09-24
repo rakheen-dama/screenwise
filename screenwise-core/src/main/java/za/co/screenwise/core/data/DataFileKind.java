@@ -28,7 +28,8 @@ public enum DataFileKind {
     private static final Pattern VOCABULARY_PATH =
             Pattern.compile("benign-vocab/[^/]+\\.txt|examples/benign-vocab-[^/]+\\.txt");
     private static final Pattern GOLDEN_SET_PATH =
-            Pattern.compile("golden-set/[^/]+\\.jsonl|examples/golden-set-[^/]+\\.jsonl");
+            // File names are printed in problems, so they have a closed shape.
+            Pattern.compile("golden-set/[a-z0-9-]{1,64}\\.jsonl|examples/golden-set-[a-z0-9-]{1,64}\\.jsonl");
 
     /**
      * Classifies a path relative to {@code data/}, with {@code /} or {@code \} as the separator.

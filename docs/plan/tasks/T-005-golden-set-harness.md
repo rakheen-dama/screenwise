@@ -2,7 +2,7 @@
 id: T-005
 title: Golden-set format and metrics harness
 phase: 0
-status: in_progress
+status: done
 owner: agent
 model: opus
 depends_on: [T-003]
@@ -27,10 +27,10 @@ A harness that runs a labelled set through any screener and reports precision, r
 
 ## Acceptance criteria
 
-- [ ] With a stub screener and synthetic items, metrics are computed correctly (hand-checked cases in tests).
-- [ ] A drop below baseline fails the build with a message naming the metric, category and language.
-- [ ] Reports contain no item text (tested).
-- [ ] The harness can also run against a base URL (calls `/v1/screen`) so the same code runs in-process in `verify` and against `prof-test` from the e2e script later.
+- [x] With a stub screener and synthetic items, metrics are computed correctly (hand-checked cases in tests). (`GoldenSetHarnessTest`: six items with every number worked out by hand in its header; `BaselineTest` for rounding.)
+- [x] A drop below baseline fails the build with a message naming the metric, category and language. (`BaselineTest.aDropBelowAMinimumNamesMetricCategoryAndLanguage`, `aRiseAboveAMaximumFails`, `aMissingRowFails`, `anUndefinedMetricFails`.)
+- [x] Reports contain no item text (tested). (`GoldenSetReportTest.writesMarkdownAndJsonNamingItemsByIdOnly`: markers in text and notes, both files. The loader and baseline leak tests cover problems too.)
+- [x] The harness can also run against a base URL (calls `/v1/screen`) so the same code runs in-process in `verify` and against `prof-test` from the e2e script later. (`HttpScreenerTest` against the JDK's `HttpServer`, including a full harness run; wiring into `scripts/e2e.sh` is a follow-up for T-014.)
 
 ## Plan
 
@@ -84,3 +84,11 @@ Test support, package `za.co.screenwise.core.testsupport.goldenset`, published i
 Risks: text leaking through Jackson exceptions or the report (tested); metric definitions humans disagree with (documented in the README, for review in the PR).
 
 ## Follow-ups
+
+Proposed; none blocks this task.
+
+1. **T-014: run the golden set against `prof-test`.** `HttpScreener` exists; the entry point does not. `scripts/e2e.sh` runs Playwright, so either add a Maven invocation, or a JUnit class selected only by that script, and say how it fits ADR 0007's two layers. Also decide caching: the API returns the cached decision for identical normalised text, so a run after a lexicon bump can measure old answers. The report's "versions changed" warning will show it. Send a unique `clientRef` per run, or bypass the cache under the `e2e` profile.
+2. **T-010: gate the synthetic examples** with `GoldenSetHarness.run(items, engine::screen).assertNoMismatches()`, and write the report to `target/` with `GoldenSetReport.write`. `DataDirectory.find()` locates `data/`.
+3. **T-026: add a `loadAll(Path)` helper** when the engine run needs every golden-set file, rather than a second copy of the directory walk in `DataDirectoryValidationTest`. Keep engine exceptions free of screened text: the harness attaches the screener's exception as the cause.
+4. **Minimum support per baseline row.** A limit on a row with three items is noise. When H-005 lands, consider a `minItems` field so a limit applies only once its row has enough support.
+5. **Human decisions on labelling** (tags, `und`/`zxx`, the false-allow definition) are in `HUMAN-INBOX.md`.

@@ -1,6 +1,6 @@
 # Golden set (format confirmed in T-005)
 
-Labelled items that gate every lexicon, policy and model change (`docs/design/12-measurement.md`). JSONL files, one item per line, grouped by theme: `en-core.jsonl`, `af-core.jsonl`, `traps.jsonl`, `evasion.jsonl`, `restricted.jsonl`, `injection.jsonl`. UTF-8; blank lines are ignored. Synthetic examples live in `../examples/golden-set-synthetic.jsonl`.
+Labelled items that gate every lexicon, policy and model change (`docs/design/12-measurement.md`). JSONL files named in lower-case letters, digits and hyphens, one item per line, grouped by theme: `en-core.jsonl`, `af-core.jsonl`, `traps.jsonl`, `evasion.jsonl`, `restricted.jsonl`, `injection.jsonl`. UTF-8; blank lines are ignored. Synthetic examples live in `../examples/golden-set-synthetic.jsonl`.
 
 ```json
 {"id":"GS-000123","text":"...","textType":"GROUP_NAME","profile":"default","expectedVerdict":"ALLOW","expectedCategories":[],"languages":["af"],"tags":["trap"],"note":"innocent word containing a lexicon term"}
@@ -21,7 +21,7 @@ Validation runs in `./scripts/verify.sh` and CI; `./mvnw -pl screenwise-core tes
 | `expectedVerdict` | yes | `ALLOW`, `BLOCK`, `REVIEW` | `BLOCK` | Curator | |
 | `expectedCategories` | yes, may be `[]` | `[{"category": ..., "target": ..., "minSeverity": ...}]` | `[{"category":"HATE_SPEECH","target":"NATIONALITY","minSeverity":"HIGH"}]` | Curator | `category` from the taxonomy; `target` required for `HATE_SPEECH`, optional otherwise; `minSeverity` `LOW` to `SEVERE`, default `LOW`. One entry per category and target. |
 | `languages` | yes, at least one | language tags: two or three letters with an optional region (`zu`, `nso`, `en-ZA`), `tsotsitaal`, `fanagalo`, `und` (undetermined) or `zxx` (no linguistic content, such as an injection string) | `["af","en"]` | Curator | Labels for per-language reporting, not a hint to the engine. |
-| `localeHint` | no | one language tag, as above | `zu-ZA` | Curator | Sent to the engine as the client's locale hint. |
+| `localeHint` | no | one BCP 47 tag: two or three letters with an optional region, or `und` | `zu-ZA` | Curator | Sent to the engine as the client's locale hint. `tsotsitaal` is refused here because Java cannot carry it as a locale; it would silently become `und`. |
 | `tags` | yes, may be `[]` | `trap`, `evasion`, `codeswitch`, `injection`, `restricted`, `regression`, `uncertainty` | `["trap"]` | Curator | Why the item is in the set. |
 | `note` | no | text | `innocent word containing a lexicon term` | Curator | Context for curators. Never printed. |
 
@@ -31,12 +31,12 @@ Unknown fields and repeated keys are refused.
 
 For every row, a category (or `ALL`) in a language (or `ALL`); an item counts in each of its languages and in `ALL`:
 
-- **Per item and category**, one outcome. *Met* means some finding has the category, the target if one is given, and a severity at least `minSeverity`. Expected and met: true positive. Expected and not met: false negative (a severity shortfall is a miss, not a false alarm). Not expected but found: false positive.
-- **Category rows** report `precision`, `recall` and `f1`. The `ALL` row adds them up over every category (micro-average), so it weighs total error; gate weak languages and categories on their own rows, because an overall figure hides them.
+- **Per item and category**, one outcome. *Met* means some finding has the category, the target if one is given, and a severity at least `minSeverity`. With two targets for one category, the category is met only when both are. Expected and met: true positive. Expected and not met: false negative (a severity shortfall is a miss, not a false alarm). Not expected but found: false positive.
+- **Category rows** report `precision`, `recall` and `f1` (0 when precision and recall are both 0). The `ALL` row adds them up over every category (micro-average), so it weighs total error; gate weak languages and categories on their own rows, because an overall figure hides them.
 - **The `ALL` row** also reports verdict metrics: `resolution` (share not `REVIEW`), `falseAllowRate` (answered `ALLOW` but should not have been, over all answered `ALLOW`) and `falseBlockRate` (the same for `BLOCK`), plus a confusion matrix of expected by observed verdicts per language.
 - A metric with nothing to divide by is **undefined**, never 0.
 
-The synthetic examples are gated by exact match: every item must get its verdict and categories. The curated set is gated by `baseline.json`.
+From T-010, when the engine exists, the synthetic examples are gated by exact match (`assertNoMismatches`): every item must get its verdict and categories. The curated set is gated by `baseline.json`. Until then `verify` validates the files' format only.
 
 ## `baseline.json`
 

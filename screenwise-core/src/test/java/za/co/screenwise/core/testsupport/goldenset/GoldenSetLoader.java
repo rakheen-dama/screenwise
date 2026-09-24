@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -59,6 +60,9 @@ public final class GoldenSetLoader {
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
             .build();
 
+    /** Longer lines are refused before Jackson sees them; a real item is a few hundred characters. */
+    public static final int MAX_LINE_LENGTH = 4096;
+
     private final Map<String, String> firstSeen = new HashMap<>();
 
     /** Parses one file. {@code source} names it in problems. */
@@ -87,6 +91,8 @@ public final class GoldenSetLoader {
         return new ParseResult<>(items, problems);
     }
 
+    private record CategoryAndTarget(Category category, Optional<TargetGroup> target) {}
+
     /** One line being read; collects its problems under its id once the id is known to be safe. */
     private final class Item {
 
@@ -109,6 +115,10 @@ public final class GoldenSetLoader {
 
         @Nullable
         GoldenItem read(String text) {
+            if (text.length() > MAX_LINE_LENGTH) {
+                problem("line is longer than " + MAX_LINE_LENGTH + " characters");
+                return null;
+            }
             JsonNode node;
             try {
                 node = JSON.readTree(text);
@@ -236,7 +246,7 @@ public final class GoldenSetLoader {
                 return null;
             }
             List<ExpectedCategory> categories = new ArrayList<>();
-            Set<String> seen = new HashSet<>();
+            Set<CategoryAndTarget> seen = new HashSet<>();
             boolean ok = true;
             int index = 0;
             for (JsonNode entry : array) {
@@ -244,7 +254,7 @@ public final class GoldenSetLoader {
                 index++;
                 if (expected == null) {
                     ok = false;
-                } else if (!seen.add(expected.category() + "/" + expected.target())) {
+                } else if (!seen.add(new CategoryAndTarget(expected.category(), expected.target()))) {
                     problem("expectedCategories lists " + expected.category() + " with the same target twice");
                     ok = false;
                 } else {
@@ -329,8 +339,11 @@ public final class GoldenSetLoader {
             if (value == null) {
                 return Optional.empty();
             }
-            if (!LanguageTag.isPrintable(value)) {
-                problem("localeHint must be a printable language tag");
+            // Only a real BCP 47 tag survives Locale.forLanguageTag; a named variety such as tsotsitaal would silently
+            // become the empty locale on its way to the engine.
+            if (!LanguageTag.isPrintable(value)
+                    || !Locale.forLanguageTag(value).toLanguageTag().equals(value)) {
+                problem("localeHint must be a BCP 47 tag, such as zu or en-ZA");
                 return Optional.empty();
             }
             return Optional.of(value);

@@ -25,6 +25,8 @@ class DataSetValidatorTest {
         "golden-set/v1.jsonl, GOLDEN_SET",
         "examples/golden-set-synthetic.jsonl, GOLDEN_SET",
         "golden-set/baseline.json, GOLDEN_SET_BASELINE",
+        "golden-set/Traps.jsonl, UNRECOGNISED",
+        "golden-set/zz badword.jsonl, UNRECOGNISED",
         "golden-set/other.json, UNRECOGNISED",
         "examples/baseline.json, UNRECOGNISED",
         "README.md, DOCUMENTATION",

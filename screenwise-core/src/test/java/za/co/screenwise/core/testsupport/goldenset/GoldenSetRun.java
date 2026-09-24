@@ -39,6 +39,7 @@ public final class GoldenSetRun {
             for (String language : languagesOf(outcome)) {
                 count(outcome, language, counters);
                 matrix.computeIfAbsent(language, l -> emptyMatrix())
+                        // emptyMatrix() fills every row, so this never computes; it keeps NullAway satisfied.
                         .computeIfAbsent(outcome.item().expectedVerdict(), v -> new EnumMap<>(Verdict.class))
                         .merge(outcome.observed().verdict(), 1, Integer::sum);
             }

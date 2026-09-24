@@ -103,6 +103,15 @@ class GoldenSetLoaderTest {
     }
 
     @Test
+    void refusesAnOverlongLineBeforeParsingIt() {
+        String line = "{\"id\":\"GS-1\",\"note\":\"" + "z".repeat(GoldenSetLoader.MAX_LINE_LENGTH) + "\"}";
+
+        assertThat(parse(line + "\n").problems())
+                .extracting(DataProblem::message)
+                .containsExactly("line is longer than " + GoldenSetLoader.MAX_LINE_LENGTH + " characters");
+    }
+
+    @Test
     void acceptsAByteOrderMark() {
         assertThat(parse("\uFEFF" + VALID + "\n").problems()).isEmpty();
     }
@@ -308,12 +317,12 @@ class GoldenSetLoaderTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"english", "EN", "zzbadword"})
+    @ValueSource(strings = {"english", "EN", "zzbadword", "tsotsitaal", "zxx-ZZZ"})
     void rejectsAMalformedLocaleHint(String hint) {
         ObjectNode node = valid();
         node.put("localeHint", hint);
 
-        assertThat(messages(node)).containsExactly("localeHint must be a printable language tag");
+        assertThat(messages(node)).containsExactly("localeHint must be a BCP 47 tag, such as zu or en-ZA");
     }
 
     @ParameterizedTest

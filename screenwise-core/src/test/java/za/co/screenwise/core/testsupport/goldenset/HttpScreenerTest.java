@@ -165,6 +165,45 @@ class HttpScreenerTest {
     }
 
     @Test
+    void aModelVersionOutsideTheClosedShapeIsDropped() {
+        restart(200, "{\"verdict\":\"ALLOW\",\"versions\":{\"lexicon\":1,\"model\":\"zzbadword club\",\"policy\":1}}");
+
+        try (HttpScreener screener = screener(Optional.empty())) {
+            assertThat(screener.apply(request()).versions()).isEmpty();
+        }
+    }
+
+    @Test
+    void anOversizedResponseFailsWithoutReadingItAll() {
+        restart(200, "{\"verdict\":\"ALLOW\",\"pad\":\"" + "z".repeat(HttpScreener.MAX_RESPONSE_BYTES) + "\"}");
+
+        try (HttpScreener screener = screener(Optional.empty())) {
+            assertThatThrownBy(() -> screener.apply(request()))
+                    .hasMessage("POST /v1/screen returned more than " + HttpScreener.MAX_RESPONSE_BYTES + " bytes");
+        }
+    }
+
+    @Test
+    void refusesToSendATokenInClearToAnotherHost() {
+        assertThatThrownBy(() -> new HttpScreener(
+                        URI.create("http://staging.example"), Optional.of("test-token"), Duration.ofSeconds(1)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("a bearer token needs https, or http to a loopback host");
+        new HttpScreener(URI.create("https://staging.example"), Optional.of("test-token"), Duration.ofSeconds(1))
+                .close();
+        new HttpScreener(URI.create("http://127.0.0.1:8081"), Optional.of("test-token"), Duration.ofSeconds(1)).close();
+    }
+
+    @Test
+    void refusesATokenThatWouldBreakTheHeader() {
+        assertThatThrownBy(() -> new HttpScreener(
+                        URI.create("http://localhost"), Optional.of("abc\r\nX-Evil: 1"), Duration.ofSeconds(1)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("a bearer token must be visible ASCII with no spaces")
+                .hasMessageNotContaining("abc");
+    }
+
+    @Test
     void missingCategoriesAndBadVersionsAreTolerated() {
         restart(200, "{\"verdict\":\"ALLOW\",\"versions\":{\"lexicon\":0,\"model\":\"m\",\"policy\":1}}");
 

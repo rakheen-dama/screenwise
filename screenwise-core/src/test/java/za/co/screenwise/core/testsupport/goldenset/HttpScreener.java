@@ -1,6 +1,7 @@
 package za.co.screenwise.core.testsupport.goldenset;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -11,7 +12,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -36,7 +39,14 @@ import za.co.screenwise.core.taxonomy.TargetGroup;
  */
 public final class HttpScreener implements Function<ScreeningRequest, Observed>, AutoCloseable {
 
+    /** Larger responses fail: a screen response is a few hundred bytes. */
+    public static final int MAX_RESPONSE_BYTES = 1 << 20;
+
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    // The model version is printed in reports, so it gets a closed shape like every other printed value.
+    private static final Pattern MODEL = Pattern.compile("[A-Za-z0-9._-]{1,64}");
+    private static final Pattern TOKEN = Pattern.compile("[\\x21-\\x7E]+");
+    private static final Set<String> LOOPBACK = Set.of("localhost", "127.0.0.1", "[::1]", "::1");
 
     private final URI endpoint;
     private final Optional<String> bearerToken;
@@ -47,8 +57,19 @@ public final class HttpScreener implements Function<ScreeningRequest, Observed>,
      * @param baseUrl the service root, such as {@code http://localhost:8081}
      * @param bearerToken sent as {@code Authorization: Bearer ...} when present
      * @param timeout per request
+     * @throws IllegalArgumentException if a token would go over plain HTTP to a host other than loopback,
+     *     or could not be sent as one header value
      */
     public HttpScreener(URI baseUrl, Optional<String> bearerToken, Duration timeout) {
+        if (bearerToken.isPresent()) {
+            if (!TOKEN.matcher(bearerToken.get()).matches()) {
+                throw new IllegalArgumentException("a bearer token must be visible ASCII with no spaces");
+            }
+            boolean https = "https".equals(baseUrl.getScheme());
+            if (!https && !LOOPBACK.contains(String.valueOf(baseUrl.getHost()))) {
+                throw new IllegalArgumentException("a bearer token needs https, or http to a loopback host");
+            }
+        }
         String base = baseUrl.toString();
         this.endpoint = URI.create((base.endsWith("/") ? base.substring(0, base.length() - 1) : base) + "/v1/screen");
         this.bearerToken = Objects.requireNonNull(bearerToken, "bearerToken");
@@ -64,9 +85,13 @@ public final class HttpScreener implements Function<ScreeningRequest, Observed>,
                 .header("Accept", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body(request), StandardCharsets.UTF_8));
         bearerToken.ifPresent(token -> http.header("Authorization", "Bearer " + token));
-        HttpResponse<String> response;
+        HttpResponse<InputStream> response;
+        byte[] body;
         try {
-            response = client.send(http.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            response = client.send(http.build(), HttpResponse.BodyHandlers.ofInputStream());
+            try (InputStream in = response.body()) {
+                body = in.readNBytes(MAX_RESPONSE_BYTES + 1);
+            }
         } catch (IOException e) {
             throw new IllegalStateException(
                     "POST /v1/screen failed: " + e.getClass().getSimpleName(), e);
@@ -77,7 +102,10 @@ public final class HttpScreener implements Function<ScreeningRequest, Observed>,
         if (response.statusCode() / 100 != 2) {
             throw new IllegalStateException("POST /v1/screen returned HTTP " + response.statusCode());
         }
-        return observed(response.body());
+        if (body.length > MAX_RESPONSE_BYTES) {
+            throw new IllegalStateException("POST /v1/screen returned more than " + MAX_RESPONSE_BYTES + " bytes");
+        }
+        return observed(new String(body, StandardCharsets.UTF_8));
     }
 
     @Override
@@ -125,6 +153,7 @@ public final class HttpScreener implements Function<ScreeningRequest, Observed>,
         if (node == null
                 || !node.path("lexicon").canConvertToLong()
                 || !node.path("model").isString()
+                || !MODEL.matcher(node.path("model").stringValue()).matches()
                 || !node.path("policy").canConvertToLong()) {
             return Optional.empty();
         }

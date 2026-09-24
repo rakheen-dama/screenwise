@@ -18,7 +18,7 @@ import za.co.screenwise.core.engine.Verdict;
  * @param textType what kind of text it is
  * @param profile the policy profile the expectation holds under
  * @param expectedVerdict the verdict a correct screener returns
- * @param expectedCategories the categories it must find, at most one entry per category
+ * @param expectedCategories the categories it must find, at most one entry per category and target
  * @param languages printable language tags, at least one; {@code und} for undetermined and
  *     {@code zxx} for text with no linguistic content
  * @param localeHint the locale hint a client would send, as a printable language tag, if any

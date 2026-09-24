@@ -37,6 +37,8 @@ public record Baseline(List<BaselineLimit> limits) {
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
             .build();
 
+    private record RowAndMetric(CellKey key, Metric metric) {}
+
     public Baseline {
         limits = List.copyOf(limits);
     }
@@ -78,13 +80,13 @@ public record Baseline(List<BaselineLimit> limits) {
         if (array == null || !array.isArray()) {
             problems.add(problem(source, "limits must be an array"));
         } else {
-            Set<String> seen = new HashSet<>();
+            Set<RowAndMetric> seen = new HashSet<>();
             int index = 0;
             for (JsonNode entry : array) {
                 String path = "limits[" + index + "]";
                 index++;
                 limit(entry, path, source, problems).ifPresent(limit -> {
-                    if (seen.add(limit.key() + "/" + limit.metric())) {
+                    if (seen.add(new RowAndMetric(limit.key(), limit.metric()))) {
                         limits.add(limit);
                     } else {
                         problems.add(problem(source, path + " repeats an earlier category, language and metric"));
