@@ -1,0 +1,119 @@
+package za.co.screenwise.app;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+
+import com.tngtech.archunit.core.domain.Dependency;
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.lang.ArchCondition;
+import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
+import com.tngtech.archunit.library.GeneralCodingRules;
+import java.util.Optional;
+import org.jspecify.annotations.NullMarked;
+
+/**
+ * The rules the app is held to, kept apart from the test that applies them so fixtures can prove each one fails.
+ * The rules shared with core are copies of core's and are fixture-tested there; only the feature-boundary rule is
+ * app-specific and fixture-tested here.
+ */
+final class ArchitectureRules {
+
+    static final String APP_ROOT = "za.co.screenwise.app";
+
+    static final ArchRule NO_STANDARD_STREAMS = GeneralCodingRules.NO_CLASSES_SHOULD_ACCESS_STANDARD_STREAMS;
+
+    // Stricter than GeneralCodingRules.NO_CLASSES_SHOULD_USE_JAVA_UTIL_LOGGING, which only sees logger fields.
+    static final ArchRule NO_JAVA_UTIL_LOGGING = noClasses()
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage("java.util.logging..")
+            .because("logging goes through SLF4J");
+
+    static final ArchRule EVERY_PACKAGE_IS_NULL_MARKED =
+            classes().should(beInANullMarkedPackage()).because("nullness is checked by NullAway in JSpecify mode");
+
+    // ADR 0007: two test layers only. Applied to test classes.
+    // Failsafe's default includes: *IT, IT*, *ITCase.
+    static final ArchRule NO_INTEGRATION_TEST_CLASSES = classes()
+            .should()
+            .haveSimpleNameNotEndingWith("IT")
+            .andShould()
+            .haveSimpleNameNotStartingWith("IT")
+            .andShould()
+            .haveSimpleNameNotEndingWith("ITCase")
+            .because("ADR 0007: boundary behaviour is proven by Playwright against prof-test, not *IT classes");
+
+    static final ArchRule NO_TESTCONTAINERS = noClasses()
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage("org.testcontainers..")
+            .because("ADR 0007: no Testcontainers in the Maven build");
+
+    private ArchitectureRules() {}
+
+    /**
+     * A class in feature {@code <root>.a} may use from feature {@code <root>.b} only types in b's root package that
+     * are not repositories, entities or mappers. Sub-packages of a feature are its internals.
+     */
+    static ArchRule featuresUseOnlyEachOthersPublishedApi(String root) {
+        return classes()
+                .that()
+                .resideInAPackage(root + "..")
+                .should(useOnlyPublishedApiOfOtherFeatures(root))
+                .because("feature packages talk through application services, never each other's internals");
+    }
+
+    private static ArchCondition<JavaClass> useOnlyPublishedApiOfOtherFeatures(String root) {
+        return new ArchCondition<>("use only the published API of other features") {
+            @Override
+            public void check(JavaClass origin, ConditionEvents events) {
+                Optional<String> from = featureOf(root, origin);
+                if (from.isEmpty()) {
+                    return;
+                }
+                for (Dependency dependency : origin.getDirectDependenciesFromSelf()) {
+                    JavaClass target = dependency.getTargetClass().getBaseComponentType();
+                    Optional<String> to = featureOf(root, target);
+                    if (to.isPresent() && !to.equals(from) && isInternal(root, to.get(), target)) {
+                        events.add(SimpleConditionEvent.violated(dependency, dependency.getDescription()));
+                    }
+                }
+            }
+        };
+    }
+
+    private static Optional<String> featureOf(String root, JavaClass javaClass) {
+        String packageName = javaClass.getPackageName();
+        if (!packageName.startsWith(root + ".")) {
+            return Optional.empty();
+        }
+        String rest = packageName.substring(root.length() + 1);
+        int dot = rest.indexOf('.');
+        return Optional.of(dot < 0 ? rest : rest.substring(0, dot));
+    }
+
+    private static boolean isInternal(String root, String feature, JavaClass target) {
+        String name = target.getSimpleName();
+        return !target.getPackageName().equals(root + "." + feature)
+                || name.endsWith("Repository")
+                || name.endsWith("Entity")
+                || name.endsWith("Mapper")
+                || target.isAnnotatedWith("org.springframework.stereotype.Repository");
+    }
+
+    private static ArchCondition<JavaClass> beInANullMarkedPackage() {
+        return new ArchCondition<>("be in a package whose package-info.java is @NullMarked") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                if (!javaClass.getPackage().isAnnotatedWith(NullMarked.class)) {
+                    events.add(SimpleConditionEvent.violated(
+                            javaClass,
+                            javaClass.getName() + " is in " + javaClass.getPackageName()
+                                    + ", which has no @NullMarked package-info.java"));
+                }
+            }
+        };
+    }
+}

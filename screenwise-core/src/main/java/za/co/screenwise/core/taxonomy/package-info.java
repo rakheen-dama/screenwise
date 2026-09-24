@@ -6,4 +6,7 @@
  * <p>Constant names here are stored in decisions and returned by the API, so they are pinned by
  * tests. See docs/design/07-taxonomy.md.
  */
+@NullMarked
 package za.co.screenwise.core.taxonomy;
+
+import org.jspecify.annotations.NullMarked;

@@ -1,9 +1,0 @@
-# kind: WORD
-# languages: en
-# source: synthetic fixture
-# licence: n/a
-stokvel
-society
-runners
-club
-riverbank

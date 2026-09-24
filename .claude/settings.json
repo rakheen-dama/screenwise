@@ -59,18 +59,21 @@
       "Bash(mkdir *)",
       "Bash(java -version*)",
       "Bash(curl -s http://localhost*)",
-      "Bash(curl -s localhost*)"
+      "Bash(curl -s localhost*)",
+      "Bash(gh pr merge --squash *)",
+      "Bash(gh pr merge --squash --delete-branch *)",
+      "Bash(gh pr edit *)",
+      "Bash(gh pr close *)",
+      "Bash(gh api repos/*)",
+      "Bash(npm install *)",
+      "Bash(node *)",
+      "Bash(psql *)"
     ],
     "ask": [
-      "Bash(gh pr merge *)",
       "Edit(./data/**)",
       "Edit(./.github/**)",
-      "Edit(./.claude/**)",
-      "Edit(./scripts/**)",
-      "Edit(./e2e/playwright.config.ts)",
-      "Edit(./e2e/package.json)",
-      "Edit(./Dockerfile)",
-      "Edit(./docker-compose*.yml)"
+      "Edit(./.claude/agents/**)",
+      "Edit(./.claude/commands/**)"
     ],
     "deny": [
       "Read(./.env)",
@@ -81,7 +84,9 @@
       "Bash(git push -f*)",
       "Bash(sudo *)",
       "Bash(gh repo delete*)",
-      "Bash(gh secret *)"
+      "Bash(gh secret *)",
+      "Edit(./.claude/hooks/**)",
+      "Edit(./.claude/settings.json)"
     ]
   },
   "hooks": {
