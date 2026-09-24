@@ -5,15 +5,14 @@
   <modelVersion>4.0.0</modelVersion>
 
   <!--
-    VERSION NOTE: versions in this file were pinned without access to Maven Central.
-    Task T-001 resolves them to the latest stable releases and proves the build green.
     Spring Boot's BOM manages most dependency and plugin versions; only add an explicit
-    version when the BOM does not manage it, and then only as a property below.
+    version when the BOM does not manage it, or when a security advisory forces overriding
+    a version it does manage, and then only as a property below, documented at the override.
   -->
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>4.0.0</version>
+    <version>4.1.1</version>
     <relativePath/>
   </parent>
 
@@ -35,7 +34,28 @@
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
     <!-- Versions NOT managed by the Spring Boot BOM -->
-    <jacoco.version>0.8.14</jacoco.version>
+    <jacoco.version>0.8.15</jacoco.version>
+
+    <!--
+      Override of a BOM-managed version. Spring Boot 4.1.1 pins Tomcat 11.0.24, which has
+      CVE-2026-65905 (DIGEST authenticator replay, CVSS 9.8), CVE-2026-65182 (security-constraint
+      bypass when a longer path constraint precedes a shorter sub-path one) and CVE-2026-68525
+      (FORM authentication bypass when a constraint limits POST but not GET). All three are fixed
+      in 11.0.25; 11.0.26 is the current patch. None is reachable today - there is no realm,
+      authenticator or security constraint yet - but the authenticated API and admin console are
+      coming, and this is the task that sets the baseline.
+
+      DELETE this property once the Boot parent's managed tomcat.version is greater than or equal
+      to the version pinned here, and not before: while Boot still ships something older, removing
+      it downgrades Tomcat. Stating the rule against "the version pinned here" rather than a fixed
+      number keeps it correct if the pin moves again. Check with
+      ./mvnw -pl screenwise-app -am dependency:tree | grep tomcat-embed-core
+
+      Nothing watches this property automatically, so a later Tomcat advisory would pass in silence
+      while this override held us on a by-then-vulnerable version. Until an advisory scan runs in
+      CI, re-checking it is a human's job when Boot moves.
+    -->
+    <tomcat.version>11.0.26</tomcat.version>
 
     <!-- Coverage gates; modules may raise these, never lower them without an ADR -->
     <jacoco.line.minimum>0.80</jacoco.line.minimum>

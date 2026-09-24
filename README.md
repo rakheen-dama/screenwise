@@ -24,7 +24,7 @@ Java 25, Spring Boot 4, Maven, PostgreSQL (pg_trgm, pgvector), Thymeleaf and HTM
 ./scripts/verify.sh            # unit tests, coverage, static checks (fast)
 ./scripts/e2e.sh               # build image, start prof-test, run Playwright, tear down
 docker compose up --wait       # prof-dev: local Postgres, extensions created automatically
-./mvnw -pl screenwise-core test   # fast loop on the engine (use mvn until T-001 adds the wrapper)
+./mvnw -pl screenwise-core test   # fast loop on the engine
 python3 scripts/tasks.py status   # where the build stands
 ```
 
