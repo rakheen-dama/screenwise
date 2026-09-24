@@ -2,7 +2,7 @@
 id: T-003
 title: Taxonomy and core value types
 phase: 0
-status: todo
+status: in_progress
 owner: agent
 model: opus
 depends_on: [T-001]
