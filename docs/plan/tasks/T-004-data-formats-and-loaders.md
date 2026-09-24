@@ -35,4 +35,20 @@ Run this task in an interactive session, not the headless loop: it edits files u
 
 ## Plan
 
+New package `za.co.screenwise.core.data` (pure Java, reads only from a `Reader`):
+
+- `CsvReader` (package-private): RFC 4180 over a `Reader`, records carry the physical line they start on; BOM stripped, CRLF accepted, blank lines skipped, quoted fields may hold commas, quotes and newlines.
+- Value types: `LexiconEntry`, `RestrictedName`, `BenignVocabulary`, enums `EntryStatus`, `MatchMode`, `RestrictedListType`, `RestrictedMatchRule`, `VocabularyKind`. Allow-phrases and exceptions stay `List<String>` on their entry (the matcher needs nothing more), so no separate `LexiconException` type. `toString` shows the id only, so logging an entry cannot leak a term.
+- Loaders `LexiconLoader`, `RestrictedNameLoader`, `BenignVocabularyLoader`: `parse(source, reader)` returns every row plus every `DataProblem` (source, line, entry id, rule). `load(source, reader)` throws `DataValidationException` on any problem and returns only ACTIVE rows (DRAFT and RETIRED never reach the engine).
+- `DataFileKind.classify(relativePath)` maps a path under `data/` to a format and rule set (curated, candidate, example, golden set skipped for T-005, docs ignored, anything else is a problem). `DataSetValidator` runs the per-file rules and the cross-file duplicate-id rule.
+- Messages are built from rule text, column names and ids only; no field value is ever echoed, even an invalid enum value.
+- `DataDirectoryValidationTest` (core tests) walks the real `data/` tree through the validator, so `verify` and CI fail on bad data. It can also be run alone: `./mvnw -pl screenwise-core test -Dtest=DataDirectoryValidationTest`.
+- `SyntheticTokens` fixtures in `za.co.screenwise.core.testsupport`, published as a core test-jar so the app can use them later.
+
+Rules (format refinements need human approval in the PR): exact header in order; no leading or trailing whitespace, no empty list items; enums closed; lexicon severity LOW to SEVERE; ids `LEX-<lang>-<n>`, candidates `<SOURCE>-<lang>-<n>`, restricted names `RN-<n>`, unique across files; language tags shaped like BCP 47, or a lower-case variety name where none exists (`tsotsitaal`, `fanagalo`); term lower case; fuzzy tolerance 1 needs 6 or more code points, 2 needs 10 or more, both need HIGH or SEVERE, and apply to every variant; allow-phrase contains its term or a variant; target group required for HATE_SPEECH except on candidate rows; candidate rows must be DRAFT; restricted names: qualifiers required with CONTAINS_WITH_QUALIFIER and refused otherwise, exceptions contain the name or an alias, legal basis and owner non-blank, `review_date` an ISO date; benign vocab: header `kind`, `languages`, `source`, `licence` required, tokens lower case, single token per line (candidate files may hold phrases), no duplicates.
+
+Tests: one failing-case test per rule; a jqwik property that no problem message contains the row's term; CSV edge cases; the example files load; the architecture test still passes.
+
+Risks: the candidates files are real content, so validation output must stay id-only (tested); a rule too strict for the candidates would turn the build red, so the rules were checked against counts from those files first (all rows pass except multi-word benign phrases, handled above).
+
 ## Follow-ups
