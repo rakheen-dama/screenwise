@@ -30,4 +30,17 @@ Nobody installs anything by hand. One command tells a developer or an agent whet
 
 ## Plan
 
+- **Dependencies (app):** `spring-boot-starter-jdbc` and the `org.postgresql:postgresql` driver (runtime), both BOM-managed. Flyway and the `V…__extensions.sql` migration stay with T-011, which names that file in its scope; adding Flyway here would make the context test need a live database. `db/init/01-extensions.sql` is already mounted in both Compose files.
+- **Datasource config:** no default URL in `application.yml`, so a deployment without `SPRING_DATASOURCE_URL` fails fast instead of pointing at localhost. `ScreenwiseApplicationTests` sets a URL as a test property; Hikari connects lazily, so the context still loads without a database.
+- **Types (`za.co.screenwise.app.platform`):**
+  - `ExtensionCatalog`: interface, `Set<String> installed(Collection<String> names)`.
+  - `JdbcExtensionCatalog`: `JdbcClient`, `select extname from pg_extension where extname in (:names)`.
+  - `DbExtensionsHealthIndicator` (bean `db-extensions`): extends `AbstractHealthIndicator`; UP with `extensions` detail when every required extension is present, DOWN with `missing` detail naming the absent ones; a query failure is DOWN through `AbstractHealthIndicator`.
+  - `management.endpoint.health.group.readiness.include: readinessState,db-extensions`.
+- **Tests:** `DbExtensionsHealthIndicatorTest` with a fake catalog: all present → UP; one missing → DOWN naming it, not naming the present one; none present → DOWN naming both; catalog throws → DOWN. The context test proves the bean is wired and the readiness group resolves (Boot validates group membership at start-up).
+- **e2e:** `smoke.spec.ts` readiness test also asserts `components["db-extensions"].status == "UP"`. The e2e job cannot run in CI until T-014 (no `package-lock.json`, draft Dockerfile), so it is proven by hand against `prof-test` with curl.
+- **Doctor:** skip the Docker-dependent checks when the daemon is down, so the one failure names Docker. When `prof-dev` is not running, the doctor says so and starts it with `docker compose up --wait` (`--no-stack` skips), checks both extensions by query, and stops the stack again if it started it. Port checks work on macOS (`lsof`) and Linux (`ss`).
+- **Docs:** `docs/runbook/prerequisites.md`.
+- **Risks:** Boot 4 moved the health API (`org.springframework.boot.health.contributor`); the compiler will tell. Health contributor names with a hyphen must be accepted by Boot 4's name validation.
+
 ## Follow-ups
