@@ -13,7 +13,11 @@ import com.tngtech.archunit.library.GeneralCodingRules;
 import java.util.Optional;
 import org.jspecify.annotations.NullMarked;
 
-/** The rules the app is held to, kept apart from the test that applies them so fixtures can prove each one fails. */
+/**
+ * The rules the app is held to, kept apart from the test that applies them so fixtures can prove each one fails.
+ * The rules shared with core are copies of core's and are fixture-tested there; only the feature-boundary rule is
+ * app-specific and fixture-tested here.
+ */
 final class ArchitectureRules {
 
     static final String APP_ROOT = "za.co.screenwise.app";
@@ -31,9 +35,14 @@ final class ArchitectureRules {
             classes().should(beInANullMarkedPackage()).because("nullness is checked by NullAway in JSpecify mode");
 
     // ADR 0007: two test layers only. Applied to test classes.
+    // Failsafe's default includes: *IT, IT*, *ITCase.
     static final ArchRule NO_INTEGRATION_TEST_CLASSES = classes()
             .should()
             .haveSimpleNameNotEndingWith("IT")
+            .andShould()
+            .haveSimpleNameNotStartingWith("IT")
+            .andShould()
+            .haveSimpleNameNotEndingWith("ITCase")
             .because("ADR 0007: boundary behaviour is proven by Playwright against prof-test, not *IT classes");
 
     static final ArchRule NO_TESTCONTAINERS = noClasses()

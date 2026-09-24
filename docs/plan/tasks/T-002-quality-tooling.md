@@ -2,7 +2,7 @@
 id: T-002
 title: "Quality tooling: formatter, static analysis, ArchUnit, warnings as errors, integration-test wiring"
 phase: 0
-status: in_progress
+status: done
 owner: agent
 model: opus
 depends_on: [T-001]
@@ -25,9 +25,9 @@ Make the build refuse low-quality code, so reviews can focus on behaviour.
 
 ## Acceptance criteria
 
-- [ ] A deliberately mis-formatted file, a nullable dereference, a Spring import in core and a compiler warning each fail `./scripts/verify.sh` (show this in the PR, then remove the examples).
-- [ ] `./scripts/verify.sh` passes and CI is green.
-- [ ] Full gate runs in under 3 minutes on a laptop at this stage.
+- [x] A deliberately mis-formatted file, a nullable dereference, a Spring import in core and a compiler warning each fail `./scripts/verify.sh` (show this in the PR, then remove the examples). *The four failure lines are in the PR description. The permanent guard is `ArchitectureRulesTest` in each module, which proves the rules fail on fixtures.*
+- [x] `./scripts/verify.sh` passes and CI is green.
+- [x] Full gate runs in under 3 minutes on a laptop at this stage. *About 15 s from `clean`.*
 
 ## Plan
 
@@ -41,10 +41,19 @@ Versions checked against Central metadata on 2026-09-24, all properties in the p
   - core: no dependency on Spring, JDBC (`java.sql`, `javax.sql`), servlet (`jakarta.servlet`, `javax.servlet`) or HTTP clients (`java.net.http`, Apache HttpClient, OkHttp).
   - app: a class in feature `app.<a>` may use from feature `app.<b>` only types in `<b>`'s root package that are not repositories, entities or mappers (by name or `@Repository`).
   - both: no `System.out`/`err`, no `java.util.logging`, every main package `@NullMarked`, and (ADR 0007 wiring, the "integration-test" part of the title) no `*IT` test classes and no Testcontainers.
-  - Each rule has a companion test that runs it against a small fixture in the test tree and asserts a violation, so the rules can fail.
+  - Each rule that test-tree code can break has a companion test. It runs the rule against a small fixture and asserts a violation, so we know the rule can fail. The shared rules are fixture-tested in core. The `*IT` and Testcontainers predicates have no fixture.
 - **Property-based testing: jqwik 1.10.1** (test scope, core). Its database file goes to `target/` via `junit-platform.properties`. First property: `Severity.isAtLeast` is a total order. Record the choice in `testing-strategy.md`.
 - **Proof for criterion 1:** apply each deliberate breakage in turn, run `./scripts/verify.sh`, keep the failure line for the PR, revert.
 - **Also in scope:** T-001 follow-up 4 (Surefire `failIfNoTests`, so a zero-test run cannot let `jacoco:check` skip in silence). T-001 follow-up 1 (`@SpringBootTest`) needs an ADR amendment, so it goes to the inbox.
 - **Risks:** Error Prone or palantir on JDK 25 (needs `jdk.compiler` exports; if a tool fails, inbox with a fallback, never downgrade Java); jqwik against JUnit 6 platform; build time against the 3-minute budget.
 
 ## Follow-ups
+
+Proposed; none blocks this task.
+
+1. **`@SpringBootTest` decision** (inbox item from T-002). Once it is answered: amend ADR 0007, then add an ArchUnit ban on `@SpringBootTest` (with the one named exception if option B is chosen).
+2. **Mockito self-attach** (T-001 follow-up 2). Add `-javaagent` to Surefire's `argLine`, composed with JaCoCo's. Only needed if the `@SpringBootTest` stays.
+3. **`scripts/verify.sh` header comment** still says "unit + integration tests". Agents may not edit `scripts/` without approval. Suggested text: "compile with -Werror, Error Prone and NullAway; unit, property and ArchUnit tests; coverage; Spotless. No integration tests here (ADR 0007)."
+4. **`--strict-checksums` in `.mvn/maven.config`** (security-reviewer). Right now artefact checksum mismatches only warn. `.mvn/` is protected from agent edits, so a human makes this one-line change.
+5. **Spotless warns about `sun.misc.Unsafe`** (`ModuleHelper`, spotless-lib 4.10.2) on JDK 25. The build is unaffected; the warning is noise until a Spotless release drops that call. Watch Dependabot bumps.
+6. **Advisory scan in CI** (T-001 follow-up 6) should cover the build-time tools this task added: the Spotless formatter and the Error Prone and NullAway processor paths, which Dependabot may not track.

@@ -17,7 +17,7 @@ There are no Spring integration tests, no Testcontainers and no `*IT` classes in
 
 **Property-based testing uses jqwik** (chosen in T-002). It runs on the JUnit Platform next to Jupiter, shrinks failures to a minimal example, and generates edge cases, which parameterised tests with hand-rolled generators would not. Name property classes `*Test` so Surefire runs them. jqwik prints a seed on failure; replay it with `@Property(seed = "...")` while fixing, then remove the seed. Its failure database lives in `target/`. Generators build synthetic text only, never lexicon or golden-set data: jqwik writes failing samples to the Surefire reports, and CI uploads those as artefacts.
 
-**Architecture rules** live in each module's test `ArchitectureRules` class. Every rule has a fixture test that breaks it on purpose and asserts the violation, so a rule that silently stops matching is caught. Add a rule the same way.
+**Architecture rules** live in each module's test `ArchitectureRules` class. Every rule that code in the test tree can break has a fixture test (`ArchitectureRulesTest`, fixtures under `archfixture`). The fixture breaks the rule on purpose and asserts the violation, so a rule that silently stops matching gets caught. The rules both modules share are fixture-tested once, in core. The two test-layer rules, on `*IT` names and the Testcontainers package, are simple predicates and have no fixture: a fixture for them would break the build it guards. A new rule gets a fixture test the same way.
 
 ## What goes where
 

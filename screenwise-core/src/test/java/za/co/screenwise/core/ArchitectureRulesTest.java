@@ -58,7 +58,8 @@ class ArchitectureRulesTest {
     @Test
     void nullMarkedRuleRejectsPackageWithoutAnnotation() {
         // The fixture package deliberately has no package-info.java.
-        var result = ArchitectureRules.EVERY_PACKAGE_IS_NULL_MARKED.evaluate(importOf(UsesJdbc.class));
+        var classes = new ClassFileImporter().importPackages("za.co.screenwise.core.archfixture");
+        var result = ArchitectureRules.EVERY_PACKAGE_IS_NULL_MARKED.evaluate(classes);
 
         assertThat(result.hasViolation()).isTrue();
         assertThat(details(result)).contains("has no @NullMarked package-info.java");

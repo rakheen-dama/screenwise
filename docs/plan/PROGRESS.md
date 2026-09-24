@@ -2,6 +2,19 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-24: T-002 quality tooling
+
+- **The build now refuses:** unformatted code (Spotless 3.10.2 + palantir-java-format 2.99.0, `check` at `verify`); compiler and Error Prone warnings (`failOnWarning`, the existing `-Xlint` set); nullable dereferences (Error Prone 2.50.0 + NullAway 0.14.1, JSpecify mode, `za.co.screenwise`); architecture breaches (ArchUnit 1.5.0); and a run that executes zero tests (Surefire `failIfNoTests`, which closes T-001 follow-up 4: `jacoco:check` used to skip in silence). Each breakage was shown to fail `verify.sh`; the failure lines are in the PR.
+- **Javac is forked.** Error Prone needs `jdk.compiler` exports, and `.mvn/jvm.config` is protected from agent edits. The `-J` flags therefore sit on the compiler plugin. That is also where they belong, and the security reviewer agreed. The cost is about a second per compile. The full gate takes about 15 s from `clean`.
+- **JSpecify is `provided` in core.** The annotations are compile-time only, so core has no runtime dependency and no ADR is needed. Both reviewers agreed. Every main package has a `@NullMarked` `package-info.java`, and ArchUnit fails on a missing one.
+- **ArchUnit rules and fixtures:**
+  - Rules: core is pure Java; app features reach each other only through root-package types that are not repositories, entities or mappers; no standard streams; no `java.util.logging`; ADR 0007's test layers (no `*IT`/`IT*`/`*ITCase`, no Testcontainers).
+  - ArchUnit's built-in JUL rule only sees logger *fields*, so it was replaced by a package-dependency rule.
+  - Every rule that code in the test tree can break has a fixture test proving it fails.
+- **Property-based testing uses jqwik 1.10.1.** It works on Boot 4.1.1's JUnit 6 platform. Property classes are named `*Test` so Surefire runs them, and its database lives in `target/`.
+- **Not decided here: `ScreenwiseApplicationTests` (`@SpringBootTest`) against ADR 0007.** Either answer needs an ADR amendment, so it is in the inbox with a recommendation.
+- **Left for humans (protected paths):** the stale header comment in `scripts/verify.sh` and `--strict-checksums` in `.mvn/maven.config`. Both are follow-ups on T-002.
+
 ## 2026-09-24: T-001 first green build
 
 - The build had never run. It now does: `./scripts/verify.sh` is green on JDK 25.0.1 from a clean clone, using `./mvnw`.

@@ -44,9 +44,14 @@ final class ArchitectureRules {
             classes().should(beInANullMarkedPackage()).because("nullness is checked by NullAway in JSpecify mode");
 
     // ADR 0007: two test layers only. Applied to test classes.
+    // Failsafe's default includes: *IT, IT*, *ITCase.
     static final ArchRule NO_INTEGRATION_TEST_CLASSES = classes()
             .should()
             .haveSimpleNameNotEndingWith("IT")
+            .andShould()
+            .haveSimpleNameNotStartingWith("IT")
+            .andShould()
+            .haveSimpleNameNotEndingWith("ITCase")
             .because("ADR 0007: boundary behaviour is proven by Playwright against prof-test, not *IT classes");
 
     static final ArchRule NO_TESTCONTAINERS = noClasses()
