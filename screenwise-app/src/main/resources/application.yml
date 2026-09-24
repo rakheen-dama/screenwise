@@ -1,6 +1,8 @@
 spring:
   application:
     name: screenwise
+  # No default datasource: without SPRING_DATASOURCE_URL, USERNAME and PASSWORD the app fails to
+  # start rather than guessing a database. prof-dev values are in docs/runbook/prerequisites.md.
   threads:
     virtual:
       enabled: true
@@ -17,3 +19,7 @@ management:
     health:
       probes:
         enabled: true
+      group:
+        readiness:
+          # An instance on a database without pg_trgm or vector must not take traffic.
+          include: readinessState,db-extensions
