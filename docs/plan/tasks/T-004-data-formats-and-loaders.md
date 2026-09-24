@@ -29,7 +29,7 @@ Run this task in an interactive session, not the headless loop: it edits files u
 ## Acceptance criteria
 
 - [x] Example files load; each validation rule has a failing-case test. (`DataDirectoryValidationTest.theExampleFilesLoadForTheEngine`; one test per rule in `LexiconLoaderTest`, `RestrictedNameLoaderTest`, `BenignVocabularyLoaderTest`, `DataSetValidatorTest`, `CsvReaderTest`.)
-- [x] Error messages identify file, line and entry id, and contain no term text (tested). (`problemsNameFileLineAndId`, `aMalformedIdIsNotRepeatedInTheProblem`, and the jqwik `ProblemMessagesPropertiesTest`, shown to fail when a message echoes a value.)
+- [x] Error messages identify file, line and entry id, and contain no term text (tested). (`problemsNameFileLineAndId`, `aMalformedIdIsNotRepeatedInTheProblem`, and `ProblemMessagesTest` (434 deterministic cases: every column alone and all together, in every shape), shown to fail when a message echoes a value.)
 - [x] `data/*/README.md` documents every field with an example and states which fields humans must fill. (`lexicon/`, `restricted-names/`, `benign-vocab/`, new `candidates/`; golden set is T-005's.)
 - [x] CI runs data validation as part of `verify`. (`DataDirectoryValidationTest` walks all of `data/` in the core Surefire run; shown to fail on a planted bad file with id-only output.)
 
@@ -47,7 +47,7 @@ New package `za.co.screenwise.core.data` (pure Java, reads only from a `Reader`)
 
 Rules (format refinements need human approval in the PR): exact header in order; no leading or trailing whitespace, no empty list items; enums closed; lexicon severity LOW to SEVERE; ids `LEX-<lang>-<n>`, candidates `<SOURCE>-<lang>-<n>`, restricted names `RN-<n>`, unique across files; language tags shaped like BCP 47, or a lower-case variety name where none exists (`tsotsitaal`, `fanagalo`); term lower case; fuzzy tolerance 1 needs 6 or more code points, 2 needs 10 or more, both need HIGH or SEVERE, and apply to every variant; allow-phrase contains its term or a variant; target group required for HATE_SPEECH except on candidate rows; candidate rows must be DRAFT; restricted names: qualifiers required with CONTAINS_WITH_QUALIFIER and refused otherwise, exceptions contain the name or an alias, legal basis and owner non-blank, `review_date` an ISO date; benign vocab: header `kind`, `languages`, `source`, `licence` required, tokens lower case, single token per line (candidate files may hold phrases), no duplicates.
 
-Tests: one failing-case test per rule; a jqwik property that no problem message contains the row's term; CSV edge cases; the example files load; the architecture test still passes.
+Tests: one failing-case test per rule; a property test that no problem message contains the row's term (plain JUnit since jqwik was removed); CSV edge cases; the example files load; the architecture test still passes.
 
 Risks: the candidates files are real content, so validation output must stay id-only (tested); a rule too strict for the candidates would turn the build red, so the rules were checked against counts from those files first (all rows pass except multi-word benign phrases, handled above).
 

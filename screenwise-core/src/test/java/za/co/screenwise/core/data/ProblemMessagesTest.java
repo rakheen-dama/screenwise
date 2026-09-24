@@ -3,28 +3,32 @@ package za.co.screenwise.core.data;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.StringReader;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import net.jqwik.api.Arbitraries;
-import net.jqwik.api.Arbitrary;
-import net.jqwik.api.ForAll;
-import net.jqwik.api.Property;
-import net.jqwik.api.Provide;
+import java.util.stream.Stream;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * Whatever lands in whichever columns, no problem message, exception message or {@code toString}
- * contains it. Each generated value carries a marker, the synthetic token {@code zzbadword} plus
- * random letters, which occurs in no rule text or column name. That holds for the id column too:
- * id patterns leave no room for free text, so an id-shaped value carrying a term is malformed and
- * never printed.
+ * contains it. Each case puts a marker (the synthetic token {@code zzbadword}, alone or with a
+ * suffix, which occurs in no rule text or column name) into one column or into every column at
+ * once, in every shape. That holds for the id column too: id patterns leave no room for free text,
+ * so an id-shaped value carrying a term is malformed and never printed.
+ *
+ * <p>Deterministic by design: a failure names its column set, shape and marker.
  */
-class ProblemMessagesPropertiesTest {
+class ProblemMessagesTest {
 
-    @Property
-    void lexiconProblemsNeverContainFieldText(
-            @ForAll("lexiconColumns") Set<String> columns,
-            @ForAll("markers") String marker,
-            @ForAll("shapes") int shape) {
+    private static final List<String> MARKERS = List.of("zzbadword", "zzbadwordqx");
+    private static final int SHAPES = 8;
+
+    @ParameterizedTest(name = "{0} as shape {1} with {2}")
+    @MethodSource("lexiconCases")
+    void lexiconProblemsNeverContainFieldText(Set<String> columns, int shape, String marker) {
         CsvFixture fixture = LexiconLoaderTest.VALID;
         for (String column : columns) {
             fixture = fixture.with(column, shaped(marker, shape));
@@ -34,11 +38,9 @@ class ProblemMessagesPropertiesTest {
         assertNoMarker(marker, () -> LexiconLoader.parse("lexicon/zz.csv", new StringReader(text)));
     }
 
-    @Property
-    void restrictedNameProblemsNeverContainFieldText(
-            @ForAll("restrictedColumns") Set<String> columns,
-            @ForAll("markers") String marker,
-            @ForAll("shapes") int shape) {
+    @ParameterizedTest(name = "{0} as shape {1} with {2}")
+    @MethodSource("restrictedNameCases")
+    void restrictedNameProblemsNeverContainFieldText(Set<String> columns, int shape, String marker) {
         CsvFixture fixture = RestrictedNameLoaderTest.VALID;
         for (String column : columns) {
             fixture = fixture.with(column, shaped(marker, shape));
@@ -48,8 +50,9 @@ class ProblemMessagesPropertiesTest {
         assertNoMarker(marker, () -> RestrictedNameLoader.parse("restricted-names/rn.csv", new StringReader(text)));
     }
 
-    @Property
-    void vocabularyProblemsNeverContainTokenText(@ForAll("markers") String marker, @ForAll("shapes") int shape) {
+    @ParameterizedTest(name = "shape {0} with {1}")
+    @MethodSource("shapeCases")
+    void vocabularyProblemsNeverContainTokenText(int shape, String marker) {
         String line = shaped(marker, shape);
         String text = "# kind: " + line + "\n# languages: " + line + "\n# source: s\n# licence: l\n" + line + "\n"
                 + line + "\n";
@@ -57,11 +60,52 @@ class ProblemMessagesPropertiesTest {
         assertNoMarker(marker, () -> BenignVocabularyLoader.parse("benign-vocab/v.txt", new StringReader(text)));
     }
 
-    @Property
-    void csvSyntaxProblemsNeverContainText(@ForAll("markers") String marker) {
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("markers")
+    void csvSyntaxProblemsNeverContainText(String marker) {
         String text = String.join(",", LexiconLoader.COLUMNS) + "\n\"" + marker + "\"" + marker + "\n\"" + marker;
 
         assertNoMarker(marker, () -> LexiconLoader.parse("lexicon/zz.csv", new StringReader(text)));
+    }
+
+    static Stream<String> markers() {
+        return MARKERS.stream();
+    }
+
+    static Stream<Arguments> shapeCases() {
+        List<Arguments> cases = new ArrayList<>();
+        for (int shape = 0; shape < SHAPES; shape++) {
+            for (String marker : MARKERS) {
+                cases.add(Arguments.of(shape, marker));
+            }
+        }
+        return cases.stream();
+    }
+
+    static Stream<Arguments> lexiconCases() {
+        return columnCases(LexiconLoader.COLUMNS);
+    }
+
+    static Stream<Arguments> restrictedNameCases() {
+        return columnCases(RestrictedNameLoader.COLUMNS);
+    }
+
+    /** Each column alone, then all columns together, in every shape, with every marker. */
+    private static Stream<Arguments> columnCases(List<String> columns) {
+        List<Set<String>> columnSets = new ArrayList<>();
+        for (String column : columns) {
+            columnSets.add(Set.of(column));
+        }
+        columnSets.add(Set.copyOf(columns));
+        List<Arguments> cases = new ArrayList<>();
+        for (Set<String> set : columnSets) {
+            for (int shape = 0; shape < SHAPES; shape++) {
+                for (String marker : MARKERS) {
+                    cases.add(Arguments.of(set, shape, marker));
+                }
+            }
+        }
+        return cases.stream();
     }
 
     private interface Parse {
@@ -99,29 +143,5 @@ class ProblemMessagesPropertiesTest {
             case 6 -> "RN-" + marker + "-1";
             default -> marker.toUpperCase(Locale.ROOT) + "-1";
         };
-    }
-
-    @Provide
-    Arbitrary<String> markers() {
-        return Arbitraries.strings()
-                .withCharRange('a', 'z')
-                .ofMinLength(0)
-                .ofMaxLength(6)
-                .map(s -> "zzbadword" + s);
-    }
-
-    @Provide
-    Arbitrary<Integer> shapes() {
-        return Arbitraries.integers().between(0, 7);
-    }
-
-    @Provide
-    Arbitrary<Set<String>> lexiconColumns() {
-        return Arbitraries.of(LexiconLoader.COLUMNS).set().ofMinSize(1);
-    }
-
-    @Provide
-    Arbitrary<Set<String>> restrictedColumns() {
-        return Arbitraries.of(RestrictedNameLoader.COLUMNS).set().ofMinSize(1);
     }
 }
