@@ -35,6 +35,23 @@
     <!-- Versions NOT managed by the Spring Boot BOM -->
     <jacoco.version>0.8.15</jacoco.version>
 
+    <!--
+      Override of a BOM-managed version. Spring Boot 4.1.1 pins Tomcat 11.0.24, which has
+      CVE-2026-65905 (DIGEST authenticator replay, CVSS 9.8), CVE-2026-65182 (security-constraint
+      bypass when a longer path constraint precedes a shorter sub-path one) and CVE-2026-68525
+      (FORM authentication bypass when a constraint limits POST but not GET). All three are fixed
+      in 11.0.25; 11.0.26 is the current patch. None is reachable today - there is no realm,
+      authenticator or security constraint yet - but the authenticated API and admin console are
+      coming, and this is the task that sets the baseline.
+
+      Dependabot does NOT track this property: no <dependency> element in these POMs declares
+      Tomcat, so nothing links the property to an artifact. That makes this comment load-bearing.
+      DELETE this property once the Boot parent's managed tomcat.version is 11.0.25 or higher,
+      otherwise a stale override will eventually hold Tomcat BELOW what Boot ships. Check with
+      ./mvnw -pl screenwise-app -am dependency:tree | grep tomcat-embed-core
+    -->
+    <tomcat.version>11.0.26</tomcat.version>
+
     <!-- Coverage gates; modules may raise these, never lower them without an ADR -->
     <jacoco.line.minimum>0.80</jacoco.line.minimum>
     <jacoco.branch.minimum>0.70</jacoco.branch.minimum>
