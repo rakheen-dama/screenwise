@@ -15,12 +15,12 @@ Template:
 
 ---
 
-### [OPEN] Keep or delete the one `@SpringBootTest`, `ScreenwiseApplicationTests`? (from T-002, 2026-09-24)
+### [ANSWERED] Keep or delete the one `@SpringBootTest`, `ScreenwiseApplicationTests`? (from T-002, 2026-09-24)
 **Context:** T-001 handed this call to T-002 (its follow-up 1). The scaffold's `ScreenwiseApplicationTests.contextLoads()` is a `@SpringBootTest`. The root `CLAUDE.md` and ADR 0007 say "no Spring integration tests". It runs in about 2 s with no Docker, and it is the only thing in `verify` proving the Spring context assembles. T-001 noted that either answer needs an ADR 0007 amendment, so T-002 did not decide it. T-002's ArchUnit test-layer rules reject `*IT` classes and Testcontainers, but not `@SpringBootTest`, until this is answered. The Mockito self-attach warning (T-001 follow-up 2) goes away if the test goes.
 **Options:** A) Delete it. Startup of the `prof-test` stack in `e2e` becomes the proof, and ArchUnit bans `@SpringBootTest` outright. B) Keep it as the one named exception, amend ADR 0007 to allow one context-load smoke test, and have ArchUnit ban `@SpringBootTest` everywhere else. Then fix the Mockito agent with a `-javaagent` on Surefire's `argLine`. C) Leave things as they are (not recommended: the written rule and the code disagree).
 **Recommendation:** B until T-014 makes `e2e` a required check, then A. Until then, `verify` is the only gate that fails when a bean definition breaks, and 2 s is cheap.
 **Blocks:** nothing. The follow-up is on T-002.
-**Answer:**
+**Answer:** A, delete it (owner, 2026-09-24). Done on `task/T-002-drop-springboottest`: test removed, ArchUnit `NO_SPRING_CONTEXT_TESTS` added with fixtures, ADR 0007 amended.
 
 ### [OPEN] `main` has no branch protection, but H-001 is marked done (from T-001, 2026-09-24)
 **Context:** while checking what T-001's PR had to satisfy before merging, `gh api repos/rakheen-dama/screenwise/branches/main/protection` returned `404 Branch not protected`. H-001's checklist includes "Branch protection on `main`: PRs only, CI check `build` required, no force-push", and H-001's status is `done`, but none of its checklist boxes are ticked. So right now anything can push or force-push straight to `main`, no PR is required, and no status check is required to merge — including the `build` job this task just turned green. Nothing in T-001 depends on this and it did not block the PR; it is a Phase 0 control that is simply not on.
