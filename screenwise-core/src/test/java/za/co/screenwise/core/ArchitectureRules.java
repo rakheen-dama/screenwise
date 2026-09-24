@@ -1,0 +1,73 @@
+package za.co.screenwise.core;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.lang.ArchCondition;
+import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
+import com.tngtech.archunit.library.GeneralCodingRules;
+import org.jspecify.annotations.NullMarked;
+
+/** The rules core is held to, kept apart from the test that applies them so fixtures can prove each one fails. */
+final class ArchitectureRules {
+
+    static final ArchRule CORE_IS_PURE_JAVA = noClasses()
+            .that()
+            .resideInAPackage("za.co.screenwise.core..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage(
+                    "org.springframework..",
+                    "java.sql..",
+                    "javax.sql..",
+                    "jakarta.servlet..",
+                    "javax.servlet..",
+                    "java.net.http..",
+                    "org.apache.hc..",
+                    "org.apache.http..",
+                    "okhttp3..")
+            .because("core is pure Java: no Spring, no JDBC, no servlet API and no HTTP client");
+
+    static final ArchRule NO_STANDARD_STREAMS = GeneralCodingRules.NO_CLASSES_SHOULD_ACCESS_STANDARD_STREAMS;
+
+    // Stricter than GeneralCodingRules.NO_CLASSES_SHOULD_USE_JAVA_UTIL_LOGGING, which only sees logger fields.
+    static final ArchRule NO_JAVA_UTIL_LOGGING = noClasses()
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage("java.util.logging..")
+            .because("logging goes through SLF4J in the app, and core does not log");
+
+    static final ArchRule EVERY_PACKAGE_IS_NULL_MARKED =
+            classes().should(beInANullMarkedPackage()).because("nullness is checked by NullAway in JSpecify mode");
+
+    // ADR 0007: two test layers only. Applied to test classes.
+    static final ArchRule NO_INTEGRATION_TEST_CLASSES = classes()
+            .should()
+            .haveSimpleNameNotEndingWith("IT")
+            .because("ADR 0007: boundary behaviour is proven by Playwright against prof-test, not *IT classes");
+
+    static final ArchRule NO_TESTCONTAINERS = noClasses()
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage("org.testcontainers..")
+            .because("ADR 0007: no Testcontainers in the Maven build");
+
+    private ArchitectureRules() {}
+
+    private static ArchCondition<JavaClass> beInANullMarkedPackage() {
+        return new ArchCondition<>("be in a package whose package-info.java is @NullMarked") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                if (!javaClass.getPackage().isAnnotatedWith(NullMarked.class)) {
+                    events.add(SimpleConditionEvent.violated(
+                            javaClass,
+                            javaClass.getName() + " is in " + javaClass.getPackageName()
+                                    + ", which has no @NullMarked package-info.java"));
+                }
+            }
+        };
+    }
+}
