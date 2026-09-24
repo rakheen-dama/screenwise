@@ -5,6 +5,8 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.core.importer.Location;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
@@ -15,8 +17,8 @@ import org.jspecify.annotations.NullMarked;
 
 /**
  * The rules the app is held to, kept apart from the test that applies them so fixtures can prove each one fails.
- * The rules shared with core are copies of core's and are fixture-tested there; only the feature-boundary rule is
- * app-specific and fixture-tested here.
+ * The rules shared with core are copies of core's and are fixture-tested there; the feature-boundary and
+ * Spring-context rules are app-specific and fixture-tested here.
  */
 final class ArchitectureRules {
 
@@ -50,6 +52,25 @@ final class ArchitectureRules {
             .dependOnClassesThat()
             .resideInAPackage("org.testcontainers..")
             .because("ADR 0007: no Testcontainers in the Maven build");
+
+    // ADR 0007: no Spring context in unit tests. @BootstrapWith sits on @SpringBootTest and every Boot slice
+    // annotation;
+    // the package ban catches SpringExtension, @ContextConfiguration and @SpringJUnitConfig.
+    static final ArchRule NO_SPRING_CONTEXT_TESTS = noClasses()
+            .should()
+            .beMetaAnnotatedWith("org.springframework.test.context.BootstrapWith")
+            .orShould()
+            .dependOnClassesThat()
+            .resideInAPackage("org.springframework.test.context..")
+            .because("ADR 0007: the Spring context is proven by the prof-test stack starting, not by @SpringBootTest");
+
+    /** Leaves out the fixtures that break rules on purpose, so the rules can run over every other test class. */
+    static final class ExcludeArchFixtures implements ImportOption {
+        @Override
+        public boolean includes(Location location) {
+            return !location.contains("/za/co/screenwise/app/archfixture/");
+        }
+    }
 
     private ArchitectureRules() {}
 

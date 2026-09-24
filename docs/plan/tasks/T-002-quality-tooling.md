@@ -51,8 +51,8 @@ Versions checked against Central metadata on 2026-09-24, all properties in the p
 
 Proposed; none blocks this task.
 
-1. **`@SpringBootTest` decision** (inbox item from T-002). Once it is answered: amend ADR 0007, then add an ArchUnit ban on `@SpringBootTest` (with the one named exception if option B is chosen).
-2. **Mockito self-attach** (T-001 follow-up 2). Add `-javaagent` to Surefire's `argLine`, composed with JaCoCo's. Only needed if the `@SpringBootTest` stays.
+1. **Done (owner chose A, 2026-09-24).** **`@SpringBootTest` decision** (inbox item from T-002). Once it is answered: amend ADR 0007, then add an ArchUnit ban on `@SpringBootTest` (with the one named exception if option B is chosen).
+2. **Closed: not needed, the `@SpringBootTest` is gone.** **Mockito self-attach** (T-001 follow-up 2). Add `-javaagent` to Surefire's `argLine`, composed with JaCoCo's. Only needed if the `@SpringBootTest` stays.
 3. **`scripts/verify.sh` header comment** still says "unit + integration tests". Agents may not edit `scripts/` without approval. Suggested text: "compile with -Werror, Error Prone and NullAway; unit, property and ArchUnit tests; coverage; Spotless. No integration tests here (ADR 0007)."
 4. **`--strict-checksums` in `.mvn/maven.config`** (security-reviewer). Right now artefact checksum mismatches only warn. `.mvn/` is protected from agent edits, so a human makes this one-line change.
 5. **Spotless warns about `sun.misc.Unsafe`** (`ModuleHelper`, spotless-lib 4.10.2) on JDK 25. The build is unaffected; the warning is noise until a Spotless release drops that call. Watch Dependabot bumps.
