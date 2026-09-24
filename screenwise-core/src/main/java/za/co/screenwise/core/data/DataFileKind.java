@@ -4,7 +4,8 @@ import java.util.regex.Pattern;
 
 /**
  * What a file under {@code data/} is, decided from its path alone. Every file is something:
- * a format that is validated, a golden set (validated by the golden-set harness, T-005),
+ * a format that is validated, a golden set or its baseline (validated by the golden-set harness in
+ * test support, which needs a JSON parser that core main does not have),
  * documentation, an ignored dot-file, or unrecognised, which validation reports so that nothing
  * slips past it.
  */
@@ -15,6 +16,8 @@ public enum DataFileKind {
     BENIGN_VOCABULARY,
     BENIGN_VOCABULARY_CANDIDATE,
     GOLDEN_SET,
+    /** {@code golden-set/baseline.json}: the limits the golden set must meet, validated by the harness. */
+    GOLDEN_SET_BASELINE,
     DOCUMENTATION,
     IGNORED,
     UNRECOGNISED;
@@ -38,6 +41,9 @@ public enum DataFileKind {
         }
         if (name.endsWith(".md")) {
             return DOCUMENTATION;
+        }
+        if (path.equals("golden-set/baseline.json")) {
+            return GOLDEN_SET_BASELINE;
         }
         if (path.startsWith("candidates/")) {
             if (name.endsWith(".csv")) {

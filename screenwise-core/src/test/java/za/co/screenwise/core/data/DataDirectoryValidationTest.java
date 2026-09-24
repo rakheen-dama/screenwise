@@ -7,12 +7,17 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import za.co.screenwise.core.testsupport.DataDirectory;
+import za.co.screenwise.core.testsupport.goldenset.Baseline;
+import za.co.screenwise.core.testsupport.goldenset.GoldenItem;
+import za.co.screenwise.core.testsupport.goldenset.GoldenSetLoader;
 
 /**
  * Validates every file under the repository's {@code data/} directory, so that {@code verify} and
@@ -24,28 +29,61 @@ import org.junit.jupiter.api.Test;
  */
 class DataDirectoryValidationTest {
 
-    private static final Path DATA = findDataDirectory();
+    private static final Path DATA = DataDirectory.find();
 
     @Test
     void everyDataFileIsValid() throws IOException {
         DataSetValidator validator = new DataSetValidator();
+        // Golden sets and their baseline need JSON, which core main does not have; test support reads them.
+        GoldenSetLoader goldenSets = new GoldenSetLoader();
+        List<DataProblem> goldenProblems = new ArrayList<>();
         Map<DataFileKind, Integer> counts = new EnumMap<>(DataFileKind.class);
         for (Path file : dataFiles()) {
+            String path = relative(file);
+            DataFileKind kind;
             try (Reader in = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-                counts.merge(validator.check(relative(file), in), 1, Integer::sum);
+                kind = validator.check(path, in);
+            }
+            counts.merge(kind, 1, Integer::sum);
+            try (Reader in = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+                if (kind == DataFileKind.GOLDEN_SET) {
+                    goldenProblems.addAll(goldenSets.parse(path, in).problems());
+                } else if (kind == DataFileKind.GOLDEN_SET_BASELINE) {
+                    try {
+                        Baseline.parse(path, in);
+                    } catch (DataValidationException e) {
+                        goldenProblems.addAll(e.problems());
+                    }
+                }
             }
         }
+        List<DataProblem> problems = new ArrayList<>(validator.problems());
+        problems.addAll(goldenProblems);
 
-        assertThat(validator.problems())
+        assertThat(problems)
                 .withFailMessage(() -> "data/ has problems:\n"
-                        + validator.problems().stream()
-                                .map(DataProblem::toString)
-                                .collect(Collectors.joining("\n")))
+                        + problems.stream().map(DataProblem::toString).collect(Collectors.joining("\n")))
                 .isEmpty();
         // Guards against a walk that silently finds nothing. The curated folders are allowed to be empty: they stay
         // empty until humans deliver H-002 to H-004, and examples/ always holds one file of each kind.
         assertThat(counts)
-                .containsKeys(DataFileKind.LEXICON, DataFileKind.RESTRICTED_NAMES, DataFileKind.BENIGN_VOCABULARY);
+                .containsKeys(
+                        DataFileKind.LEXICON,
+                        DataFileKind.RESTRICTED_NAMES,
+                        DataFileKind.BENIGN_VOCABULARY,
+                        DataFileKind.GOLDEN_SET,
+                        DataFileKind.GOLDEN_SET_BASELINE);
+    }
+
+    @Test
+    void theSyntheticGoldenItemsLoad() throws IOException {
+        try (Reader in = open("examples/golden-set-synthetic.jsonl")) {
+            assertThat(new GoldenSetLoader()
+                            .parse("examples/golden-set-synthetic.jsonl", in)
+                            .entriesOrThrow())
+                    .extracting(GoldenItem::id)
+                    .containsExactly("GS-ZZ-0001", "GS-ZZ-0002", "GS-ZZ-0003", "GS-ZZ-0004");
+        }
     }
 
     @Test
@@ -79,18 +117,5 @@ class DataDirectoryValidationTest {
 
     private static String relative(Path file) {
         return DATA.relativize(file).toString().replace('\\', '/');
-    }
-
-    /** Surefire runs in the module directory; walk up to the repository root rather than assume it. */
-    private static Path findDataDirectory() {
-        for (Path dir = Path.of("").toAbsolutePath(); dir != null; dir = dir.getParent()) {
-            Path candidate = dir.resolve("data");
-            if (Files.isRegularFile(candidate.resolve("README.md"))
-                    && Files.isDirectory(candidate.resolve("examples"))) {
-                return candidate;
-            }
-        }
-        throw new IllegalStateException(
-                "no data/ directory above " + Path.of("").toAbsolutePath());
     }
 }

@@ -24,6 +24,9 @@ class DataSetValidatorTest {
         "candidates/profanitybench/benign-vocab.candidates.txt, BENIGN_VOCABULARY_CANDIDATE",
         "golden-set/v1.jsonl, GOLDEN_SET",
         "examples/golden-set-synthetic.jsonl, GOLDEN_SET",
+        "golden-set/baseline.json, GOLDEN_SET_BASELINE",
+        "golden-set/other.json, UNRECOGNISED",
+        "examples/baseline.json, UNRECOGNISED",
         "README.md, DOCUMENTATION",
         "CLAUDE.md, DOCUMENTATION",
         "candidates/profanitybench/REPORT.md, DOCUMENTATION",
@@ -61,6 +64,7 @@ class DataSetValidatorTest {
         validator.check(
                 "candidates/src/benign.candidates.txt", new StringReader(VOCAB.replace("club", "burial society")));
         validator.check("golden-set/v1.jsonl", new StringReader("not checked here"));
+        validator.check("golden-set/baseline.json", new StringReader("not checked here either"));
         validator.check("README.md", new StringReader("docs"));
 
         assertThat(validator.problems()).isEmpty();
