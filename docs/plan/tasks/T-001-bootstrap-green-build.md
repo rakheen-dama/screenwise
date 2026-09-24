@@ -51,7 +51,7 @@ Environment checked first: JDK 25.0.1 (Corretto), Maven 3.9.9, Maven Central rea
 
 **Steps**
 
-1. Generate the wrapper with `-Dtype=only-script` so no `maven-wrapper.jar` binary lands in the repository; the script fetches the pinned distribution.
+1. Generate the wrapper with `-Dtype=only-script` so no `maven-wrapper.jar` binary lands in the repository; the script fetches the pinned distribution, and `distributionSha256Sum` is pinned so a tampered download cannot be executed.
 2. Bump the parent POM to Spring Boot 4.1.1 and JaCoCo 0.8.15; delete the VERSION NOTE comment.
 3. Run `./scripts/verify.sh` and fix every real failure: starter artifact names under Boot 4, plugin configuration, `-Xlint:all` warnings on JDK 25. No check is skipped or weakened to get green.
 4. Cross-check with `versions:display-parent-updates`, `display-plugin-updates`, `display-property-updates` that nothing else is stale.
