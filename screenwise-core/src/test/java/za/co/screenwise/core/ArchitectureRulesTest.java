@@ -7,6 +7,8 @@ import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.EvaluationResult;
 import org.junit.jupiter.api.Test;
+import za.co.screenwise.core.archfixture.UsesFileReader;
+import za.co.screenwise.core.archfixture.UsesFileSystem;
 import za.co.screenwise.core.archfixture.UsesHttpClient;
 import za.co.screenwise.core.archfixture.UsesJavaUtilLogging;
 import za.co.screenwise.core.archfixture.UsesJdbc;
@@ -61,6 +63,30 @@ class ArchitectureRulesTest {
 
         assertThat(ArchitectureRules.CORE_DEPENDS_ONLY_ON_THE_JDK
                         .evaluate(classes)
+                        .hasViolation())
+                .isFalse();
+    }
+
+    @Test
+    void fileSystemRuleRejectsNioFiles() {
+        var result = ArchitectureRules.NO_FILE_SYSTEM.evaluate(importOf(UsesFileSystem.class));
+
+        assertThat(result.hasViolation()).isTrue();
+        assertThat(details(result)).contains("java.nio.file.Files");
+    }
+
+    @Test
+    void fileSystemRuleRejectsJavaIoFileClasses() {
+        var result = ArchitectureRules.NO_FILE_SYSTEM.evaluate(importOf(UsesFileReader.class));
+
+        assertThat(result.hasViolation()).isTrue();
+        assertThat(details(result)).contains("java.io.FileReader");
+    }
+
+    @Test
+    void fileSystemRuleAcceptsReaders() {
+        assertThat(ArchitectureRules.NO_FILE_SYSTEM
+                        .evaluate(importOf(za.co.screenwise.core.data.LexiconLoader.class))
                         .hasViolation())
                 .isFalse();
     }

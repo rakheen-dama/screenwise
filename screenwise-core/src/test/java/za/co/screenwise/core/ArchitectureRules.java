@@ -41,6 +41,19 @@ final class ArchitectureRules {
             .resideInAnyPackage("java..", "org.jspecify.annotations..", "za.co.screenwise.core..")
             .because("core has no runtime dependency outside the JDK");
 
+    // screenwise-core/CLAUDE.md: no file I/O. Loaders take a Reader and the caller opens the file, so no class needs
+    // an exception to this rule.
+    static final ArchRule NO_FILE_SYSTEM = noClasses()
+            .that()
+            .resideInAPackage("za.co.screenwise.core..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage("java.nio.file..")
+            .orShould()
+            .dependOnClassesThat()
+            .haveNameMatching("java\\.io\\.(File|RandomAccess).*")
+            .because("core does no I/O; loaders read from a Reader the caller opens");
+
     static final ArchRule NO_STANDARD_STREAMS = GeneralCodingRules.NO_CLASSES_SHOULD_ACCESS_STANDARD_STREAMS;
 
     // Stricter than GeneralCodingRules.NO_CLASSES_SHOULD_USE_JAVA_UTIL_LOGGING, which only sees logger fields.
