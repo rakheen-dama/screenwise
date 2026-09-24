@@ -2,6 +2,15 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-24: T-006 prerequisites (blocked on the doctor edit)
+
+- The app now talks to Postgres: `spring-boot-starter-jdbc` and the Postgres driver (runtime), both from the BOM. There is **no default datasource**, so without `SPRING_DATASOURCE_URL` the app fails to start instead of guessing a database. The context test sets a dummy URL; Hikari connects lazily.
+- `db-extensions` health indicator (`app.platform`) is in the readiness group (`readinessState,db-extensions`). It reports DOWN with `missing: [...]`; on a query failure it reports DOWN with a fixed `error: query failed`, so driver messages naming hosts and users never reach a response. Boot 4 rejects a readiness member that does not exist at start-up; I confirmed this by renaming the member, so the context test guards the wiring.
+- Proven by hand: a fresh `prof-dev` volume ran `db/init/01-extensions.sql` (`pg_trgm` 1.6, `vector` 0.8.6). With the app on `prof-dev`, readiness was UP; after `drop extension vector` it was DOWN with `{"missing":["vector"]}`; after restoring the extension it was 200 again. `prof-test` built and came up healthy, and its readiness response has the shape the smoke spec now asserts.
+- Flyway and the extensions migration are left to T-011, which names that file.
+- **Blocked:** `scripts/**` edits need approval that an unattended session cannot get, so `doctor.sh` is unchanged (inbox). This machine has Node 20, so the doctor fails even on `main`.
+- Trap: Boot 4's health API lives in `org.springframework.boot.health.contributor`.
+
 ## 2026-09-24: T-001 first green build
 
 - The build had never run. It now does: `./scripts/verify.sh` is green on JDK 25.0.1 from a clean clone, using `./mvnw`.
