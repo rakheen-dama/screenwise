@@ -5,15 +5,13 @@
   <modelVersion>4.0.0</modelVersion>
 
   <!--
-    VERSION NOTE: versions in this file were pinned without access to Maven Central.
-    Task T-001 resolves them to the latest stable releases and proves the build green.
     Spring Boot's BOM manages most dependency and plugin versions; only add an explicit
     version when the BOM does not manage it, and then only as a property below.
   -->
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>4.0.0</version>
+    <version>4.1.1</version>
     <relativePath/>
   </parent>
 
@@ -35,7 +33,7 @@
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
     <!-- Versions NOT managed by the Spring Boot BOM -->
-    <jacoco.version>0.8.14</jacoco.version>
+    <jacoco.version>0.8.15</jacoco.version>
 
     <!-- Coverage gates; modules may raise these, never lower them without an ADR -->
     <jacoco.line.minimum>0.80</jacoco.line.minimum>
