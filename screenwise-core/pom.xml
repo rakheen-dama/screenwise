@@ -74,6 +74,9 @@
               <includes>
                 <include>za/co/screenwise/core/testsupport/**</include>
               </includes>
+              <excludes>
+                <exclude>**/*Test.class</exclude>
+              </excludes>
             </configuration>
           </execution>
         </executions>
