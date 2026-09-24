@@ -70,7 +70,7 @@ public final class GoldenSetLoader {
         try {
             for (String line = lines.readLine(); line != null; line = lines.readLine()) {
                 number++;
-                if (number == 1 && line.startsWith("﻿")) {
+                if (number == 1 && line.startsWith("\uFEFF")) {
                     line = line.substring(1);
                 }
                 if (!line.isBlank()) {
