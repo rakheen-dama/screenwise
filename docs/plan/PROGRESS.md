@@ -8,7 +8,8 @@ Newest entry first. One entry per task session. Keep entries short and factual: 
 - `engine`: `Signal`, `SignalSource`, `EvidenceRef`, `Verdict`, `ReasonCode`, `Versions`, `TextType`, `ScreeningRequest`, `ScreeningResult`. All records or enums, JDK only, validated in compact constructors; messages name the field, never the text.
 - Decisions: `Optional` record components for genuinely absent values (the coding standard now says so); `ScreeningRequest.policyProfile` uses the API's field name; `toString` redacts the text (code-point count only); reason codes are one per policy rule, stored once each in rule order, and documented in `09-policy-profiles.md`; BLOCK and REVIEW must carry a reason code; `Versions` needs lexicon and policy of at least 1.
 - Benign coverage is deliberately not a `SignalSource`: it has no category. T-010 adds it to `ScreeningResult`.
-- `JdkOnlyDependenciesTest` is a source-scan stopgap for "core is JDK only" until T-002's ArchUnit rule exists; delete it then.
+- `JdkOnlyDependenciesTest` stays after T-002: ArchUnit's `CORE_IS_PURE_JAVA` is a denylist, this scan is an allowlist (JDK, core, compile-time JSpecify). Deleting it would have weakened the check.
+- Rebased onto T-002: `@throws` moved from record Javadoc to compact constructors (Error Prone `InvalidBlockTag`); `engine` is `@NullMarked`; tests that pass null on purpose carry a method-level `@SuppressWarnings("NullAway")` with the reason.
 - Trap: another `/next-task T-003` process ran on the same working tree at the same time and committed review fixes mid-session. When several sessions share a checkout, use a git worktree per task.
 - Follow-ups for T-010, T-011, T-012/T-033 and T-025 are listed in the task file.
 

@@ -7,11 +7,15 @@ package za.co.screenwise.core.engine;
  * @param lexicon active lexicon version, from 1
  * @param model active model version; a fixed name such as {@code none} while there is no model
  * @param policy version of the policy profile that decided, from 1
- * @throws NullPointerException if {@code model} is null
- * @throws IllegalArgumentException if a number is below 1 or {@code model} is blank
  */
 public record Versions(long lexicon, String model, long policy) {
 
+    /**
+     * Validates the components.
+     *
+     * @throws NullPointerException if {@code model} is null
+     * @throws IllegalArgumentException if a number is below 1 or {@code model} is blank
+     */
     public Versions {
         if (lexicon < 1) {
             throw new IllegalArgumentException("lexicon version must be at least 1");

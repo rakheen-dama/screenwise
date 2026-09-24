@@ -27,8 +27,8 @@ class ScreeningResultTest {
 
     @Test
     void keepsEveryComponent() {
-        var result = new ScreeningResult(
-                Verdict.BLOCK, 0.97, List.of(SIGNAL), List.of(ReasonCode.LEXICON_SEVERE), VERSIONS);
+        var result =
+                new ScreeningResult(Verdict.BLOCK, 0.97, List.of(SIGNAL), List.of(ReasonCode.LEXICON_SEVERE), VERSIONS);
 
         assertThat(result.verdict()).isEqualTo(Verdict.BLOCK);
         assertThat(result.confidence()).isEqualTo(0.97);
@@ -62,7 +62,9 @@ class ScreeningResultTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = Verdict.class, names = {"BLOCK", "REVIEW"})
+    @EnumSource(
+            value = Verdict.class,
+            names = {"BLOCK", "REVIEW"})
     void blockAndReviewNeedAReason(Verdict verdict) {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> new ScreeningResult(verdict, 0.9, List.of(SIGNAL), List.of(), VERSIONS))
@@ -115,6 +117,7 @@ class ScreeningResultTest {
     }
 
     @Test
+    @SuppressWarnings("NullAway") // passes null on purpose to prove the constructor rejects it
     void rejectsEachNullComponentByName() {
         var signals = List.of(SIGNAL);
         var reasons = List.of(ReasonCode.LEXICON_SEVERE);
@@ -133,6 +136,7 @@ class ScreeningResultTest {
     }
 
     @Test
+    @SuppressWarnings("NullAway") // passes null on purpose to prove the constructor rejects it
     void rejectsNullElements() {
         var signals = Arrays.asList(SIGNAL, null);
         var reasons = Arrays.asList(ReasonCode.LEXICON_SEVERE, null);

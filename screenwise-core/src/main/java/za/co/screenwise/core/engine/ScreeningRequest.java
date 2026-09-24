@@ -15,11 +15,15 @@ import java.util.Optional;
  * @param localeHint the client's guess at the language; adjusts weights, never skips a check, and
  *     is never used for case conversion, which always uses {@link Locale#ROOT}
  * @param policyProfile the policy profile to decide with, never blank
- * @throws NullPointerException if any component is null
- * @throws IllegalArgumentException if {@code policyProfile} is blank
  */
 public record ScreeningRequest(String text, TextType textType, Optional<Locale> localeHint, String policyProfile) {
 
+    /**
+     * Validates the components.
+     *
+     * @throws NullPointerException if any component is null
+     * @throws IllegalArgumentException if {@code policyProfile} is blank
+     */
     public ScreeningRequest {
         Objects.requireNonNull(text, "text");
         Objects.requireNonNull(textType, "textType");
@@ -34,7 +38,7 @@ public record ScreeningRequest(String text, TextType textType, Optional<Locale> 
 
     @Override
     public String toString() {
-        return "ScreeningRequest[text=<" + text.codePointCount(0, text.length()) + " code points>, textType="
-                + textType + ", localeHint=" + localeHint + ", policyProfile=" + policyProfile + "]";
+        return "ScreeningRequest[text=<" + text.codePointCount(0, text.length()) + " code points>, textType=" + textType
+                + ", localeHint=" + localeHint + ", policyProfile=" + policyProfile + "]";
     }
 }

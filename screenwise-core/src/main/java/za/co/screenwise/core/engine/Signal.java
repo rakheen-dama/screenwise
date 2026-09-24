@@ -21,9 +21,6 @@ import za.co.screenwise.core.taxonomy.TargetGroup;
  * @param severity how serious the matched item is; {@link Severity#NONE} for a checked but clean category
  * @param score calibrated score in [0, 1]; {@code -0.0} is stored as {@code 0.0}
  * @param evidence what fired, by id
- * @throws NullPointerException if any component is null
- * @throws IllegalArgumentException if the score is outside [0, 1] or NaN, or a category that
- *     requires a target group has none
  */
 public record Signal(
         SignalSource source,
@@ -33,6 +30,13 @@ public record Signal(
         double score,
         EvidenceRef evidence) {
 
+    /**
+     * Validates the components.
+     *
+     * @throws NullPointerException if any component is null
+     * @throws IllegalArgumentException if the score is outside [0, 1] or NaN, or a category that
+     *     requires a target group has none
+     */
     public Signal {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(category, "category");

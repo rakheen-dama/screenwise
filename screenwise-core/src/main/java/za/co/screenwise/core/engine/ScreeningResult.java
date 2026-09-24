@@ -16,13 +16,17 @@ import java.util.Objects;
  *     see a stable list. Never empty for {@link Verdict#BLOCK} or {@link Verdict#REVIEW}; may be
  *     non-empty for {@link Verdict#ALLOW}
  * @param versions lexicon, model and policy versions that produced this result
- * @throws NullPointerException if any component or list element is null
- * @throws IllegalArgumentException if confidence is outside [0, 1] or NaN, or a BLOCK or REVIEW
- *     has no reason code
  */
 public record ScreeningResult(
         Verdict verdict, double confidence, List<Signal> signals, List<ReasonCode> reasonCodes, Versions versions) {
 
+    /**
+     * Validates the components.
+     *
+     * @throws NullPointerException if any component or list element is null
+     * @throws IllegalArgumentException if confidence is outside [0, 1] or NaN, or a BLOCK or REVIEW
+     *     has no reason code
+     */
     public ScreeningResult {
         Objects.requireNonNull(verdict, "verdict");
         confidence = Checks.unitInterval(confidence, "confidence");

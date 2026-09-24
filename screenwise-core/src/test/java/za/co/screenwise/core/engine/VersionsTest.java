@@ -49,13 +49,18 @@ class VersionsTest {
     }
 
     @Test
+    @SuppressWarnings("NullAway") // passes null on purpose to prove the constructor rejects it
     void rejectsNullModel() {
-        assertThatNullPointerException().isThrownBy(() -> new Versions(1, null, 1)).withMessageContaining("model");
+        assertThatNullPointerException()
+                .isThrownBy(() -> new Versions(1, null, 1))
+                .withMessageContaining("model");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"", "  "})
     void rejectsBlankModel(String model) {
-        assertThatIllegalArgumentException().isThrownBy(() -> new Versions(1, model, 1)).withMessageContaining("model");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new Versions(1, model, 1))
+                .withMessageContaining("model");
     }
 }

@@ -1,8 +1,8 @@
 package za.co.screenwise.core.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -16,6 +16,7 @@ class EvidenceRefTest {
     }
 
     @Test
+    @SuppressWarnings("NullAway") // passes null on purpose to prove the constructor rejects it
     void rejectsNull() {
         assertThatNullPointerException().isThrownBy(() -> new EvidenceRef(null)).withMessageContaining("id");
     }
@@ -23,6 +24,8 @@ class EvidenceRefTest {
     @ParameterizedTest
     @ValueSource(strings = {"", " ", "\t\n"})
     void rejectsBlank(String id) {
-        assertThatIllegalArgumentException().isThrownBy(() -> new EvidenceRef(id)).withMessageContaining("id");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new EvidenceRef(id))
+                .withMessageContaining("id");
     }
 }

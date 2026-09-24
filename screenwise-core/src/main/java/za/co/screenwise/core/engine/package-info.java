@@ -9,4 +9,7 @@
  *
  * <p>Signals are separate from verdicts (ADR 0002): nothing here decides anything.
  */
+@NullMarked
 package za.co.screenwise.core.engine;
+
+import org.jspecify.annotations.NullMarked;

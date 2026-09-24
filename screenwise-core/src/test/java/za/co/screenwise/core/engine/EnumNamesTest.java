@@ -16,7 +16,8 @@ class EnumNamesTest {
     @Test
     void reasonCodeNamesMatchSection10() {
         assertThat(Arrays.stream(ReasonCode.values()).map(Enum::name))
-                .containsExactly("RESTRICTED_NAME", "LEXICON_SEVERE", "PAST_DECISION", "CATEGORY_THRESHOLD", "UNCERTAIN");
+                .containsExactly(
+                        "RESTRICTED_NAME", "LEXICON_SEVERE", "PAST_DECISION", "CATEGORY_THRESHOLD", "UNCERTAIN");
     }
 
     @Test

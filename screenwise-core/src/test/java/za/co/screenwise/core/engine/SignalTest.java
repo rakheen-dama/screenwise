@@ -75,8 +75,8 @@ class SignalTest {
     @Test
     void hateSpeechWithoutATargetGroupIsRejected() {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new Signal(
-                        SignalSource.LEXICON, Category.HATE_SPEECH, Severity.SEVERE, 1.0, EVIDENCE))
+                .isThrownBy(
+                        () -> new Signal(SignalSource.LEXICON, Category.HATE_SPEECH, Severity.SEVERE, 1.0, EVIDENCE))
                 .withMessageContaining("HATE_SPEECH")
                 .withMessageContaining("target group");
     }
@@ -107,6 +107,7 @@ class SignalTest {
     }
 
     @Test
+    @SuppressWarnings("NullAway") // passes null on purpose to prove the constructor rejects it
     void rejectsEachNullComponentByName() {
         var group = Optional.of(TargetGroup.RACE);
         assertThatNullPointerException()
@@ -116,7 +117,8 @@ class SignalTest {
                 .isThrownBy(() -> new Signal(SignalSource.LEXICON, null, group, Severity.LOW, 0.1, EVIDENCE))
                 .withMessageContaining("category");
         assertThatNullPointerException()
-                .isThrownBy(() -> new Signal(SignalSource.LEXICON, Category.PROFANITY, null, Severity.LOW, 0.1, EVIDENCE))
+                .isThrownBy(
+                        () -> new Signal(SignalSource.LEXICON, Category.PROFANITY, null, Severity.LOW, 0.1, EVIDENCE))
                 .withMessageContaining("targetGroup");
         assertThatNullPointerException()
                 .isThrownBy(() -> new Signal(SignalSource.LEXICON, Category.PROFANITY, group, null, 0.1, EVIDENCE))

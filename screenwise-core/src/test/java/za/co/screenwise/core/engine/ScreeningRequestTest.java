@@ -25,16 +25,19 @@ class ScreeningRequestTest {
 
     @Test
     void shortConstructorHasNoLocaleHint() {
-        assertThat(new ScreeningRequest("club", TextType.GROUP_NAME, "default").localeHint()).isEmpty();
+        assertThat(new ScreeningRequest("club", TextType.GROUP_NAME, "default").localeHint())
+                .isEmpty();
     }
 
     @Test
     void acceptsEmptyText() {
         // Length rules depend on the text type and are enforced at the API; the engine must cope with anything.
-        assertThat(new ScreeningRequest("", TextType.GROUP_NAME, "default").text()).isEmpty();
+        assertThat(new ScreeningRequest("", TextType.GROUP_NAME, "default").text())
+                .isEmpty();
     }
 
     @Test
+    @SuppressWarnings("NullAway") // passes null on purpose to prove the constructor rejects it
     void rejectsEachNullComponentByName() {
         assertThatNullPointerException()
                 .isThrownBy(() -> new ScreeningRequest(null, TextType.GROUP_NAME, Optional.empty(), "default"))
@@ -60,7 +63,8 @@ class ScreeningRequestTest {
 
     @Test
     void toStringOfEmptyTextCountsZero() {
-        assertThat(new ScreeningRequest("", TextType.GROUP_NAME, "default").toString()).contains("<0 code points>");
+        assertThat(new ScreeningRequest("", TextType.GROUP_NAME, "default").toString())
+                .contains("<0 code points>");
     }
 
     @Test
