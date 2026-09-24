@@ -46,7 +46,7 @@ class ArchitectureRulesTest {
         var result = ArchitectureRules.CORE_DEPENDS_ONLY_ON_THE_JDK.evaluate(importOf(UsesThirdPartyLibrary.class));
 
         assertThat(result.hasViolation()).isTrue();
-        assertThat(details(result)).contains("org.assertj.core.util.Strings");
+        assertThat(details(result)).contains("org.assertj.core.api.Assertions");
         assertThat(ArchitectureRules.CORE_IS_PURE_JAVA
                         .evaluate(importOf(UsesThirdPartyLibrary.class))
                         .hasViolation())

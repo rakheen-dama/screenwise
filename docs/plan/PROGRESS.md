@@ -10,7 +10,7 @@ Newest entry first. One entry per task session. Keep entries short and factual: 
 - Benign coverage is deliberately not a `SignalSource`: it has no category. T-010 adds it to `ScreeningResult`.
 - "Core is JDK only" is now the ArchUnit allowlist `CORE_DEPENDS_ONLY_ON_THE_JDK` (JDK, core, compile-time JSpecify) with a fixture. It replaces the import-scan stopgap, which missed fully-qualified references. `CORE_IS_PURE_JAVA` stays as the denylist with the clearer message.
 - Branch updated by merging `main`, not rebasing: the root `CLAUDE.md` forbids force-push.
-- Rebased onto T-002: `@throws` moved from record Javadoc to compact constructors (Error Prone `InvalidBlockTag`); `engine` is `@NullMarked`; tests that pass null on purpose carry a method-level `@SuppressWarnings("NullAway")` with the reason.
+- After merging T-002: `@throws` moved from record Javadoc to compact constructors (Error Prone `InvalidBlockTag`); `engine` is `@NullMarked`; tests that pass null on purpose carry a method-level `@SuppressWarnings("NullAway")` with the reason.
 - Trap: another `/next-task T-003` process ran on the same working tree at the same time and committed review fixes mid-session. When several sessions share a checkout, use a git worktree per task.
 - Follow-ups for T-010, T-011, T-012/T-033 and T-025 are listed in the task file.
 

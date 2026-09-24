@@ -8,7 +8,7 @@ public final class UsesThirdPartyLibrary {
 
     private UsesThirdPartyLibrary() {}
 
-    public static boolean isEmpty(String value) {
-        return org.assertj.core.util.Strings.isNullOrEmpty(value);
+    public static Object check(String value) {
+        return org.assertj.core.api.Assertions.assertThat(value);
     }
 }
