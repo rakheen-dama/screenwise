@@ -2,7 +2,7 @@
 id: T-003
 title: Taxonomy and core value types
 phase: 0
-status: in_progress
+status: done
 owner: agent
 model: opus
 depends_on: [T-001]
@@ -27,10 +27,10 @@ The shared vocabulary of the engine as immutable Java types, so every later task
 
 ## Acceptance criteria
 
-- [ ] Types are records, enums or sealed interfaces, immutable, with no dependency outside the JDK.
-- [ ] Invalid construction is rejected with specific exceptions; boundary tests cover each rule.
-- [ ] Enum constants match the design tables exactly; a test pins the names so an accidental rename fails.
-- [ ] `./scripts/verify.sh` passes with core coverage gates met.
+- [x] Types are records, enums or sealed interfaces, immutable, with no dependency outside the JDK. Immutability: `ScreeningResultTest.listsAreCopiedAndUnmodifiable`; JDK-only: `JdkOnlyDependenciesTest` scans main-source imports (proven to fail when its allowlist is narrowed) until T-002's ArchUnit rule replaces it.
+- [x] Invalid construction is rejected with specific exceptions; boundary tests cover each rule. `SignalTest`, `ScreeningResultTest`, `ScreeningRequestTest`, `VersionsTest`, `EvidenceRefTest`: NPE naming the component for each null, IAE naming the rule for score/confidence at `-Double.MIN_VALUE`, `nextUp(1.0)`, NaN and infinities, HATE_SPEECH without target, blank strings, versions below 1, BLOCK/REVIEW without a reason code.
+- [x] Enum constants match the design tables exactly; a test pins the names so an accidental rename fails. `CategoryTest`, `TargetGroupTest`, `SeverityTest`, `EnumNamesTest` pin names and order as strings.
+- [x] `./scripts/verify.sh` passes with core coverage gates met. 98 core tests, "All coverage checks have been met".
 
 ## Plan
 
