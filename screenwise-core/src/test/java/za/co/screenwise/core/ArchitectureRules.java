@@ -3,12 +3,15 @@ package za.co.screenwise.core;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaConstructorCall;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.library.GeneralCodingRules;
+import java.util.Set;
 import org.jspecify.annotations.NullMarked;
 
 /** The rules core is held to, kept apart from the test that applies them so fixtures can prove each one fails. */
@@ -40,6 +43,38 @@ final class ArchitectureRules {
             .onlyDependOnClassesThat()
             .resideInAnyPackage("java..", "org.jspecify.annotations..", "za.co.screenwise.core..")
             .because("core has no runtime dependency outside the JDK");
+
+    // These classes open a file when their first constructor argument is a String: it is a file name, and the
+    // call depends on no File or Path type.
+    private static final DescribedPredicate<JavaConstructorCall> OPENS_A_FILE_BY_NAME =
+            DescribedPredicate.describe("a constructor that opens a file by name", call -> {
+                var target = call.getTarget();
+                var parameters = target.getRawParameterTypes();
+                return Set.of(
+                                        "java.io.PrintWriter",
+                                        "java.io.PrintStream",
+                                        "java.util.Formatter",
+                                        "java.util.zip.ZipFile",
+                                        "java.util.jar.JarFile")
+                                .contains(target.getOwner().getName())
+                        && !parameters.isEmpty()
+                        && parameters.getFirst().isEquivalentTo(String.class);
+            });
+
+    // screenwise-core/CLAUDE.md: no file I/O. Loaders take a Reader and the caller opens the file, so no class needs
+    // an exception to this rule.
+    static final ArchRule NO_FILE_SYSTEM = noClasses()
+            .that()
+            .resideInAPackage("za.co.screenwise.core..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage("java.nio.file..")
+            .orShould()
+            .dependOnClassesThat()
+            .haveNameMatching("java\\.io\\.(File|RandomAccess).*")
+            .orShould()
+            .callConstructorWhere(OPENS_A_FILE_BY_NAME)
+            .because("core does no I/O; loaders read from a Reader the caller opens");
 
     static final ArchRule NO_STANDARD_STREAMS = GeneralCodingRules.NO_CLASSES_SHOULD_ACCESS_STANDARD_STREAMS;
 

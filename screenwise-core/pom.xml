@@ -50,4 +50,32 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <!-- Publishes za.co.screenwise.core.testsupport (synthetic tokens, T-004; golden-set harness, T-005) so app tests
+           can depend on core's test-jar with test scope. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>test-jar</id>
+            <goals>
+              <goal>test-jar</goal>
+            </goals>
+            <configuration>
+              <!-- Only the shared support; the rest of the test tree includes fixtures that break rules on purpose. -->
+              <includes>
+                <include>za/co/screenwise/core/testsupport/**</include>
+              </includes>
+              <excludes>
+                <exclude>**/*Test.class</exclude>
+              </excludes>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

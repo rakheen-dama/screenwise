@@ -15,6 +15,9 @@ class CoreArchitectureTest {
     static final ArchRule coreDependsOnlyOnTheJdk = ArchitectureRules.CORE_DEPENDS_ONLY_ON_THE_JDK;
 
     @ArchTest
+    static final ArchRule noFileSystem = ArchitectureRules.NO_FILE_SYSTEM;
+
+    @ArchTest
     static final ArchRule noStandardStreams = ArchitectureRules.NO_STANDARD_STREAMS;
 
     @ArchTest
