@@ -2,7 +2,7 @@
 id: T-002
 title: "Quality tooling: formatter, static analysis, ArchUnit, warnings as errors, integration-test wiring"
 phase: 0
-status: todo
+status: in_progress
 owner: agent
 model: opus
 depends_on: [T-001]
