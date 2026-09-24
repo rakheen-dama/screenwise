@@ -6,7 +6,7 @@ Newest entry first. One entry per task session. Keep entries short and factual: 
 
 - The owner answered the T-002 inbox item with option A. `ScreenwiseApplicationTests` is deleted; the `prof-test` stack starting is now the proof that the Spring context assembles.
 - New ArchUnit rule `NO_SPRING_CONTEXT_TESTS` in the app's test-layer rules: no class meta-annotated with `@BootstrapWith` (covers `@SpringBootTest` and Boot slices; `@JsonTest` fixture) and no dependency on `org.springframework.test.context..` (covers `SpringExtension`, `@ContextConfiguration`). Fixtures prove both halves fail; `ExcludeArchFixtures` keeps the fixtures out of `AppTestLayerTest`, and `FIXTURES_NEVER_RUN` stops a fixture from carrying a Surefire test name. `testing-strategy.md` updated.
-- ADR 0007 amended with one sentence. T-002 follow-ups 1 and 2 closed (the Mockito self-attach warning went with the test).
+- ADR 0007 amended: Spring context tests are banned, and the gap until T-014 is named. T-002 follow-ups 1 and 2 closed (the Mockito self-attach warning went with the test).
 - Gap until T-014 makes `e2e` a required check: a broken bean definition no longer fails `verify`.
 
 ## 2026-09-24: T-003 taxonomy and core value types
