@@ -34,7 +34,7 @@ Make the build refuse low-quality code, so reviews can focus on behaviour.
 Versions checked against Central metadata on 2026-09-24, all properties in the parent POM (none are BOM-managed except where noted at build time).
 
 - **Formatter.** Spotless Maven plugin 3.10.2 with palantir-java-format 2.99.0 (4-space, 120 columns, already the style of the existing code) plus `removeUnusedImports`. `check` bound in the parent to `verify`. `./mvnw spotless:apply` documented in the root `CLAUDE.md`.
-- **Error Prone 2.50.0 + NullAway 0.14.1** in `maven-compiler-plugin` `annotationProcessorPaths`, `-XDcompilePolicy=simple --should-stop=ifError=FLOW -Xplugin:ErrorProne`, NullAway at ERROR with `AnnotatedPackages=za.co.screenwise` and `JSpecifyMode=true`. Javac runs in-process, so the `jdk.compiler` exports/opens go in `.mvn/jvm.config`.
+- **Error Prone 2.50.0 + NullAway 0.14.1** in `maven-compiler-plugin` `annotationProcessorPaths`, `-XDcompilePolicy=simple --should-stop=ifError=FLOW -Xplugin:ErrorProne`, NullAway at ERROR with `AnnotatedPackages=za.co.screenwise` and `JSpecifyMode=true`. *(Changed while building: `.mvn/jvm.config` is protected from agent edits, so javac is forked and the `jdk.compiler` exports/opens are `-J` args on the compiler plugin. They sit next to the plugin that needs them, and each compile costs about a second more.)*
 - **JSpecify 1.0.1**: `@NullMarked` `package-info.java` on every main package. In core it is `provided` scope: annotations only, nothing needs them at run time, so it is not a runtime dependency and needs no ADR (flagged in the PR for a human to confirm). The app gets it through Spring already.
 - **`-Werror`**: `failOnWarning` on the compiler with the existing `-Xlint:all,-processing,-serial`; covers Error Prone warnings too.
 - **ArchUnit 1.5.0** (test scope, both modules):
@@ -44,6 +44,7 @@ Versions checked against Central metadata on 2026-09-24, all properties in the p
   - Each rule has a companion test that runs it against a small fixture in the test tree and asserts a violation, so the rules can fail.
 - **Property-based testing: jqwik 1.10.1** (test scope, core). Its database file goes to `target/` via `junit-platform.properties`. First property: `Severity.isAtLeast` is a total order. Record the choice in `testing-strategy.md`.
 - **Proof for criterion 1:** apply each deliberate breakage in turn, run `./scripts/verify.sh`, keep the failure line for the PR, revert.
-- **Risks:** Error Prone or palantir on JDK 25 (needs the `jvm.config` flags; if a tool fails, inbox with a fallback, never downgrade Java); jqwik against JUnit 6 platform; build time against the 3-minute budget.
+- **Also in scope:** T-001 follow-up 4 (Surefire `failIfNoTests`, so a zero-test run cannot let `jacoco:check` skip in silence). T-001 follow-up 1 (`@SpringBootTest`) needs an ADR amendment, so it goes to the inbox.
+- **Risks:** Error Prone or palantir on JDK 25 (needs `jdk.compiler` exports; if a tool fails, inbox with a fallback, never downgrade Java); jqwik against JUnit 6 platform; build time against the 3-minute budget.
 
 ## Follow-ups
