@@ -6,11 +6,12 @@ Java 25, Spring Boot 4, Maven. The goal is code a new engineer can read in one p
 
 - Use records for values, sealed interfaces for closed sets, pattern matching over `instanceof` chains, `var` only where the type is obvious from the right-hand side.
 - Immutable by default. Collections returned from public methods are unmodifiable. No public mutable fields, no setters on domain types.
-- Null is not a value. Public APIs never return or accept null; use `Optional` for return values only, and JSpecify annotations once T-002 adds them.
+- Null is not a value. Public APIs never return or accept null; use `Optional` for return values only. Every package has a `package-info.java` marked `@NullMarked` (an ArchUnit rule checks), NullAway enforces it at compile time, and the rare nullable spot says `@Nullable` from JSpecify.
 - No Lombok, no reflection tricks, no static mutable state, no singletons outside Spring's container.
 - Case conversion always uses `Locale.ROOT`. Text handling is by code point, never by `char`, unless a comment explains why it is safe.
 - Exceptions: throw specific unchecked exceptions with messages that name the offending value's kind, never the screened text itself.
-- Formatting is whatever the formatter configured in the POM produces (T-002). Do not hand-format or argue with it.
+- Formatting is whatever palantir-java-format produces through Spotless: run `./mvnw spotless:apply`. Do not hand-format or argue with it.
+- The compiler runs with `-Werror`, Error Prone and NullAway. Fix a warning rather than suppress it; where suppression is right, use the narrowest `@SuppressWarnings` with a comment saying why.
 - Names say what a thing is in the domain language of `docs/design/`: `Signal`, `Verdict`, `PolicyProfile`, `EngineSnapshot`, `LexiconEntry`. Do not invent synonyms.
 
 ## Structure

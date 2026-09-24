@@ -1,0 +1,85 @@
+package za.co.screenwise.core;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.lang.EvaluationResult;
+import org.junit.jupiter.api.Test;
+import za.co.screenwise.core.archfixture.UsesHttpClient;
+import za.co.screenwise.core.archfixture.UsesJavaUtilLogging;
+import za.co.screenwise.core.archfixture.UsesJdbc;
+import za.co.screenwise.core.archfixture.UsesStandardOut;
+import za.co.screenwise.core.taxonomy.Severity;
+
+/** Proves each rule in {@link ArchitectureRules} can fail, using fixtures that break it on purpose. */
+class ArchitectureRulesTest {
+
+    @Test
+    void pureJavaRuleRejectsJdbc() {
+        var result = ArchitectureRules.CORE_IS_PURE_JAVA.evaluate(importOf(UsesJdbc.class));
+
+        assertThat(result.hasViolation()).isTrue();
+        assertThat(details(result)).contains("java.sql.Connection");
+    }
+
+    @Test
+    void pureJavaRuleRejectsHttpClient() {
+        var result = ArchitectureRules.CORE_IS_PURE_JAVA.evaluate(importOf(UsesHttpClient.class));
+
+        assertThat(result.hasViolation()).isTrue();
+        assertThat(details(result)).contains("java.net.http.HttpClient");
+    }
+
+    @Test
+    void pureJavaRuleAcceptsPlainJava() {
+        assertThat(ArchitectureRules.CORE_IS_PURE_JAVA
+                        .evaluate(importOf(Severity.class))
+                        .hasViolation())
+                .isFalse();
+    }
+
+    @Test
+    void standardStreamsRuleRejectsSystemOut() {
+        assertThat(ArchitectureRules.NO_STANDARD_STREAMS
+                        .evaluate(importOf(UsesStandardOut.class))
+                        .hasViolation())
+                .isTrue();
+    }
+
+    @Test
+    void loggingRuleRejectsJavaUtilLogging() {
+        assertThat(ArchitectureRules.NO_JAVA_UTIL_LOGGING
+                        .evaluate(importOf(UsesJavaUtilLogging.class))
+                        .hasViolation())
+                .isTrue();
+    }
+
+    @Test
+    void nullMarkedRuleRejectsPackageWithoutAnnotation() {
+        // The fixture package deliberately has no package-info.java.
+        var classes = new ClassFileImporter().importPackages("za.co.screenwise.core.archfixture");
+        var result = ArchitectureRules.EVERY_PACKAGE_IS_NULL_MARKED.evaluate(classes);
+
+        assertThat(result.hasViolation()).isTrue();
+        assertThat(details(result)).contains("has no @NullMarked package-info.java");
+    }
+
+    @Test
+    void nullMarkedRuleAcceptsAnnotatedPackage() {
+        var classes = new ClassFileImporter().importPackages("za.co.screenwise.core.taxonomy");
+
+        assertThat(ArchitectureRules.EVERY_PACKAGE_IS_NULL_MARKED
+                        .evaluate(classes)
+                        .hasViolation())
+                .isFalse();
+    }
+
+    private static JavaClasses importOf(Class<?> type) {
+        return new ClassFileImporter().importClasses(type);
+    }
+
+    private static String details(EvaluationResult result) {
+        return String.join("\n", result.getFailureReport().getDetails());
+    }
+}
