@@ -2,7 +2,7 @@
 id: T-006
 title: Prerequisites and connectivity check (doctor script, extension check, health indicator)
 phase: 0
-status: todo
+status: in_progress
 owner: agent
 model: opus
 depends_on: [T-001]
