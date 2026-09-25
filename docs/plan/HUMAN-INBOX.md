@@ -15,19 +15,19 @@ Template:
 
 ---
 
-### [OPEN] Does the retention rule cover `normalised_text` as well as `original_text`? (from T-011, 2026-09-25)
+### [ANSWERED] Does the retention rule cover `normalised_text` as well as `original_text`? (from T-011, 2026-09-25)
 **Context:** T-011 creates `decision.normalised_text` next to `original_text`, as the data model lists, and `exemplar.normalised_text` for Phase 3. The normalised form is close to what the user typed, often a personal name, so it carries the same privacy weight under POPIA. T-030's retention job as written hashes only `original_text`, so after the retention period the text could still be read from `normalised_text`. The security standard requires a human decision on personal-data columns.
 **Options:** A) Extend T-030's retention job to hash `normalised_text` in the same pass. B) Stop storing `normalised_text` on `decision`, and recompute it from `original_text` with the versioned normaliser when needed (not possible after hashing, which is the point). C) Keep it as is.
 **Recommendation:** A. It is a one-column change to T-030; `exemplar` needs its own rule when Phase 3 defines how exemplars age.
 **Blocks:** nothing now; T-030's scope.
-**Answer:**
+**Answer:** C (owner, 2026-09-25): keep `normalised_text` as is; the retention job hashes `original_text` only. Recorded in T-030's scope.
 
-### [OPEN] Should an instance with an empty lexicon be allowed to take traffic? (from T-011, 2026-09-25)
+### [ANSWERED] Should an instance with an empty lexicon be allowed to take traffic? (from T-011, 2026-09-25)
 **Context:** T-011's first migration records lexicon version 1 as the empty data set, so a database that was never seeded or imported still yields a valid snapshot and the app starts. With no lexicon and no vocabulary, every input scores zero coverage and the uncertainty rule sends it to REVIEW; nothing is wrongly allowed, but nothing is settled either. That is right for dev and for the first start of a new environment, and wrong for production traffic.
 **Options:** A) Keep it: start and serve REVIEW; the operator's runbook says to import before switching traffic. B) Readiness DOWN while the active lexicon is empty, unless a property (off by default) allows it. C) Refuse to start on an empty lexicon outside the dev and e2e profiles.
 **Recommendation:** B, done in T-031 when the real importer lands: a production instance never takes traffic it cannot settle, and dev still starts from an empty database.
 **Blocks:** nothing now; T-031 and T-039 (deployment) should follow the answer.
-**Answer:**
+**Answer:** B (owner, 2026-09-25): readiness DOWN while the active lexicon is empty, unless a property (off by default) allows it. Added to T-031.
 
 ### [ANSWERED] T-006 needs `scripts/doctor.sh` edited, and agent sessions cannot get that approval (from T-006, 2026-09-24)
 **Context:** `.claude/settings.json` puts `Edit(./scripts/**)` (and `gh pr merge`) on the "ask" list. The T-006 run was unattended, so both edit attempts on `scripts/doctor.sh` were refused. I did not work around it with shell redirection. Everything else in T-006 is done on branch `task/T-006-doctor-and-extensions`: the `db-extensions` readiness indicator with unit tests, the datasource, the runbook and the smoke-spec assertion. `verify.sh` is green, and security review said APPROVE. Separately, this machine has **Node 20**, so the doctor fails its `node 22+` check even on `main`. AC 1 ("passes and exits 0") cannot be shown here until Node is upgraded; that is an install, which is yours to do.
