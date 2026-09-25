@@ -16,9 +16,17 @@ import java.util.Objects;
  *     see a stable list. Never empty for {@link Verdict#BLOCK} or {@link Verdict#REVIEW}; may be
  *     non-empty for {@link Verdict#ALLOW}
  * @param versions lexicon, model and policy versions that produced this result
+ * @param normalisedText the primary normalised candidate the engine screened; stored with the
+ *     decision and used as the decision-cache key. It is screened text, so {@link #toString()}
+ *     leaves it out.
  */
 public record ScreeningResult(
-        Verdict verdict, double confidence, List<Signal> signals, List<ReasonCode> reasonCodes, Versions versions) {
+        Verdict verdict,
+        double confidence,
+        List<Signal> signals,
+        List<ReasonCode> reasonCodes,
+        Versions versions,
+        String normalisedText) {
 
     /**
      * Validates the components.
@@ -36,8 +44,16 @@ public record ScreeningResult(
         distinct.addAll(Objects.requireNonNull(reasonCodes, "reasonCodes"));
         reasonCodes = List.copyOf(distinct);
         Objects.requireNonNull(versions, "versions");
+        Objects.requireNonNull(normalisedText, "normalisedText");
         if (verdict != Verdict.ALLOW && reasonCodes.isEmpty()) {
             throw new IllegalArgumentException(verdict + " requires at least one reason code");
         }
+    }
+
+    @Override
+    public String toString() {
+        return "ScreeningResult[verdict=" + verdict + ", confidence=" + confidence + ", signals=" + signals
+                + ", reasonCodes=" + reasonCodes + ", versions=" + versions + ", normalisedText=<"
+                + normalisedText.codePointCount(0, normalisedText.length()) + " code points>]";
     }
 }
