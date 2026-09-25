@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:fragment="head(title)">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- console.js copies these into every htmx request, so htmx POSTs carry the CSRF token. -->
+  <meta name="_csrf" th:content="${_csrf.token}">
+  <meta name="_csrf_header" th:content="${_csrf.headerName}">
+  <title th:text="|${title} · Screenwise console|">Screenwise console</title>
+  <link rel="stylesheet" th:href="@{/admin/assets/console.css}">
+  <script th:src="@{/vendor/htmx/2.0.11/htmx.min.js}" defer></script>
+  <script th:src="@{/admin/assets/console.js}" defer></script>
+</head>
+<body>
+<header th:fragment="nav" class="nav">
+  <a th:href="@{/admin}">Screenwise console</a>
+  <form th:action="@{/admin/logout}" method="post" class="signout">
+    <button type="submit" data-testid="sign-out">Sign out</button>
+  </form>
+</header>
+</body>
+</html>
