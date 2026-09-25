@@ -2,7 +2,7 @@
 id: T-013
 title: "Skeleton 4 of 6: admin console with login, review queue and lexicon add"
 phase: 1
-status: todo
+status: in_progress
 owner: agent
 model: opus
 depends_on: [T-012]
