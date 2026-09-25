@@ -16,15 +16,26 @@ Catch near-miss spellings of the worst terms without drowning innocent words in 
 
 ## Scope
 
-- Edit-distance matching (1 or 2, per entry `fuzzy_tolerance`) only for entries that opt in; refuse tolerance on terms shorter than a configured length at load time.
-- Fuzzy hits carry lower scores than exact hits and are marked in evidence.
-- Allow-phrases and benign-vocabulary exact matches suppress fuzzy hits on the same span.
+**Delivered by the skeleton:** `SignalSource.LEXICON_FUZZY` exists and the policy already blocks a SEVERE fuzzy hit (T-010); `LexiconLoader` refuses tolerance on short terms at load (tolerance 1 needs 6 code points, 2 needs 10, HIGH or SEVERE only; T-004); `lexicon_entry.fuzzy_tolerance` is stored and loaded (T-011); the console writes 0 (T-013). The seeded `LEX-zz-0002` (`zzslurlongterm`, SEVERE, tolerance 1) is the e2e fixture.
+
+**Remaining:**
+
+- Edit-distance matching (1 or 2 per entry) only for entries that opt in, over words of each candidate. Choose the simplest structure that meets the budget with 2,000 fuzzy-enabled entries (a bounded DP over candidate words, or a Levenshtein automaton); justify in the PR.
+- The length limits come from the `LexiconLoader` constants, not a second copy (from T-004 follow-up 2).
+- Fuzzy hits carry a lower score than exact hits, source `LEXICON_FUZZY`, and the distance in evidence.
+- Allow-phrases and an exact benign-vocabulary token on the same span suppress a fuzzy hit. Use `VocabularyIndex`'s public API only: T-024 may change its internals in parallel.
+
+## Out of scope
+
+- Fuzzy matching of restricted names (never; ADR-level rule) and of LOW or MEDIUM entries.
 
 ## Acceptance criteria
 
-- [ ] Substitution, insertion, deletion and transposition cases for a synthetic severe term are found at tolerance 1; tolerance 2 cases only when configured.
-- [ ] A benign token within distance 1 of a severe term is not flagged when it is in the vocabulary (tested with synthetic tokens).
-- [ ] Cost stays inside the latency budget with 2,000 fuzzy-enabled entries; numbers in the PR.
+- [ ] Substitution, insertion, deletion and transposition of a synthetic severe term are found at tolerance 1; tolerance 2 cases only when the entry allows it.
+- [ ] A benign token within distance 1 of a severe term is not flagged when it is in the vocabulary; an allow-phrase suppresses the fuzzy hit inside it.
+- [ ] `e2e/tests/api/screen.spec.ts`: one substitution inside `zzslurlongterm` is BLOCK with `LEXICON_SEVERE` through `/v1/screen`; the exact seeded HIGH term with two edits is not blocked (tolerance 0).
+- [ ] Cost stays inside the latency budget with 2,000 fuzzy-enabled synthetic entries; numbers in the PR.
+- [ ] Every `SKELETON` marker naming T-022 is removed; `./scripts/verify.sh` passes.
 
 ## Plan
 
