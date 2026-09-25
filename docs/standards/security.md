@@ -3,7 +3,7 @@
 Read with `docs/design/13-privacy-security.md`.
 
 - **Authentication:** OAuth2 client credentials for API clients; the admin console uses an OIDC login with roles `reviewer`, `lexicon_editor`, `legal_editor`, `approver`, `auditor`. Deny by default; every route has an explicit rule.
-- **Tenant isolation:** `client_id` comes from the token, never from the request body. Every repository method on tenant data takes it as a parameter. Integration tests prove cross-tenant reads fail.
+- **Tenant isolation:** `client_id` comes from the token, never from the request body. Every repository method on tenant data takes it as a parameter. Integration tests prove cross-tenant reads fail. Exception: the admin console is operator-scoped (T-013; see the human inbox). Its queue reads span clients, and its writes copy `client_id` from the row they act on, never from the request.
 - **Input:** cap request size, cap text at the configured maximum in code points, reject control characters that are not handled by normalisation. Validate before any work is done.
 - **Output:** reason codes only. Never return matched terms, rules, lexicon ids, or internal scores beyond the documented response.
 - **Logging:** screened text, normalised text and matched terms are never logged at INFO or above, never placed in metric labels or span attributes. Use the decision id. A redaction test enforces this.
