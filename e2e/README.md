@@ -6,7 +6,7 @@ Playwright, TypeScript, run against the `prof-test` stack or any base URL. This 
 ./scripts/e2e.sh                          # full cycle: build image, start prof-test, test, tear down
 ./scripts/e2e.sh --grep @smoke            # just the smoke spec
 KEEP_STACK=1 ./scripts/e2e.sh             # leave prof-test running to poke at (http://localhost:8081)
-E2E_BASE_URL=http://localhost:8080 npx playwright test   # against the app running from your IDE on prof-dev
+E2E_BASE_URL=http://localhost:8080 npx playwright test   # against the app running from your IDE on prof-dev (e2e profile needs SCREENWISE_STACK=prof-test)
 cd e2e && npx playwright test --ui        # interactive mode against a running stack
 KEEP_STACK=1 ./scripts/e2e.sh --grep @smoke && node e2e/load/p99.mjs   # p99 of POST /v1/screen, 1,000 sequential (from T-012)
 node e2e/load/p99.mjs --method GET --path /actuator/health/liveness     # any other endpoint

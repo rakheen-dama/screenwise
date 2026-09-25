@@ -207,6 +207,8 @@ class ScreenControllerTest {
                         .requestAttr(ClientId.ATTRIBUTE, CLIENT)
                         .content("zzbadword"))
                 .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.detail").value("The request body must be application/json."))
+                .andExpect(content().string(not(containsString("text/plain"))))
                 .andExpect(content().string(not(containsString("zzbadword"))));
     }
 

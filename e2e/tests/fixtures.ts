@@ -47,14 +47,14 @@ export async function screen(
 }
 
 /**
- * Runs one read-only query in the prof-test database and returns the first column of the first row.
+ * Runs one query in a read-only transaction in the prof-test database and returns the first column of the first row.
  * Only for proving that something was persisted; specs talk to the app through its API. Needs the
  * stack started by scripts/e2e.sh (the container name is fixed in docker-compose.test.yml).
  */
 export function sql(query: string): string {
   return execFileSync(
     "docker",
-    ["exec", "prof-test-postgres", "psql", "-U", "screenwise", "-d", "screenwise", "-tAc", query],
+    ["exec", "-e", "PGOPTIONS=-c default_transaction_read_only=on", "prof-test-postgres", "psql", "-U", "screenwise", "-d", "screenwise", "-tAc", query],
     { encoding: "utf8" },
   ).trim();
 }

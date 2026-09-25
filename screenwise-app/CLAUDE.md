@@ -8,4 +8,4 @@
 - Every tenant query takes `client_id` as a parameter; a unit test proves it is passed.
 - Errors use RFC 9457 problem details. Never echo the screened text or matched terms in an API response or an INFO-level log line; wrap screened text in `Redacted`.
 - Admin console: Thymeleaf templates plus HTMX fragments, vendored under `static/vendor/`; no JavaScript build. Anything a Playwright spec needs carries a `data-testid`.
-- The `e2e` profile (`application-e2e.yml`) is test-only: fake provider, static credentials, seed path. It must never be active by default.
+- The `e2e` profile (`application-e2e.yml`) is test-only: fake provider, static credentials, seed path. It must never be active by default, and `TestProfileGuard` stops start-up unless `SCREENWISE_STACK=prof-test` (set only by `docker-compose.test.yml`) and `e2e` is the only profile.

@@ -110,3 +110,8 @@ Feature packages as `screenwise-app/CLAUDE.md` lays them out. Controllers only v
 4. **T-036:** request size cap. `/v3/api-docs` is public in every profile; decide whether it stays so. `ProblemDetailsAdvice` covers MVC errors, but the 401 body is written by the filter; Spring Security's entry point must keep that shape.
 5. **T-037:** the `SKELETON` marker scan still covers only core (T-010 follow-up). An app twin would have caught the two "Phase 2" markers this task first wrote.
 6. **T-033:** `CategoryScore` reports only categories with signals. The design's example shows every checked category, even with a score near 0.
+7. **T-034:** if the writer drops a decision's batch after it was deep-reviewed from the pending map, the `deep_review` and `review_queue_item` rows point at a decision that was never stored (security review). T-034's durability choice should close this: flush before recording, or let queue readers tolerate orphans.
+8. **T-020:** validation rejects control characters but not invisible format characters (`Cf`: zero-width, bidi). The skeleton normaliser does not strip them, so a zero-width character inside a lexicon term evades matching until T-020. T-020 needs a test with one inside a fixture term.
+9. **T-036:** per-client rate limits on deep review. Each call costs LLM spend in Phase 2. A 404 for another client's pending decision skips the database round trip, so timing differs; this matters only for someone who already holds another tenant's UUIDv4.
+10. **Phase 2 provider:** validate the rationale against a schema and make sure it never quotes the input. Refuse decisions past retention, whose text is a salted hash.
+
