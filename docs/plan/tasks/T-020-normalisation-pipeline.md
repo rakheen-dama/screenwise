@@ -2,7 +2,7 @@
 id: T-020
 title: Normalisation pipeline with multiple candidates
 phase: 1
-status: in_progress
+status: done
 owner: agent
 model: fable
 depends_on: [T-015]
@@ -37,14 +37,14 @@ Turn raw input into a small, bounded set of normalised candidates that defeat co
 
 ## Acceptance criteria
 
-- [ ] Table-driven tests for each step, with synthetic words carrying Tshivenda, Sepedi and Afrikaans diacritics, mixed scripts, emoji sequences, surrogate pairs, and a fixture term with a zero-width space and a zero-width joiner inside it (from T-012 follow-up 8).
-- [ ] Properties over generated Unicode input, in plain JUnit: no exception, each candidate is idempotent under the pipeline, candidate count within the cap, offset map valid (in bounds, monotone, every output code point maps to an original span).
-- [ ] Ambiguous leet (`1`) yields both readings; `zzb4dw0rd`, `z z b a d w o r d`, `zzbaaadword`, `zz-bad-word` and `zzbadword` with a zero-width space inside all produce a candidate equal to `zzbadword`; the primary candidate of `zzbadword` is unchanged.
-- [ ] The number-only word rule is recorded in `docs/design/04-tier1-pipeline.md` and tested.
-- [ ] An ADR is proposed for the confusable-folding dependency decision (ICU4J or JDK-only), and `screenwise-core/CLAUDE.md` says what was chosen.
-- [ ] `e2e/tests/api/screen.spec.ts` gains a case: the obfuscated HIGH term with a zero-width space inside it is BLOCK through `/v1/screen` (the skeleton lets it through).
-- [ ] A timing test shows 100 code points normalise in well under 1 ms after warm-up; numbers in the PR (the JMH benchmark is T-038's).
-- [ ] Every `SKELETON` marker naming T-020 is removed; `./scripts/verify.sh` passes.
+- [x] Table-driven tests for each step, with synthetic words carrying Tshivenda, Sepedi and Afrikaans diacritics, mixed scripts, emoji sequences, surrogate pairs, and a fixture term with a zero-width space and a zero-width joiner inside it (from T-012 follow-up 8).
+- [x] Properties over generated Unicode input, in plain JUnit: no exception, each candidate is idempotent under the pipeline, candidate count within the cap, offset map valid (in bounds, monotone, every output code point maps to an original span).
+- [x] Ambiguous leet (`1`) yields both readings; `zzb4dw0rd`, `z z b a d w o r d`, `zzbaaadword`, `zz-bad-word` and `zzbadword` with a zero-width space inside all produce a candidate equal to `zzbadword`; the primary candidate of `zzbadword` is unchanged.
+- [x] The number-only word rule is recorded in `docs/design/04-tier1-pipeline.md` and tested.
+- [x] An ADR is proposed for the confusable-folding dependency decision (ICU4J or JDK-only), and `screenwise-core/CLAUDE.md` says what was chosen.
+- [x] `e2e/tests/api/screen.spec.ts` gains a case: the obfuscated HIGH term with a zero-width space inside it is BLOCK through `/v1/screen` (the skeleton lets it through).
+- [x] A timing test shows 100 code points normalise in well under 1 ms after warm-up; numbers in the PR (the JMH benchmark is T-038's). Measured: 29 µs with every step engaged at the cap, 0.9 µs for a plain name, 207 µs for 100 compatibility ligatures.
+- [x] Every `SKELETON` marker naming T-020 is removed; `./scripts/verify.sh` passes (4,217 core and 252 app tests).
 
 ## Plan
 
@@ -76,3 +76,12 @@ Revised after the architect's challenge (three blockers taken: separator narrowi
 **Inbox.** Two questions, non-blocking: should `Versions` carry a normaliser version (this task changes the stored `normalised_text` for mixed-script and zero-width input); should text that is empty after normalisation (a lone zero-width space) be a 400 (T-033).
 
 ## Follow-ups
+
+Proposed tasks, none started here:
+
+1. **Coverage gap for unfolded homoglyphs (policy or table).** A Latin word with one letter from a script outside the confusable table (Armenian, Cherokee, Latin small capitals, IPA) is unknown to the vocabulary but the default profile allows anything at 60% coverage, so `zzbadw<Armenian o>rd` inside a benign three-word name is ALLOW. Options: a policy rule that a word mixing scripts is never counted as known (T-025 or T-026), or widening the table's source blocks in `scripts/confusables.py`. Raised by the security review; noted in ADR 0009.
+2. **Weigh hits by candidate provenance (T-021, T-026).** `NormalisedText.derivedBy(Step)` is in place. The flat separator candidate joins every word, so a term can match there only when it equals the whole joined input; the joined candidate fuses runs of short words (`a b stokvel` becomes `ab stokvel`). T-021 should decide the score of a hit found only in a derived candidate, and whether whole-word checks should also consult original boundaries through the offset map.
+3. **Bidi controls in the review queue (console).** `normalised_text` is now free of format characters, but `queue.html` renders `original_text`, where a right-to-left override still changes how a reviewer reads the name. Wrap the text in `<bdi>` or show format characters as visible markers. Existing gap, found by the security review.
+4. **Emoji as tokens (T-024).** This task reduces an emoji sequence to its base code points; making each one a token of the tokeniser, and deciding how emoji count for coverage, is T-024's (its scope sentence now says so).
+5. **Separator symbols that are also leet symbols.** `@ $ | +` count as word code points, so `zz+bad+word` never reaches `zzbadword`. A third separator candidate that deletes them is cheap if the golden set shows the pattern. Recorded in section 5.1 as a known gap.
+6. **Reject text that is empty after normalisation (T-033)** and **a normaliser version in `Versions`**: both in `HUMAN-INBOX.md`.
