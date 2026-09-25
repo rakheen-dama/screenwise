@@ -2,6 +2,16 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-25: T-014 container image, prof-test stack, Playwright project and CI e2e job
+
+- The CI `e2e` job passes for the first time (2m56s). It had failed on every run because `e2e/package-lock.json` was missing; it is committed now (Playwright 1.63.0).
+- `scripts/e2e.sh` never tore the stack down and never collected the app log: its trap ran after `cd e2e/` with relative paths. Paths are absolute, teardown keys on whether this run started the stack, the app is stopped before its log is collected (so the graceful shutdown is in `e2e/output/app.log`), `npm ci` reruns when the lockfile changes. Proven: clean run, `KEEP_STACK=1` then a rerun, and a failing run (exit 1, still torn down).
+- Dockerfile: dependencies in their own layer keyed on the POMs (the `|| true` that could hide a failed `go-offline` is gone), base images pinned by digest with Dependabot's docker ecosystem added, `/app` root-owned, non-root uid 10001, java as PID 1 (graceful shutdown on `docker stop` checked). The image build still only packages; `verify.sh` runs the tests in the `build` job.
+- Security review: stack ports bound to `127.0.0.1` (prof-test and prof-dev), `.env*` and tool folders kept out of the build context, the e2e artefact kept 7 days (the app log is published and the e2e profile logs at DEBUG).
+- The one measured number: `/v1/screen` does not exist yet, so `e2e/load/p99.mjs` was proven on `GET /actuator/health/liveness` against `prof-test`: **p50 2.19 ms, p95 3.43 ms, p99 5.51 ms, max 12.69 ms** over 1,000 sequential requests after 200 warm-up. That is the HTTP stack's floor, not the screening p99; T-012 records the real one.
+- Human gate open: the owner runs `./scripts/e2e.sh` locally and watches the console project headed (`KEEP_STACK=1 ./scripts/e2e.sh`, then `cd e2e && npx playwright test --project console --headed`). Its specs are `fixme` until T-013.
+- Trap: the repo's Bash guard rejects any shell command whose text contains Maven's skip-tests flag, even prose written into a file; edit such files with the editor tool.
+
 ## 2026-09-25: T-011 schema, snapshot loading, hot reload and async decision writer
 
 - Flyway (BOM-managed `spring-boot-starter-flyway`, `flyway-database-postgresql`) with seven migrations: extensions, lexicon tables, a trigger that `NOTIFY`s `screenwise_versions` on every `lexicon_version` insert, `policy_profile`, `audit_log`, `decision` partitioned by month with `ensure_decision_partitions(date)` (safe under concurrent start-up), and the Phase 2 review tables. Version 1 is the empty data set, so an unseeded database still starts. Every tenant table carries `client_id`.

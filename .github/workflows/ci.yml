@@ -46,7 +46,8 @@ jobs:
           if-no-files-found: ignore
 
   e2e:
-    # Required on main from T-014 onward. Builds the image, starts prof-test, runs Playwright.
+    # Meant to be a required check on main once branch protection is set (a human setting; see the
+    # T-001 inbox item). Builds the image, starts prof-test, runs Playwright.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -72,3 +73,5 @@ jobs:
             e2e/playwright-report/**
             e2e/output/**
           if-no-files-found: ignore
+          # The app log is published with the artefact and the e2e profile logs at DEBUG: keep it briefly.
+          retention-days: 7

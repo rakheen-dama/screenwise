@@ -2,7 +2,7 @@
 id: T-014
 title: "Skeleton 5 of 6: container image, prof-test stack, Playwright project and CI e2e job"
 phase: 1
-status: in_progress
+status: review
 owner: agent
 model: opus
 depends_on: [T-006, T-011]
@@ -25,9 +25,9 @@ Interactive session: this task edits `.github/`, `scripts/` and `e2e/`, which as
 
 ## Acceptance criteria
 
-- [ ] `./scripts/e2e.sh` passes on a clean machine that passes `./scripts/doctor.sh`, in under 10 minutes.
-- [ ] Both stacks can run at the same time (different ports and project names) and `docker ps` shows every container prefixed `prof-dev-` or `prof-test-`.
-- [ ] CI `build` and `e2e` are both green on the PR.
+- [x] `./scripts/e2e.sh` passes on a clean machine that passes `./scripts/doctor.sh`, in under 10 minutes. (2026-09-25: doctor 11/11; cold run 1m38s, warm about 16 s; CI job 2m56s.)
+- [x] Both stacks can run at the same time (different ports and project names) and `docker ps` shows every container prefixed `prof-dev-` or `prof-test-`. (`docker ps` during a run: `prof-test-app`, `prof-test-postgres`, `prof-dev-postgres`.)
+- [x] CI `build` and `e2e` are both green on the PR. (PR #20.)
 - [ ] A human has run the e2e script locally and watched the console specs in headed mode (this is the gate).
 
 ## Plan
@@ -45,3 +45,8 @@ Most of the delivery is already drafted (Dockerfile, `docker-compose.test.yml`, 
 Risks: build time of the image in CI (no Maven cache across runs: BuildKit cache mounts are local only); Playwright browser download time; `--with-deps` needs sudo (fine on GitHub runners).
 
 ## Follow-ups
+
+- Human: make `build` and `e2e` required checks on `main` (branch protection; the open T-001 inbox item).
+- Human: `docker-compose.yml` now binds prof-dev Postgres to `127.0.0.1`; a running prof-dev picks that up after `docker compose up -d` recreates the container (data volume kept).
+- T-012: record the `POST /v1/screen` p99 with `e2e/load/p99.mjs` (added to its scope).
+- If the CI `e2e` job grows slow: cache the image build across runs (`docker buildx` with the GitHub Actions cache). Each run resolves Maven dependencies from scratch today (about 50 s of the 2m56s).

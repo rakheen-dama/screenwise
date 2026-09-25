@@ -6,4 +6,8 @@ logs
 .git
 .idea
 *.md
+.env
+.env.*
+.claude
+.serena
 !data/**

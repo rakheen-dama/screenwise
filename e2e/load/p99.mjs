@@ -24,6 +24,10 @@ const { values } = parseArgs({
 
 const requests = Number(values.requests);
 const warmup = Number(values.warmup);
+if (!Number.isInteger(requests) || requests < 1 || !Number.isInteger(warmup) || warmup < 0) {
+  console.error("--requests must be a positive integer and --warmup a non-negative one");
+  process.exit(2);
+}
 const url = new URL(values.path, values.base).toString();
 const post = values.method.toUpperCase() === "POST";
 const init = {

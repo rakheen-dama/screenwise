@@ -14,6 +14,10 @@ STARTED_STACK=""
 
 cleanup() {
   if [[ -n "$STARTED_STACK" ]]; then
+    if [[ -z "${KEEP_STACK:-}" ]]; then
+      # Stop first, so the collected log shows the graceful shutdown and the writer's drain.
+      "${COMPOSE[@]}" stop app >/dev/null 2>&1 || true
+    fi
     "${COMPOSE[@]}" logs --no-color app > "$OUT/app.log" 2>&1 || true
     if [[ -z "${KEEP_STACK:-}" ]]; then
       "${COMPOSE[@]}" down --volumes --remove-orphans >/dev/null 2>&1 || true
@@ -39,5 +43,5 @@ fi
 cd e2e
 # Reinstall when the lockfile is newer than the installed modules (npm ci recreates node_modules).
 if [[ ! -d node_modules || package-lock.json -nt node_modules ]]; then npm ci --no-audit --no-fund; fi
-npx playwright install --with-deps chromium >/dev/null 2>&1 || npx playwright install chromium
+npx playwright install --with-deps chromium > "$OUT/playwright-install.log" 2>&1 || npx playwright install chromium
 npx playwright test "$@"
