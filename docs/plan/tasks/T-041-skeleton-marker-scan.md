@@ -2,7 +2,7 @@
 id: T-041
 title: "SKELETON marker scan for both modules and e2e, failing on done tasks"
 phase: 1
-status: in_progress
+status: done
 owner: agent
 model: opus
 depends_on: [T-015]
@@ -28,9 +28,9 @@ ADR 0008's guard against placeholders that never get replaced covers only `scree
 
 ## Acceptance criteria
 
-- [ ] Scanner tests over a temporary directory: a marker naming a missing task fails; a marker naming a done task fails with file, line and id; a marker naming a todo task passes; a malformed marker fails; an e2e `fixme` naming a done task fails.
-- [ ] Every marker in the repository passes the extended scan on this branch.
-- [ ] `docs/adr/0008-walking-skeleton-first.md` mentions the extended check; `./scripts/verify.sh` passes.
+- [x] Scanner tests over a temporary directory: a marker naming a missing task fails; a marker naming a done task fails with file, line and id; a marker naming a todo task passes; a malformed marker fails; an e2e `fixme` naming a done task fails.
+- [x] Every marker in the repository passes the extended scan on this branch.
+- [x] `docs/adr/0008-walking-skeleton-first.md` mentions the extended check; `./scripts/verify.sh` passes.
 
 ## Plan
 
@@ -43,3 +43,5 @@ ADR 0008's guard against placeholders that never get replaced covers only `scree
 - Risk: the scanner and its two test classes contain the patterns themselves, so those three files are excluded by repository path. Every other file under the roots is scanned whatever its type, and a task status outside the set `tasks.py` accepts is reported, so the scan cannot narrow silently.
 
 ## Follow-ups
+
+- None. `e2e/tests` has no `fixme` today, so the fixme rule is proven only by `SkeletonMarkerScanTest`; the first spec written ahead of its feature exercises it for real.

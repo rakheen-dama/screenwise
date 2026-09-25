@@ -2,6 +2,20 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-25: T-041 SKELETON marker scan for both modules and e2e
+
+- **Scanner:** `testsupport.SkeletonMarkerScan` (core, test scope) walks `screenwise-core/src`, `screenwise-app/src` and `e2e/tests`. `SkeletonMarkersTest` calls it on the repository.
+  - Every `// SKELETON: completed by T-xxx` and every `test.fixme(true, "T-xxx: ...")` must name a task file whose front-matter status is valid and not `done`. The message gives the file, line and id.
+  - Every file type is read (as ISO-8859-1, so binaries do not throw). A missing root is reported. The scanner excludes only its own three sources, by path.
+- **Dropped:** the "at least one marker" assertion, so the check still passes after T-026 removes the last core marker. The pattern self-tests stay.
+- **ADR 0008:** the consequences paragraph names the extended check.
+- **Proven by hand:** marking T-036 done fails the repository scan on its three app markers.
+- **Review:** `code-reviewer` approved on the first round, with SHOULD_FIX items, all fixed:
+  - quoted and unknown statuses;
+  - exclusion by path rather than file name;
+  - scanning every file type rather than an extension list.
+- **Verify:** 1008 core and 252 app tests. No e2e run, because no request path changed.
+
 ## 2026-09-25: T-015 skeleton review and thickening plan
 
 - **Gate report** `docs/plan/gates/skeleton-gate.md`. Recommendation: pass. Merging it is the owner's sign-off (ADR 0008).
