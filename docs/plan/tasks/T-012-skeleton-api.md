@@ -2,7 +2,7 @@
 id: T-012
 title: "Skeleton 3 of 6: screen, decision and deep-review endpoints with a fake provider"
 phase: 1
-status: todo
+status: in_progress
 owner: agent
 model: opus
 depends_on: [T-011]
