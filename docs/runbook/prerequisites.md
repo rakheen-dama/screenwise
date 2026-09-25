@@ -21,8 +21,9 @@ Nothing is installed by hand except the tools below. Postgres extensions, seed d
 | `port 5432/5433/8081 in use by something else` | Another process holds a port that `prof-dev` (5432) or `prof-test` (5433, 8081) needs. A port held by a `prof-` container passes | Stop the other process (`ss -ltnp 'sport = :<port>'` on Linux, `lsof -iTCP:<port> -sTCP:LISTEN` on macOS, shows it). Do not change the stacks' ports |
 | `port <n> in use (owner unknown: docker is not running)` | The port is taken and, with Docker down, the doctor cannot tell whether a `prof-` container holds it | Start Docker and run the doctor again |
 | `port <n> not checked` | Neither `lsof` nor `ss` is installed, so the doctor cannot tell whether the port is free | Install `iproute2` (Linux) or `lsof` (macOS ships it) |
-| `prof-dev postgres missing extensions` | The dev database lacks `pg_trgm` or `vector` | Reset the volume: `docker compose down -v && docker compose up --wait`. The init script runs only when a volume is first created |
-| `prof-dev did not become healthy` | The doctor started `prof-dev` and it was not healthy within 120 s | `docker compose logs postgres`; a stale volume from an older image is the usual cause (`docker compose down -v`) |
+| `prof-dev postgres missing extensions` | The dev database lacks `pg_trgm` or `vector` | Reset the volume: `docker compose -p prof-dev -f docker-compose.yml down -v && docker compose -p prof-dev -f docker-compose.yml up --wait` (pinned, so an exported `COMPOSE_FILE` cannot aim `-v` at another stack). The init script runs only when a volume is first created |
+| `prof-dev extension query failed` | `docker exec` or `psql` in `prof-dev-postgres` failed, so the doctor could not count the extensions. Not a reason to reset the volume | `docker compose -p prof-dev -f docker-compose.yml logs postgres` |
+| `prof-dev did not become healthy` | The doctor started `prof-dev` and it was not healthy within 120 s | `docker compose -p prof-dev -f docker-compose.yml logs postgres`; a stale volume from an older image is the usual cause (reset as in the row above) |
 | `info ... skipped` | Not a failure: the extension check was skipped (`--no-stack`, Docker is down, or Compose v2 is missing) | Run the doctor without `--no-stack` once Docker is up |
 
 ## How the extensions get there

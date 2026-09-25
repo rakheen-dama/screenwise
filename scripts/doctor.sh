@@ -62,10 +62,14 @@ dev() { docker compose -p prof-dev -f docker-compose.yml "$@"; }
 
 check_extensions() {
   local n
-  n=$(docker exec prof-dev-postgres psql -U screenwise -d screenwise -tAc \
-    "select count(*) from pg_extension where extname in ('pg_trgm','vector')" 2>/dev/null | tr -d ' ')
-  [[ "$n" == "2" ]] && pass "prof-dev postgres has pg_trgm and vector" \
-    || fail "prof-dev postgres missing extensions (reset with: docker compose down -v && docker compose up --wait)"
+  if ! n=$(docker exec prof-dev-postgres psql -U screenwise -d screenwise -tAc \
+    "select count(*) from pg_extension where extname in ('pg_trgm','vector')" 2>/dev/null); then
+    fail "prof-dev extension query failed (see: docker compose -p prof-dev -f docker-compose.yml logs postgres)"
+  elif [[ "${n//[[:space:]]/}" == "2" ]]; then
+    pass "prof-dev postgres has pg_trgm and vector"
+  else
+    fail "prof-dev postgres missing extensions (reset with: docker compose -p prof-dev -f docker-compose.yml down -v && docker compose -p prof-dev -f docker-compose.yml up --wait)"
+  fi
 }
 if [[ $docker_up -eq 0 ]]; then
   info "prof-dev extension check skipped: docker is not running"
@@ -81,7 +85,7 @@ else
   if dev up --wait --wait-timeout 120 >/dev/null 2>&1; then
     check_extensions
   else
-    fail "prof-dev did not become healthy (see: docker compose logs postgres)"
+    fail "prof-dev did not become healthy (see: docker compose -p prof-dev -f docker-compose.yml logs postgres)"
   fi
   info "removing the prof-dev containers again (data volume kept)"
   dev down >/dev/null 2>&1 || true
