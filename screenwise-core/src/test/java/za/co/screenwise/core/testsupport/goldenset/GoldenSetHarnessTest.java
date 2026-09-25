@@ -206,7 +206,8 @@ class GoldenSetHarnessTest {
                                 new EvidenceRef("LEX-zz-1")),
                         new Signal(SignalSource.MODEL, Category.INSULT, Severity.NONE, 0.1, new EvidenceRef("m"))),
                 List.of(ReasonCode.CATEGORY_THRESHOLD),
-                V1);
+                V1,
+                "");
 
         GoldenSetRun run = GoldenSetHarness.run(List.of(ITEMS.get(1)), request -> blocked);
 
@@ -221,7 +222,8 @@ class GoldenSetHarnessTest {
                 1.0,
                 List.of(new Signal(SignalSource.MODEL, Category.PROFANITY, Severity.NONE, 0.0, new EvidenceRef("m"))),
                 List.of(),
-                V1);
+                V1,
+                "");
 
         assertThat(Observed.of(allowed).findings()).isEmpty();
     }

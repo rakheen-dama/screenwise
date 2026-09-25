@@ -15,7 +15,7 @@ The first backlog was layered: finish the engine, then persistence, then API, th
 
 ## Decision
 
-Option 2. Tasks T-010 to T-015 build the skeleton: core engine with two-step normalisation and exact matching on synthetic tokens; schema, snapshot loading, hot reload and async writer; screen, decision and deep-review endpoints with a fake provider; console with login, queue and lexicon add; image, `prof-test`, Playwright and CI; a review. Every deliberately thin piece carries a `// SKELETON: completed by T-0xx` comment, and a test checks that each id names an existing task. T-020 onward thicken the skeleton.
+Option 2. Tasks T-010 to T-015 build the skeleton: core engine with thin normalisation (NFKC, case folding and fixed digit folding) and exact whole-word matching on synthetic tokens; schema, snapshot loading, hot reload and async writer; screen, decision and deep-review endpoints with a fake provider; console with login, queue and lexicon add; image, `prof-test`, Playwright and CI; a review. Every deliberately thin piece carries a `// SKELETON: completed by T-0xx` comment, and a test checks that each id names an existing task. T-020 onward thicken the skeleton.
 
 ## Consequences
 
@@ -24,3 +24,7 @@ Something deployable exists within the first weeks; stack risks surface early; P
 ## How we would know this was wrong
 
 The skeleton's shapes keep needing to change as parts thicken, meaning the seams were drawn in the wrong places.
+
+## Amendments
+
+- 2026-09-25 (T-010, owner-approved): the skeleton normaliser gained fixed digit folding as a second candidate, and the skeleton restricted-name matcher all three rules, because the four synthetic golden items that T-010 and T-012 must pass include a leetspeak term and a qualifier rule.

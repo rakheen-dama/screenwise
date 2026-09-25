@@ -21,20 +21,28 @@ class ScreeningResultTest {
     private static final Signal SIGNAL =
             new Signal(SignalSource.LEXICON, Category.PROFANITY, Severity.HIGH, 1.0, new EvidenceRef("LEX-zz-0001"));
 
+    private static final String NORMALISED = "zzbrand fan club";
+
     private static ScreeningResult allow(double confidence) {
-        return new ScreeningResult(Verdict.ALLOW, confidence, List.of(), List.of(), VERSIONS);
+        return new ScreeningResult(Verdict.ALLOW, confidence, List.of(), List.of(), VERSIONS, NORMALISED);
     }
 
     @Test
     void keepsEveryComponent() {
-        var result =
-                new ScreeningResult(Verdict.BLOCK, 0.97, List.of(SIGNAL), List.of(ReasonCode.LEXICON_SEVERE), VERSIONS);
+        var result = new ScreeningResult(
+                Verdict.BLOCK, 0.97, List.of(SIGNAL), List.of(ReasonCode.LEXICON_SEVERE), VERSIONS, NORMALISED);
 
         assertThat(result.verdict()).isEqualTo(Verdict.BLOCK);
         assertThat(result.confidence()).isEqualTo(0.97);
         assertThat(result.signals()).containsExactly(SIGNAL);
         assertThat(result.reasonCodes()).containsExactly(ReasonCode.LEXICON_SEVERE);
         assertThat(result.versions()).isEqualTo(VERSIONS);
+        assertThat(result.normalisedText()).isEqualTo(NORMALISED);
+    }
+
+    @Test
+    void toStringLeavesTheNormalisedTextOut() {
+        assertThat(allow(1.0).toString()).doesNotContain("zzbrand").contains("16 code points");
     }
 
     @ParameterizedTest
@@ -67,7 +75,7 @@ class ScreeningResultTest {
             names = {"BLOCK", "REVIEW"})
     void blockAndReviewNeedAReason(Verdict verdict) {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new ScreeningResult(verdict, 0.9, List.of(SIGNAL), List.of(), VERSIONS))
+                .isThrownBy(() -> new ScreeningResult(verdict, 0.9, List.of(SIGNAL), List.of(), VERSIONS, NORMALISED))
                 .withMessageContaining(verdict.name())
                 .withMessageContaining("reason code");
     }
@@ -76,7 +84,8 @@ class ScreeningResultTest {
     @EnumSource(Verdict.class)
     void everyVerdictAcceptsAReason(Verdict verdict) {
         // ALLOW can carry one too, for example when it follows a past human decision.
-        var result = new ScreeningResult(verdict, 0.9, List.of(), List.of(ReasonCode.PAST_DECISION), VERSIONS);
+        var result =
+                new ScreeningResult(verdict, 0.9, List.of(), List.of(ReasonCode.PAST_DECISION), VERSIONS, NORMALISED);
 
         assertThat(result.reasonCodes()).containsExactly(ReasonCode.PAST_DECISION);
     }
@@ -90,7 +99,7 @@ class ScreeningResultTest {
     void listsAreCopiedAndUnmodifiable() {
         var signals = new ArrayList<>(List.of(SIGNAL));
         var reasons = new ArrayList<>(List.of(ReasonCode.LEXICON_SEVERE));
-        var result = new ScreeningResult(Verdict.BLOCK, 1.0, signals, reasons, VERSIONS);
+        var result = new ScreeningResult(Verdict.BLOCK, 1.0, signals, reasons, VERSIONS, NORMALISED);
 
         signals.clear();
         reasons.clear();
@@ -110,7 +119,7 @@ class ScreeningResultTest {
                 ReasonCode.RESTRICTED_NAME,
                 ReasonCode.CATEGORY_THRESHOLD,
                 ReasonCode.UNCERTAIN);
-        var result = new ScreeningResult(Verdict.BLOCK, 1.0, List.of(), shuffled, VERSIONS);
+        var result = new ScreeningResult(Verdict.BLOCK, 1.0, List.of(), shuffled, VERSIONS, NORMALISED);
 
         assertThat(result.reasonCodes())
                 .containsExactly(ReasonCode.RESTRICTED_NAME, ReasonCode.CATEGORY_THRESHOLD, ReasonCode.UNCERTAIN);
@@ -122,16 +131,19 @@ class ScreeningResultTest {
         var signals = List.of(SIGNAL);
         var reasons = List.of(ReasonCode.LEXICON_SEVERE);
         assertThatNullPointerException()
-                .isThrownBy(() -> new ScreeningResult(null, 1.0, signals, reasons, VERSIONS))
+                .isThrownBy(() -> new ScreeningResult(null, 1.0, signals, reasons, VERSIONS, NORMALISED))
                 .withMessageContaining("verdict");
         assertThatNullPointerException()
-                .isThrownBy(() -> new ScreeningResult(Verdict.BLOCK, 1.0, null, reasons, VERSIONS))
+                .isThrownBy(() -> new ScreeningResult(Verdict.BLOCK, 1.0, null, reasons, VERSIONS, NORMALISED))
                 .withMessageContaining("signals");
         assertThatNullPointerException()
-                .isThrownBy(() -> new ScreeningResult(Verdict.BLOCK, 1.0, signals, null, VERSIONS))
+                .isThrownBy(() -> new ScreeningResult(Verdict.BLOCK, 1.0, signals, null, VERSIONS, NORMALISED))
                 .withMessageContaining("reasonCodes");
         assertThatNullPointerException()
-                .isThrownBy(() -> new ScreeningResult(Verdict.BLOCK, 1.0, signals, reasons, null))
+                .isThrownBy(() -> new ScreeningResult(Verdict.BLOCK, 1.0, signals, reasons, VERSIONS, null))
+                .withMessageContaining("normalisedText");
+        assertThatNullPointerException()
+                .isThrownBy(() -> new ScreeningResult(Verdict.BLOCK, 1.0, signals, reasons, null, NORMALISED))
                 .withMessageContaining("versions");
     }
 
@@ -141,8 +153,8 @@ class ScreeningResultTest {
         var signals = Arrays.asList(SIGNAL, null);
         var reasons = Arrays.asList(ReasonCode.LEXICON_SEVERE, null);
         assertThatNullPointerException()
-                .isThrownBy(() -> new ScreeningResult(Verdict.ALLOW, 1.0, signals, List.of(), VERSIONS));
+                .isThrownBy(() -> new ScreeningResult(Verdict.ALLOW, 1.0, signals, List.of(), VERSIONS, NORMALISED));
         assertThatNullPointerException()
-                .isThrownBy(() -> new ScreeningResult(Verdict.BLOCK, 1.0, List.of(), reasons, VERSIONS));
+                .isThrownBy(() -> new ScreeningResult(Verdict.BLOCK, 1.0, List.of(), reasons, VERSIONS, NORMALISED));
     }
 }

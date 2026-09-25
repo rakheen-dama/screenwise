@@ -16,6 +16,8 @@ import za.co.screenwise.core.archfixture.UsesJavaUtilLogging;
 import za.co.screenwise.core.archfixture.UsesJdbc;
 import za.co.screenwise.core.archfixture.UsesStandardOut;
 import za.co.screenwise.core.archfixture.UsesThirdPartyLibrary;
+import za.co.screenwise.core.archfixture.cycle.a.Ping;
+import za.co.screenwise.core.archfixture.cycle.b.Pong;
 import za.co.screenwise.core.taxonomy.Severity;
 
 /** Proves each rule in {@link ArchitectureRules} can fail, using fixtures that break it on purpose. */
@@ -143,6 +145,22 @@ class ArchitectureRulesTest {
                         .evaluate(classes)
                         .hasViolation())
                 .isFalse();
+    }
+
+    @Test
+    void noCyclesRuleRejectsPackagesThatDependOnEachOther() {
+        var rule = ArchitectureRules.packagesFreeOfCycles("za.co.screenwise.core.archfixture.cycle");
+        var result = rule.evaluate(new ClassFileImporter().importClasses(Ping.class, Pong.class));
+
+        assertThat(result.hasViolation()).isTrue();
+        assertThat(details(result)).contains("Cycle detected");
+    }
+
+    @Test
+    void noCyclesRuleAcceptsOneWayDependencies() {
+        var rule = ArchitectureRules.packagesFreeOfCycles("za.co.screenwise.core.archfixture.cycle");
+
+        assertThat(rule.evaluate(importOf(Pong.class)).hasViolation()).isFalse();
     }
 
     private static JavaClasses importOf(Class<?> type) {
