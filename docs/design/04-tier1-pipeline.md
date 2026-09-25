@@ -4,18 +4,30 @@ Tier 1 is everything that runs inside the first call: normalisation, restricted-
 
 ## 5.1 Normalisation
 
-Normalisation produces several candidate forms of the input, not one, because evasion is ambiguous: "1" may stand for "i" or "l". The original text is always kept alongside.
+Normalisation produces several candidate forms of the input, not one, because evasion is ambiguous: "1" may stand for "i" or "l". The original text is always kept alongside, and every code point of every candidate maps back to the span of original code points it came from.
 
-| Step | What it handles |
+The **primary candidate** is the canonical form. It is lossy only where the loss is visual identity, and it is what lexicon terms, restricted names and benign vocabulary are indexed through, what coverage reads, and what is stored and cached.
+
+| Canonical step | What it handles |
 | --- | --- |
-| Unicode NFKC and case folding | Full-width letters, ligatures, stylised fonts |
-| Confusable folding (ICU4J SpoofChecker skeleton) | Cyrillic or Greek look-alikes, homoglyphs |
-| Zero-width and control character removal | Invisible characters splitting a word |
-| Diacritic stripping, as an extra candidate | Tshivenda, Sepedi and Afrikaans marks used or dropped inconsistently |
-| Leetspeak and symbol substitution, multiple candidates | 4 for a, 3 for e, @, $, 1 for i or l |
-| Repeated-character collapse | Stretched spellings |
-| Separator removal, as an extra candidate | Letters split by spaces, dots or underscores |
-| Emoji to token | Emoji used as words or as offensive symbols |
+| Presentation stripping, before anything else | Zero-width space and joiner, bidi marks, soft hyphen, tags (`Cf`), variation selectors, emoji skin tones and the keycap mark; an emoji sequence reduces to its base code points |
+| NFKD, confusable folding, `Locale.ROOT` lower case, NFC, per combining sequence | Full-width letters, ligatures, stylised fonts; Cyrillic and Greek look-alikes folded to the Latin letter from a JDK-only table generated from Unicode's `confusables.txt` (ADR 0009); folding runs on decomposed text and again after case folding so `Σ` reads as `o` through `σ` |
+
+**Derived candidates** come from the lossy steps below, each applied to every candidate so far, in this order, and each put back into canonical form so that every candidate is its own primary. A candidate records which steps derived it (`Step`), so a matcher can weigh a hit found only in a derived form.
+
+| Derived step | What it handles | Rule |
+| --- | --- | --- |
+| Diacritic stripping | Tshivenda, Sepedi and Afrikaans marks used or dropped inconsistently | Latin bases only; `ø đ æ` have no decomposition and stay |
+| Separators, joined | `zz-bad-word`, `z z b a d w o r d society` | Punctuation between two word code points is deleted; a run of two or more whitespace-separated words of at most two code points is joined; other words keep their spaces |
+| Separators, flat | A term spaced out as the whole input, `zz brand` | Every non-word code point removed; emitted last so the cap drops it first |
+| Repeated-character collapse | Stretched spellings, `zzbaaadword` | Three or more of the same letter become one; doubles survive (`zz`, Afrikaans `ee`); digits never collapse |
+| Leetspeak and symbols | `4` for a, `3` for e, `@`, `$`, `1` for i or l | `0 1 3 4 5 7 8 9 @ $ | +`; `1` and `|` give two readings, enumerated first reading first, at most four readings per candidate |
+
+**The number-only rule.** A word (letters, digits, marks and the leet symbols) that has no letter is never leet-folded: `2024` is a year, `007` and `3 5 7` are numbers, `zzb4d` is a word. All-digit evasions are left to later tasks and fail safe through low coverage.
+
+**The cap.** At most 16 candidates per input by default (`SnapshotBuilder.maxCandidates`), primary included. The primary is always first and does not depend on the cap; derived candidates are generated in a fixed order, de-duplicated and never empty, so the set for a given input is deterministic across versions of the same steps. A plain multi-word name yields two candidates (primary and flat); the worst case before the cap is 48. A 100 code point input that hits the cap normalises in about 30 µs.
+
+Multi-character substitutions (`rn` for `m`, `vv` for `w`) are not normalisation; they belong to bounded edit-distance matching (section 5.2).
 
 ## 5.2 Lexicon matching
 

@@ -15,6 +15,20 @@ Template:
 
 ---
 
+### [OPEN] Should `Versions` carry a normaliser version? (from T-020, 2026-09-26)
+**Context:** T-020 changes what the normaliser produces: the stored `normalised_text` and the future decision-cache key change for input with zero-width characters or mixed-script look-alikes, and the candidate set changes for everything. The rule "anything that changes behaviour is versioned" is met today only indirectly: the lexicon version changes with the data, the model and policy versions with theirs, and the normaliser rides on the code release. A stale cache entry is harmless because the key contains the text itself, but an exemplar or a stored decision cannot say which normaliser produced its `normalised_text`.
+**Options:** A) Add a fourth field to `Versions` (and to the API response, `decision` row, exemplar and cache key), bumped by hand when a normalisation step changes; touches T-030, T-033, T-034 and Phase 3. B) Record the normaliser version only in the `decision` row and exemplar, not in the API response. C) Leave it: the code release is the version, recorded by the image tag in the deployment.
+**Recommendation:** C for Phase 1, revisited when Phase 3 exemplars are designed: an exemplar compared against a differently normalised input is where a missing version would bite.
+**Blocks:** nothing.
+**Answer:**
+
+### [OPEN] Should text that is empty after normalisation be rejected? (from T-020, 2026-09-26)
+**Context:** The API rejects blank text and control characters, but a lone zero-width space (`Cf`) passes validation, normalises to an empty primary, is stored as `""` with coverage 0 and goes to REVIEW under the uncertainty rule. It fails safe, but a reviewer then sees an empty name in the queue.
+**Options:** A) Reject with 400 when the primary candidate is empty (T-033, API hardening). B) Keep it: REVIEW is the right answer for a name a human cannot read either.
+**Recommendation:** A, in T-033: it is one check after normalisation, and the problem detail can say the text has no visible characters without echoing it.
+**Blocks:** nothing; T-033's scope.
+**Answer:**
+
 ### [ANSWERED] Does the retention rule cover `normalised_text` as well as `original_text`? (from T-011, 2026-09-25)
 **Context:** T-011 creates `decision.normalised_text` next to `original_text`, as the data model lists, and `exemplar.normalised_text` for Phase 3. The normalised form is close to what the user typed, often a personal name, so it carries the same privacy weight under POPIA. T-030's retention job as written hashes only `original_text`, so after the retention period the text could still be read from `normalised_text`. The security standard requires a human decision on personal-data columns.
 **Options:** A) Extend T-030's retention job to hash `normalised_text` in the same pass. B) Stop storing `normalised_text` on `decision`, and recompute it from `original_text` with the versioned normaliser when needed (not possible after hashing, which is the point). C) Keep it as is.
