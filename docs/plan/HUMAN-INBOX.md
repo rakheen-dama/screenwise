@@ -36,6 +36,15 @@ Template:
 **Blocks:** T-006, and through it T-011 (which depends on T-006).
 **Answer:** A (owner, 2026-09-25): resume T-006 in an interactive session and get it merged. Doctor finished on the branch. Option B (the permission list) is still the owner's call.
 
+### [OPEN] Console scope and lexicon id ownership (from T-013, 2026-09-25; part 1 answered)
+**Context:** T-013 builds the admin console. Two choices in it are product and governance decisions, so the owner should confirm them. Neither blocks T-013.
+1. *Operator-scoped console.* A reviewer serves every client, so the queue lists items from every client, and each write copies `client_id` from the row it acts on. This assumes Screenwise is one operator's platform. If it becomes a product whose clients bring their own reviewers (the open "single platform or multi-tenant" question in H-006), the console needs tenant scoping, and the route table needs a client dimension.
+2. *Who allocates lexicon ids.* The console now creates entries as `LEX-<lang>-<n>`, taking the highest number in the table plus one. Curators also allocate ids in `data/lexicon/` files, and T-031's importer upserts by id. If both allocate, a curator's `LEX-en-0007` silently overwrites the console's.
+**Options:** (1) A) confirm operator-scoped; B) per-client reviewers. (2) A) from now on the database allocates, and curators get ids by exporting; B) a reserved range in `data/lexicon/README.md` for console ids (for example from 900000000); C) console-created entries use a different prefix.
+**Recommendation:** (1) A for Phase 1, revisited with H-006. (2) B: a reserved range is a one-line rule, needs no new tooling, and keeps both workflows.
+**Blocks:** nothing now; (2) must be answered before T-031's importer runs against a database the console has written to.
+**Answer:** (1) A: operator-scoped. The owner answered "single service" in `docs/design/15-delivery-risks.md` (2026-09-25). (2) still open.
+
 ### [OPEN] Golden-set labelling choices for H-005 (from T-005, 2026-09-24)
 **Context:** T-005 fixed the golden-set format and the metrics that H-005's baseline will gate on (`data/golden-set/README.md`). Three choices affect how curators label and how the gate reads; the architect review asked that humans own them.
 **Options and current choice:**
@@ -72,4 +81,18 @@ Template:
 **Options:** answer each in `docs/design/15-delivery-risks.md` under "Open questions".
 **Recommendation:** answer these four before Phase 1 ends: existing corpus or cold start; may text leave South Africa for deep review; single platform or multi-tenant product; expected request volume.
 **Blocks:** H-006; informs T-036, T-039 and Phase 2 planning.
+**Progress (2026-09-25):** the numeric targets per severity tier were set as assumptions at the owner's request (`01-scope-requirements.md`, section 2). The owner answered in `docs/design/15-delivery-risks.md`:
+- text may leave South Africa;
+- single service;
+- about 1,000 requests a day at launch;
+- REVIEW is allowed provisionally;
+- four reviewers covering all languages.
+
+Still open:
+- the corpus: one can be sourced, and a specification of what to collect is being written;
+- restricted-names ownership: "the owner together with Claude" conflicts with ADR 0006.
+
+Peak volume: assumed at the owner's request (section 2 of `01-scope-requirements.md`): 10 requests/s sustained and 50/s bursts as the capacity target, and ten times the launch volume within a year.
+
+Dataset licences: researched in `data/benign-vocab/SOURCES.md` (H-004, PR #26), with the owner's rule and the Stats SA decision. Merging approves it.
 **Answer:**

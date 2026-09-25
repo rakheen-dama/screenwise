@@ -18,6 +18,7 @@ A repeatable measurement of engine and API latency, so regressions are caught by
 
 - JMH benchmarks for normalisation, matching, coverage, policy and the full engine, over a synthetic corpus shaped like group names (generated, seeded).
 - An API-level load test (k6 or a small Java client) against `prof-test`, reporting p50, p95, p99; replaces the quick script from T-014.
+- The load test includes the capacity profile from section 2 of `docs/design/01-scope-requirements.md`: 10 requests/s sustained and 50 requests/s for one minute, with the first-call latency targets still met (assumptions set 2026-09-25, H-006).
 - A Maven profile `perf` that runs them; results written to `target/perf/` and summarised in the PR. Not part of the default `verify`.
 - Thresholds file; `/phase-gate` reads it.
 
