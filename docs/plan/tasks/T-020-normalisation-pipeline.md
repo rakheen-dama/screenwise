@@ -43,8 +43,8 @@ Turn raw input into a small, bounded set of normalised candidates that defeat co
 - [x] The number-only word rule is recorded in `docs/design/04-tier1-pipeline.md` and tested.
 - [x] An ADR is proposed for the confusable-folding dependency decision (ICU4J or JDK-only), and `screenwise-core/CLAUDE.md` says what was chosen.
 - [x] `e2e/tests/api/screen.spec.ts` gains a case: the obfuscated HIGH term with a zero-width space inside it is BLOCK through `/v1/screen` (the skeleton lets it through).
-- [x] A timing test shows 100 code points normalise in well under 1 ms after warm-up; numbers in the PR (the JMH benchmark is T-038's). Measured: 29 µs with every step engaged at the cap, 0.9 µs for a plain name, 207 µs for 100 compatibility ligatures.
-- [x] Every `SKELETON` marker naming T-020 is removed; `./scripts/verify.sh` passes (4,217 core and 252 app tests).
+- [x] A timing test shows 100 code points normalise in well under 1 ms after warm-up; numbers in the PR (the JMH benchmark is T-038's). Measured: 27 µs with every step engaged at the cap, 1 µs for a plain name, about 350 µs for 100 compatibility ligatures (1,800 code points after NFKD).
+- [x] Every `SKELETON` marker naming T-020 is removed; `./scripts/verify.sh` passes (7,218 core and 252 app tests).
 
 ## Plan
 
