@@ -1,6 +1,7 @@
 package za.co.screenwise.core.normalise;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -108,6 +109,16 @@ class DefaultNormaliserTest {
                     .as("normalising twice, input %s", input.codePoints().count() + " code points")
                     .isEqualTo(once);
         }
+    }
+
+    @Test
+    void offsetsMustCoverEveryCodePoint() {
+        assertThatThrownBy(() -> new NormalisedText(new int[] {'a'}, new int[0], new int[] {1}))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new NormalisedText(new int[] {'a'}, new int[] {0}, new int[0]))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(new NormalisedText(new int[] {'a'}, new int[] {0}, new int[] {1}).toString())
+                .isEqualTo("NormalisedText[1 code points]");
     }
 
     private static int[] originalSpan(NormalisedText text, int index) {

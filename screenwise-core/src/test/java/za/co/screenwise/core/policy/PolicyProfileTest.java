@@ -119,5 +119,9 @@ class PolicyProfileTest {
         assertThatThrownBy(() -> new PolicyProfile("p", 1, Double.NaN)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new PolicyDecision(Verdict.BLOCK, 1.0, List.of()))
                 .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new PolicyDecision(Verdict.ALLOW, 1.5, List.of()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new PolicyDecision(Verdict.ALLOW, Double.NaN, List.of()))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

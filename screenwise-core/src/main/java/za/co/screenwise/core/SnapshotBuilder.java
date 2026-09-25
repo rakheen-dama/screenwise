@@ -26,7 +26,7 @@ import za.co.screenwise.core.vocab.VocabularyIndex;
 public final class SnapshotBuilder {
 
     private final long lexiconVersion;
-    private Normaliser normaliser = new DefaultNormaliser();
+    private final Normaliser normaliser = new DefaultNormaliser();
     private List<LexiconEntry> lexicon = List.of();
     private List<RestrictedName> restrictedNames = List.of();
     private List<BenignVocabulary> vocabularies = List.of();
@@ -37,11 +37,6 @@ public final class SnapshotBuilder {
     /** @param lexiconVersion version of the whole data set, from 1; checked by {@link #build()} */
     public SnapshotBuilder(long lexiconVersion) {
         this.lexiconVersion = lexiconVersion;
-    }
-
-    public SnapshotBuilder normaliser(Normaliser normaliser) {
-        this.normaliser = Objects.requireNonNull(normaliser, "normaliser");
-        return this;
     }
 
     /** ACTIVE entries are matched; others are ignored. */
