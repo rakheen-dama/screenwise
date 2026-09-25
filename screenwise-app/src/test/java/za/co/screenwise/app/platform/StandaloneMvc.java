@@ -8,6 +8,11 @@ public final class StandaloneMvc {
 
     private StandaloneMvc() {}
 
+    /** The app's problem-details advice, for tests that build their own MockMvc. */
+    public static Object advice() {
+        return new ProblemDetailsAdvice();
+    }
+
     public static MockMvc of(Object... controllers) {
         return MockMvcBuilders.standaloneSetup(controllers)
                 .setControllerAdvice(new ProblemDetailsAdvice())
