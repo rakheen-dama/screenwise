@@ -53,7 +53,7 @@
       needed at compile time, by javac reading those class files; keep equal to pgjdbc's when Boot
       moves the driver.
     -->
-    <checker-qual.version>3.55.1</checker-qual.version>
+    <checker-qual.version>4.2.3</checker-qual.version>
 
     <!--
       Override of a BOM-managed version. Spring Boot 4.1.1 pins Tomcat 11.0.24, which has
