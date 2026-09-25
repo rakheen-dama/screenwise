@@ -19,7 +19,7 @@ Option 2. Tasks T-010 to T-015 build the skeleton: core engine with thin normali
 
 ## Consequences
 
-Something deployable exists within the first weeks; stack risks surface early; Phase 2 console work extends screens that exist. The risk is placeholders that never get replaced; the `SKELETON` comment check and T-015 guard against it.
+Something deployable exists within the first weeks; stack risks surface early; Phase 2 console work extends screens that exist. The risk is placeholders that never get replaced; the marker check and T-015 guard against it. Since T-041, `SkeletonMarkersTest` scans `screenwise-core/src`, `screenwise-app/src` and `e2e/tests`. Every `// SKELETON: completed by T-0xx` comment and every `test.fixme(true, "T-0xx: ...")` must name a task file whose status is not `done`, so a task cannot be finished while the placeholders it completes remain.
 
 ## How we would know this was wrong
 
