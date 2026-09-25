@@ -35,6 +35,17 @@
 
     <!-- Versions NOT managed by the Spring Boot BOM -->
     <jacoco.version>0.8.15</jacoco.version>
+    <!--
+      Build tools below run code at build time, including in CI on PR-authored code. The formatter
+      (inside Spotless's configuration) and the Error Prone and NullAway processor paths may not be
+      seen by Dependabot, and no advisory scan runs in CI yet (T-001 follow-up 6). Re-check them
+      by hand when Boot moves.
+    -->
+    <spotless.version>3.10.2</spotless.version>
+    <palantir-java-format.version>2.99.0</palantir-java-format.version>
+    <error-prone.version>2.50.0</error-prone.version>
+    <nullaway.version>0.14.1</nullaway.version>
+    <archunit.version>1.5.0</archunit.version>
 
     <!--
       Override of a BOM-managed version. Spring Boot 4.1.1 pins Tomcat 11.0.24, which has
@@ -69,6 +80,11 @@
         <groupId>za.co.screenwise</groupId>
         <artifactId>screenwise-core</artifactId>
         <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.tngtech.archunit</groupId>
+        <artifactId>archunit-junit5</artifactId>
+        <version>${archunit.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
@@ -114,9 +130,75 @@
         <configuration>
           <parameters>true</parameters>
           <showWarnings>true</showWarnings>
+          <!-- -Werror: every javac lint and Error Prone warning fails the build. Suppress narrowly, with a reason. -->
+          <failOnWarning>true</failOnWarning>
+          <!--
+            Setting processor paths turns off processor discovery on the classpath. A module that
+            needs another processor (for example spring-boot-configuration-processor) adds it here.
+            Javac is forked so that Error Prone's jdk.compiler exports (the -J args below) stay here
+            rather than in the JVM that runs all of Maven.
+          -->
+          <fork>true</fork>
+          <annotationProcessorPaths>
+            <path>
+              <groupId>com.google.errorprone</groupId>
+              <artifactId>error_prone_core</artifactId>
+              <version>${error-prone.version}</version>
+            </path>
+            <path>
+              <groupId>com.uber.nullaway</groupId>
+              <artifactId>nullaway</artifactId>
+              <version>${nullaway.version}</version>
+            </path>
+          </annotationProcessorPaths>
           <compilerArgs>
             <arg>-Xlint:all,-processing,-serial</arg>
+            <arg>-XDcompilePolicy=simple</arg>
+            <arg>--should-stop=ifError=FLOW</arg>
+            <arg>-Xplugin:ErrorProne -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=za.co.screenwise -XepOpt:NullAway:JSpecifyMode=true</arg>
+            <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED</arg>
+            <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED</arg>
+            <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.main=ALL-UNNAMED</arg>
+            <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED</arg>
+            <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.parser=ALL-UNNAMED</arg>
+            <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.processing=ALL-UNNAMED</arg>
+            <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED</arg>
+            <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED</arg>
+            <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED</arg>
+            <arg>-J--add-opens=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED</arg>
           </compilerArgs>
+        </configuration>
+      </plugin>
+
+      <plugin>
+        <groupId>com.diffplug.spotless</groupId>
+        <artifactId>spotless-maven-plugin</artifactId>
+        <version>${spotless.version}</version>
+        <configuration>
+          <java>
+            <palantirJavaFormat>
+              <version>${palantir-java-format.version}</version>
+            </palantirJavaFormat>
+            <removeUnusedImports/>
+          </java>
+        </configuration>
+        <executions>
+          <execution>
+            <id>spotless-check</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>check</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <!-- A run that executes no tests leaves no jacoco.exec, and jacoco:check then skips in silence. -->
+          <failIfNoTests>true</failIfNoTests>
         </configuration>
       </plugin>
 

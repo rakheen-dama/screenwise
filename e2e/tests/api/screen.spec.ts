@@ -14,17 +14,15 @@ test.describe("POST /v1/screen", () => {
   test("HIGH lexicon term is blocked", async ({ screenText }) => {
     const r = await screenText(FIXTURE.highTerm);
     expect(r.verdict).toBe("BLOCK");
-    expect(r.reasonCodes).toContain("LEXICON_HIGH");
+    expect(r.reasonCodes).toContain("CATEGORY_THRESHOLD");
   });
 
-  test("obfuscated HIGH term is blocked (T-020 multi-candidate normalisation)", async ({ screenText }) => {
-    test.fixme(true, "T-020");
+  test("obfuscated HIGH term is blocked", async ({ screenText }) => {
     const r = await screenText(FIXTURE.highTermObfuscated);
     expect(r.verdict).toBe("BLOCK");
   });
 
   test("restricted name with qualifier is blocked deterministically", async ({ screenText }) => {
-    test.fixme(true, "T-023: qualifier rules");
     const r = await screenText(FIXTURE.restricted);
     expect(r.verdict).toBe("BLOCK");
     expect(r.reasonCodes).toContain("RESTRICTED_NAME");

@@ -22,6 +22,18 @@
 
   <dependencies>
     <!-- Keep this list short. Any new runtime dependency in core needs an ADR. -->
+
+    <!--
+      Nullness annotations for NullAway (T-002). Provided scope: they matter at compile time only,
+      nothing reads them at run time, so core gains no runtime dependency. The app already has
+      JSpecify through Spring.
+    -->
+    <dependency>
+      <groupId>org.jspecify</groupId>
+      <artifactId>jspecify</artifactId>
+      <scope>provided</scope>
+    </dependency>
+
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>
@@ -32,5 +44,47 @@
       <artifactId>assertj-core</artifactId>
       <scope>test</scope>
     </dependency>
+    <!--
+      Test scope only (T-005): the golden-set harness in test support reads JSONL and writes the JSON report.
+      Core main stays JDK only; the version comes from the Spring Boot BOM.
+    -->
+    <dependency>
+      <groupId>tools.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.tngtech.archunit</groupId>
+      <artifactId>archunit-junit5</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <!-- Publishes za.co.screenwise.core.testsupport (synthetic tokens, T-004; golden-set harness, T-005) so app tests
+           can depend on core's test-jar with test scope. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>test-jar</id>
+            <goals>
+              <goal>test-jar</goal>
+            </goals>
+            <configuration>
+              <!-- Only the shared support; the rest of the test tree includes fixtures that break rules on purpose. -->
+              <includes>
+                <include>za/co/screenwise/core/testsupport/**</include>
+              </includes>
+              <excludes>
+                <exclude>**/*Test.class</exclude>
+              </excludes>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

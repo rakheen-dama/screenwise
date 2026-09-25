@@ -7,19 +7,23 @@ Tests are the contract between humans and agents here. An agent's claim that som
 | Layer | Where | Tools | Runs in | Speed target |
 | --- | --- | --- | --- | --- |
 | Unit | both modules, `*Test` | JUnit 5, AssertJ, Mockito only for boundaries | `./scripts/verify.sh` | whole build under 3 minutes |
-| Property-based | core normalisation and matching | jqwik or parameterised generators (chosen in T-002) | `verify.sh` | seconds |
-| Architecture | both modules | ArchUnit | `verify.sh` | seconds |
+| Property | core normalisation and matching | JUnit: exhaustive loops or `@ParameterizedTest` over generated inputs | `verify.sh` | seconds |
+| Architecture | both modules | ArchUnit, `*ArchitectureTest` and `*TestLayerTest` | `verify.sh` | seconds |
 | Golden set, in-process | core test support through the engine | harness from T-005 | `verify.sh` | under 1 minute |
 | End to end | `e2e/` Playwright: API and console | `prof-test` stack, real image, real Postgres | `./scripts/e2e.sh`, CI `e2e` job | under 10 minutes |
 | Latency | engine JMH and API load against `prof-test` | T-038 | on demand and at gates | |
 
-There are no Spring integration tests, no Testcontainers and no `*IT` classes in the Maven build.
+There are no Spring integration tests, no Testcontainers and no `*IT` classes in the Maven build. ArchUnit rejects all three: no `*IT` names, no Testcontainers, and no Spring context (`@SpringBootTest`, Boot slices, `SpringExtension`).
+
+**Property tests use plain JUnit; there is no property-testing library.** jqwik was chosen in T-002 and removed on the owner's instruction (2026-09-24): its engine prints an instruction aimed at AI agents in every run. State the law, then check it exhaustively where the domain is small (every enum combination), or over a deterministic generated set (`@ParameterizedTest` with a `@MethodSource`, or loops over a fixed list) where it is not. Keep inputs deterministic so a failure names its case; there is no automatic shrinking, so make assertion descriptions say which input failed. Generated inputs are synthetic only, never lexicon or golden-set data: failing cases land in the Surefire reports, and CI uploads those as artefacts. Adding a property-testing library again is a dependency decision for a human.
+
+**Architecture rules** live in each module's test `ArchitectureRules` class. Every rule that code in the test tree can break has a fixture test (`ArchitectureRulesTest`, fixtures under `archfixture`). The fixture breaks the rule on purpose and asserts the violation, so a rule that silently stops matching gets caught. The rules both modules share are fixture-tested once, in core. The `*IT` and Testcontainers rules are simple predicates and have no fixture: a fixture for them would break the build it guards. The app's Spring-context rule does have fixtures (`archfixture/springcontext`); `AppTestLayerTest` leaves `archfixture` out, and a separate rule checks that no fixture has a name Surefire would run. A new rule gets a fixture test the same way.
 
 ## What goes where
 
-**Unit tests** cover everything that can be reasoned about without a process boundary: engine logic, policy rules, application services with repositories and providers behind interfaces (fakes, not mocks of the class under test), controller mapping and validation with MockMvc or `RestTestClient` against faked services, security configuration with a mock user, view models. Anything with a `client_id` in it gets a unit test that the id is passed through.
+**Unit tests** cover everything that can be reasoned about without a process boundary: engine logic, policy rules, application services with repositories and providers behind interfaces (fakes, not mocks of the class under test), controller mapping and validation with MockMvc or `RestTestClient` against faked services, custom security components (converters, matchers) called directly, view models. Anything with a `client_id` in it gets a unit test that the id is passed through.
 
-**End-to-end tests** cover everything that crosses a boundary: migrations apply on an empty database (the stack starts), seed and snapshot loading, hot reload through `LISTEN/NOTIFY`, the async writer under a paused database, authentication and tenant isolation through real HTTP, problem-details bodies, the console flows, the fake deep-review provider, log redaction (the app log is collected), and the golden set through the API once real data exists.
+**End-to-end tests** cover everything that crosses a boundary: the Spring context assembles and migrations apply on an empty database (the stack starts), security configuration, seed and snapshot loading, hot reload through `LISTEN/NOTIFY`, the async writer under a paused database, authentication and tenant isolation through real HTTP, problem-details bodies, the console flows, the fake deep-review provider, log redaction (the app log is collected), and the golden set through the API once real data exists.
 
 If a behaviour cannot be unit-tested because the boundary is tangled into it, the fix is to untangle the code, not to skip the test.
 
@@ -45,4 +49,4 @@ If a behaviour cannot be unit-tested because the boundary is tangled into it, th
 
 ## Golden set
 
-The golden set in `data/golden-set/` is human-curated. The harness reports precision and recall by category and language and fails the build when a metric drops below the committed baseline. It runs in-process in `verify` and, from T-014, through the API against `prof-test`. Agents may add synthetic-token cases for engine mechanics; only humans add real-language cases.
+The golden set in `data/golden-set/` is human-curated. The harness (`core.testsupport.goldenset`, T-005) reports precision, recall and F1 by category and language, and resolution, false-allow and false-block rates by language, and fails the build when a metric crosses a limit in the committed baseline. The synthetic examples are gated by exact match (`assertNoMismatches`) instead. `HttpScreener` runs the same items against a base URL. From T-010 and T-026 it runs in-process in `verify` through the engine; from T-014, through the API against `prof-test`. Until then `verify` validates the golden-set files' format. Agents may add synthetic-token cases for engine mechanics; only humans add real-language cases.

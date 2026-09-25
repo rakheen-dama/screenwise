@@ -1,6 +1,6 @@
 # screenwise-app rules
 
-- Package by feature under `za.co.screenwise.app`: `screening`, `decision`, `lexicon`, `policy`, `deepreview`, `admin`, `security`, `platform`. A feature package exposes a small public API; everything else is package-private. ArchUnit tests (T-002) enforce this.
+- Package by feature under `za.co.screenwise.app`: `screening`, `decision`, `lexicon`, `policy`, `deepreview`, `admin`, `security`, `platform`. A feature package exposes a small public API; everything else is package-private. `AppArchitectureTest` enforces it: another feature may use only a feature's root-package types that are not repositories, entities or mappers; its sub-packages are internal.
 - Controllers are thin: validate, call one application service, map the result. No business rules in controllers, entities or templates.
 - The screening hot path never touches the database or the network. It reads an in-memory engine snapshot and hands persistence to the async writer.
 - Database changes only through Flyway migrations in `src/main/resources/db/migration`, forward only, `CREATE EXTENSION IF NOT EXISTS` in the first one. Never edit a merged migration; add a new one.

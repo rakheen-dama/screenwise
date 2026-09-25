@@ -1,0 +1,463 @@
+package za.co.screenwise.core.data;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.io.StringReader;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import za.co.screenwise.core.taxonomy.Category;
+import za.co.screenwise.core.taxonomy.Severity;
+import za.co.screenwise.core.taxonomy.TargetGroup;
+
+class LexiconLoaderTest {
+
+    private static final String SOURCE = "lexicon/zz.csv";
+
+    static final CsvFixture VALID = CsvFixture.of(
+            LexiconLoader.COLUMNS,
+            "LEX-zz-0001",
+            "zzbadword",
+            "zzbadwerd",
+            "en|af",
+            "PROFANITY",
+            "",
+            "HIGH",
+            "WHOLE_WORD",
+            "0",
+            "zzbadword lime",
+            "ACTIVE",
+            "synthetic fixture",
+            "");
+
+    private static final CsvFixture SEVERE_LONG = VALID.with("term", "zzslurlongterm")
+            .with("variants", "")
+            .with("allow_phrases", "")
+            .with("severity", "SEVERE");
+
+    private static ParseResult<LexiconEntry> parse(CsvFixture fixture) throws Exception {
+        return LexiconLoader.parse(SOURCE, fixture.reader());
+    }
+
+    private static ParseResult<LexiconEntry> parseCandidate(CsvFixture fixture) throws Exception {
+        return LexiconLoader.parse(SOURCE, fixture.reader(), Origin.CANDIDATE, new IdRegistry());
+    }
+
+    private static List<String> messages(ParseResult<?> result) {
+        return result.problems().stream().map(DataProblem::message).toList();
+    }
+
+    @Test
+    void readsEveryColumn() throws Exception {
+        ParseResult<LexiconEntry> result = parse(VALID.with("notes", "context"));
+
+        assertThat(result.problems()).isEmpty();
+        assertThat(result.entries())
+                .containsExactly(new LexiconEntry(
+                        "LEX-zz-0001",
+                        "zzbadword",
+                        List.of("zzbadwerd"),
+                        List.of("en", "af"),
+                        Category.PROFANITY,
+                        Optional.empty(),
+                        Severity.HIGH,
+                        MatchMode.WHOLE_WORD,
+                        0,
+                        List.of("zzbadword lime"),
+                        EntryStatus.ACTIVE,
+                        "synthetic fixture",
+                        "context"));
+    }
+
+    @Test
+    void readsATargetGroupAndEmptyLists() throws Exception {
+        LexiconEntry entry = parse(SEVERE_LONG.with("category", "HATE_SPEECH").with("target_group", "RACE"))
+                .entries()
+                .getFirst();
+
+        assertThat(entry.targetGroup()).contains(TargetGroup.RACE);
+        assertThat(entry.variants()).isEmpty();
+        assertThat(entry.allowPhrases()).isEmpty();
+    }
+
+    @Test
+    void loadReturnsOnlyActiveRows() throws Exception {
+        String text = VALID.text()
+                + VALID.with("id", "LEX-zz-0002").with("status", "DRAFT").row() + "\n"
+                + VALID.with("id", "LEX-zz-0003").with("status", "RETIRED").row() + "\n";
+
+        assertThat(LexiconLoader.load(SOURCE, new StringReader(text)))
+                .extracting(LexiconEntry::id)
+                .containsExactly("LEX-zz-0001");
+    }
+
+    @Test
+    void loadThrowsOnAnyProblem() {
+        assertThatThrownBy(() -> LexiconLoader.load(
+                        SOURCE, VALID.with("severity", "HUGE").reader()))
+                .isInstanceOfSatisfying(
+                        DataValidationException.class,
+                        e -> assertThat(e.problems()).hasSize(1))
+                .hasMessageContaining(SOURCE + ":2: [LEX-zz-0001]");
+    }
+
+    @Test
+    void problemsNameFileLineAndId() throws Exception {
+        DataProblem problem = parse(VALID.with("severity", "HUGE")).problems().getFirst();
+
+        assertThat(problem.source()).isEqualTo(SOURCE);
+        assertThat(problem.line()).isEqualTo(2);
+        assertThat(problem.entryId()).contains("LEX-zz-0001");
+    }
+
+    @Test
+    void aRowWithAProblemIsLeftOut() throws Exception {
+        assertThat(parse(VALID.with("severity", "HUGE")).entries()).isEmpty();
+    }
+
+    // --- structure
+
+    @Test
+    void rejectsAWrongHeader() throws Exception {
+        String text = VALID.text().replaceFirst("term", "word");
+
+        assertThat(messages(LexiconLoader.parse(SOURCE, new StringReader(text))))
+                .containsExactly("header must be exactly: " + String.join(",", LexiconLoader.COLUMNS));
+    }
+
+    @Test
+    void rejectsAnEmptyFile() throws Exception {
+        ParseResult<LexiconEntry> result = LexiconLoader.parse(SOURCE, new StringReader(""));
+
+        assertThat(messages(result)).containsExactly("file is empty; expected a header row");
+        assertThat(result.problems().getFirst().line()).isZero();
+    }
+
+    @Test
+    void rejectsARowWithTheWrongNumberOfFields() throws Exception {
+        String text = VALID.text() + "LEX-zz-0002,zzbadword\n";
+
+        ParseResult<LexiconEntry> result = LexiconLoader.parse(SOURCE, new StringReader(text));
+
+        assertThat(messages(result)).containsExactly("expected 13 fields, found 2");
+        assertThat(result.problems().getFirst().entryId()).contains("LEX-zz-0002");
+        assertThat(result.entries()).hasSize(1);
+    }
+
+    @Test
+    void reportsACsvSyntaxErrorWithItsLine() throws Exception {
+        String text = VALID.text() + "LEX-zz-0002,\"zzbadword\n";
+
+        ParseResult<LexiconEntry> result = LexiconLoader.parse(SOURCE, new StringReader(text));
+
+        assertThat(messages(result)).containsExactly("unterminated quoted field");
+        assertThat(result.problems().getFirst().line()).isEqualTo(3);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"term", "provenance", "category"})
+    void rejectsLeadingOrTrailingWhitespace(String column) throws Exception {
+        String value = VALID.value(column);
+
+        assertThat(messages(parse(VALID.with(column, " " + value))))
+                .contains("column " + column + " has leading or trailing whitespace");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"variants, zzbadwerd||zzbadwurd", "languages, en|", "allow_phrases, |zzbadword lime"})
+    void rejectsEmptyListItems(String column, String value) throws Exception {
+        assertThat(messages(parse(VALID.with(column, value)))).contains("column " + column + " has an empty item");
+    }
+
+    @Test
+    void rejectsWhitespaceAroundAListItem() throws Exception {
+        assertThat(messages(parse(VALID.with("languages", "en| af"))))
+                .contains("column languages has leading or trailing whitespace");
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "id",
+                "term",
+                "languages",
+                "category",
+                "severity",
+                "match_mode",
+                "fuzzy_tolerance",
+                "status",
+                "provenance"
+            })
+    void rejectsAMissingRequiredField(String column) throws Exception {
+        assertThat(messages(parse(VALID.with(column, "")))).contains("column " + column + " is required");
+    }
+
+    // --- ids
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "LEX-zz",
+                "lex-zz-1",
+                "LEX-ZZ-1",
+                "LEX-zz-x1",
+                "PB-zz-1",
+                "LEX-z-1",
+                "LEX-zzbadword-1",
+                "LEX-en-za-1"
+            })
+    void rejectsAMalformedCuratedId(String id) throws Exception {
+        assertThat(messages(parse(VALID.with("id", id)))).containsExactly("id must look like LEX-<lang>-<number>");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"LEX-zz-1", "LEX-nso-3", "LEX-en-ZA-0012", "LEX-tsotsitaal-7", "LEX-fanagalo-1"})
+    void acceptsCuratedIds(String id) throws Exception {
+        assertThat(parse(VALID.with("id", id)).problems()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"zzbadword", "LEX-zzbadword-1", "ZZBADWORD-1", "RN-zzbadword-1"})
+    void aMalformedIdIsNotRepeatedInTheProblem(String id) throws Exception {
+        DataProblem problem = parse(VALID.with("id", id)).problems().getFirst();
+
+        assertThat(problem.entryId()).isEmpty();
+        assertThat(problem.toString()).doesNotContainIgnoringCase("zzbadword");
+    }
+
+    @Test
+    void aMalformedIdIsNotRepeatedEvenOnARowWithTooFewFields() throws Exception {
+        String text = VALID.text() + "LEX-zzbadword-1,x\n";
+
+        assertThat(LexiconLoader.parse(SOURCE, new StringReader(text))
+                        .problems()
+                        .getFirst()
+                        .entryId())
+                .isEmpty();
+    }
+
+    @Test
+    void refusesAnOverlongIdBeforeMatchingIt() throws Exception {
+        String id = "LEX-zz" + "-1".repeat(10_000);
+
+        ParseResult<LexiconEntry> result = parse(VALID.with("id", id));
+
+        assertThat(result.problems())
+                .extracting(DataProblem::message)
+                .containsExactly("id must look like LEX-<lang>-<number>");
+        assertThat(result.problems().getFirst().entryId()).isEmpty();
+    }
+
+    @Test
+    void rejectsADuplicateIdNamingTheFirstLine() throws Exception {
+        ParseResult<LexiconEntry> result =
+                LexiconLoader.parse(SOURCE, new StringReader(VALID.textWithSecondRow("LEX-zz-0001")));
+
+        assertThat(messages(result)).containsExactly("duplicate id; first defined at " + SOURCE + ":2");
+        assertThat(result.problems().getFirst().line()).isEqualTo(3);
+        assertThat(result.entries()).hasSize(1);
+    }
+
+    // --- enums and values
+
+    @ParameterizedTest
+    @CsvSource({
+        "category, PROFNITY",
+        "category, profanity",
+        "target_group, RACES",
+        "severity, HUGE",
+        "match_mode, FUZZY",
+        "status, LIVE"
+    })
+    void rejectsUnknownEnumValues(String column, String value) throws Exception {
+        assertThat(messages(parse(VALID.with(column, value)))).contains("column " + column + " has an unknown value");
+    }
+
+    @Test
+    void rejectsSeverityNone() throws Exception {
+        assertThat(messages(parse(VALID.with("severity", "NONE"))))
+                .containsExactly("severity must be LOW, MEDIUM, HIGH or SEVERE");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"3", "-1", "one", "01"})
+    void rejectsAFuzzyToleranceOutsideZeroToTwo(String value) throws Exception {
+        assertThat(messages(parse(VALID.with("fuzzy_tolerance", value))))
+                .containsExactly("fuzzy_tolerance must be 0, 1 or 2");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"EN", "e", "en_ZA", "en-", "zz9"})
+    void rejectsMalformedLanguageTags(String tag) throws Exception {
+        assertThat(messages(parse(VALID.with("languages", "af|" + tag))))
+                .containsExactly("languages must be BCP 47 tags or lower-case variety names");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"en-ZA", "zu", "nso", "tsotsitaal", "fanagalo"})
+    void acceptsLanguageTagsAndVarietyNames(String tag) throws Exception {
+        assertThat(parse(VALID.with("languages", tag)).problems()).isEmpty();
+    }
+
+    @Test
+    void rejectsAnUpperCaseTerm() throws Exception {
+        assertThat(messages(parse(VALID.with("term", "ZZbadword").with("allow_phrases", ""))))
+                .containsExactly("term must be lower case");
+    }
+
+    @Test
+    void rejectsAnUpperCaseVariant() throws Exception {
+        assertThat(messages(parse(VALID.with("variants", "zzBADWERD")))).containsExactly("variants must be lower case");
+    }
+
+    // --- target group
+
+    @Test
+    void hateSpeechNeedsATargetGroup() throws Exception {
+        assertThat(messages(parse(VALID.with("category", "HATE_SPEECH"))))
+                .containsExactly("target_group is required for HATE_SPEECH");
+    }
+
+    @Test
+    void otherCategoriesMayCarryATargetGroup() throws Exception {
+        assertThat(parse(VALID.with("category", "VIOLENCE_OR_THREAT").with("target_group", "GENDER"))
+                        .problems())
+                .isEmpty();
+    }
+
+    // --- fuzzy tolerance
+
+    @Test
+    void fuzzyOneOnALongHighTermIsAccepted() throws Exception {
+        assertThat(parse(SEVERE_LONG.with("fuzzy_tolerance", "1").with("severity", "HIGH"))
+                        .problems())
+                .isEmpty();
+    }
+
+    @Test
+    void fuzzyTwoOnATenCodePointSevereTermIsAccepted() throws Exception {
+        assertThat(parse(SEVERE_LONG.with("term", "zzslurlong").with("fuzzy_tolerance", "2"))
+                        .problems())
+                .isEmpty();
+    }
+
+    @Test
+    void rejectsFuzzyOnAShortTerm() throws Exception {
+        assertThat(messages(parse(SEVERE_LONG.with("term", "zzslr").with("fuzzy_tolerance", "1"))))
+                .containsExactly("fuzzy_tolerance 1 needs every spelling to be at least 6 code points");
+    }
+
+    @Test
+    void rejectsFuzzyTwoOnAMediumLengthTerm() throws Exception {
+        assertThat(messages(parse(SEVERE_LONG.with("term", "zzslurlon").with("fuzzy_tolerance", "2"))))
+                .containsExactly("fuzzy_tolerance 2 needs every spelling to be at least 10 code points");
+    }
+
+    @Test
+    void theLengthRuleAppliesToVariantsToo() throws Exception {
+        assertThat(messages(parse(SEVERE_LONG.with("variants", "zzsl").with("fuzzy_tolerance", "1"))))
+                .containsExactly("fuzzy_tolerance 1 needs every spelling to be at least 6 code points");
+    }
+
+    @Test
+    void lengthIsCountedInCodePoints() throws Exception {
+        // "zz" and three supplementary characters: eight UTF-16 units but five code points.
+        String fiveCodePoints = "zz\uD835\uDD1F\uD835\uDD1F\uD835\uDD1F";
+        assertThat(messages(parse(SEVERE_LONG.with("term", fiveCodePoints).with("fuzzy_tolerance", "1"))))
+                .containsExactly("fuzzy_tolerance 1 needs every spelling to be at least 6 code points");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"LOW", "MEDIUM"})
+    void rejectsFuzzyBelowHighSeverity(String severity) throws Exception {
+        assertThat(messages(parse(SEVERE_LONG.with("severity", severity).with("fuzzy_tolerance", "1"))))
+                .containsExactly("fuzzy_tolerance above 0 is only for HIGH or SEVERE terms");
+    }
+
+    // --- allow-phrases
+
+    @Test
+    void rejectsAnAllowPhraseWithoutItsTerm() throws Exception {
+        assertThat(messages(parse(VALID.with("allow_phrases", "zzbadword lime|lime pickle"))))
+                .containsExactly("every allow_phrase must contain the term or a variant");
+    }
+
+    @Test
+    void anAllowPhraseMayContainAVariantInAnyCase() throws Exception {
+        assertThat(parse(VALID.with("allow_phrases", "ZZBADWERD Lime")).problems())
+                .isEmpty();
+    }
+
+    // --- candidates
+
+    @Test
+    void candidatesAcceptASourcePrefixInTheId() throws Exception {
+        assertThat(parseCandidate(VALID.with("id", "PB-en-ZA-12").with("status", "DRAFT"))
+                        .problems())
+                .isEmpty();
+    }
+
+    @Test
+    void candidatesStillRejectAMalformedId() throws Exception {
+        assertThat(messages(parseCandidate(VALID.with("id", "PB-zzbadword-1").with("status", "DRAFT"))))
+                .containsExactly("id must look like <SOURCE>-<lang>-<number>");
+    }
+
+    @Test
+    void candidatesMayLeaveTheTargetGroupEmpty() throws Exception {
+        assertThat(parseCandidate(VALID.with("category", "HATE_SPEECH").with("status", "DRAFT"))
+                        .problems())
+                .isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ACTIVE", "RETIRED"})
+    void candidatesMustBeDraft(String status) throws Exception {
+        assertThat(messages(parseCandidate(VALID.with("status", status))))
+                .containsExactly("candidate rows must have status DRAFT");
+    }
+
+    @Test
+    void candidatesStillFollowTheFuzzyRules() throws Exception {
+        assertThat(messages(parseCandidate(SEVERE_LONG
+                        .with("term", "zzslr")
+                        .with("status", "DRAFT")
+                        .with("fuzzy_tolerance", "1"))))
+                .containsExactly("fuzzy_tolerance 1 needs every spelling to be at least 6 code points");
+    }
+
+    // --- values and output
+
+    @Test
+    void entriesNeverPrintTheirTerm() throws Exception {
+        LexiconEntry entry = parse(VALID).entries().getFirst();
+
+        assertThat(entry.toString()).isEqualTo("LexiconEntry[id=LEX-zz-0001]");
+    }
+
+    @Test
+    void entriesCopyTheirLists() throws Exception {
+        List<String> languages = new java.util.ArrayList<>(List.of("en"));
+        LexiconEntry entry = new LexiconEntry(
+                "LEX-zz-0001",
+                "zzbadword",
+                List.of(),
+                languages,
+                Category.PROFANITY,
+                Optional.empty(),
+                Severity.HIGH,
+                MatchMode.WHOLE_WORD,
+                0,
+                List.of(),
+                EntryStatus.ACTIVE,
+                "synthetic fixture",
+                "");
+        languages.add("af");
+
+        assertThat(entry.languages()).containsExactly("en");
+    }
+}

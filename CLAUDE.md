@@ -25,6 +25,7 @@ You are building this largely on your own. Humans steer, review, merge and own t
 ```bash
 ./scripts/verify.sh                 # unit tests, coverage, static checks: must pass before any commit you call finished
 ./scripts/verify.sh --fast          # core unit tests only, for the inner loop
+./mvnw spotless:apply               # format everything (palantir-java-format); verify fails on unformatted code
 ./scripts/e2e.sh                    # build image, start prof-test, run Playwright, tear down (request paths, persistence, console, LLM tier)
 ./scripts/e2e.sh --grep @smoke      # quick stack check
 ./scripts/doctor.sh                 # can this machine run the stacks?
