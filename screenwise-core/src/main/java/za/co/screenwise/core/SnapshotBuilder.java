@@ -26,7 +26,7 @@ import za.co.screenwise.core.vocab.VocabularyIndex;
 public final class SnapshotBuilder {
 
     private final long lexiconVersion;
-    private final Normaliser normaliser = new DefaultNormaliser();
+    private int maxCandidates = DefaultNormaliser.DEFAULT_MAX_CANDIDATES;
     private List<LexiconEntry> lexicon = List.of();
     private List<RestrictedName> restrictedNames = List.of();
     private List<BenignVocabulary> vocabularies = List.of();
@@ -37,6 +37,19 @@ public final class SnapshotBuilder {
     /** @param lexiconVersion version of the whole data set, from 1; checked by {@link #build()} */
     public SnapshotBuilder(long lexiconVersion) {
         this.lexiconVersion = lexiconVersion;
+    }
+
+    /**
+     * Cap on normalised candidates per input, primary included; {@link DefaultNormaliser#DEFAULT_MAX_CANDIDATES} by default.
+     *
+     * @throws IllegalArgumentException if below 1
+     */
+    public SnapshotBuilder maxCandidates(int maxCandidates) {
+        if (maxCandidates < 1) {
+            throw new IllegalArgumentException("maxCandidates must be at least 1");
+        }
+        this.maxCandidates = maxCandidates;
+        return this;
     }
 
     /** ACTIVE entries are matched; others are ignored. */
@@ -84,6 +97,7 @@ public final class SnapshotBuilder {
                 throw new IllegalArgumentException("two policy profiles are named " + profile.name());
             }
         }
+        Normaliser normaliser = new DefaultNormaliser(maxCandidates);
         return new EngineSnapshot(
                 normaliser,
                 LexiconMatcher.build(lexicon, normaliser),
