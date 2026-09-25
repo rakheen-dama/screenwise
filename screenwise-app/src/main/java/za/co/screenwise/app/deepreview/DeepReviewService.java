@@ -28,8 +28,10 @@ import za.co.screenwise.core.engine.Verdict;
  *   <li>No provider configured, or a provider that throws, gives ESCALATED, never ALLOW.
  *   <li>ESCALATED puts the item on the human queue; the rule lives here, not in any provider.
  * </ul>
+ *
+ * <p>Phase 2 adds async mode with a webhook, and the timeouts and circuit breaking that
+ * docs/standards/security.md requires once a real provider calls the network.
  */
-// SKELETON: completed by Phase 2 (async mode with webhook, timeouts and circuit breaking, exemplars)
 @Service
 public class DeepReviewService {
 

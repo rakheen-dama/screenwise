@@ -99,3 +99,14 @@ Feature packages as `screenwise-app/CLAUDE.md` lays them out. Controllers only v
 - The response contract details (HUMAN_REVIEW, 409) are skeleton choices that T-033 polishes.
 
 ## Follow-ups
+
+1. **Phase 2 deep review (propose tasks when Phase 2 is planned):**
+   - `mode=async` with a webhook;
+   - provider timeouts and circuit breaking (required by `security.md` once a provider calls the network);
+   - similar past decisions, taxonomy definitions and profile intent in `DeepReviewRequest`.
+   These are Javadoc notes on `DeepReviewService` and `DeepReviewRequest`, not `SKELETON` markers, because no task id exists yet.
+2. **T-030 or T-034:** two concurrent deep-review calls for one decision can both pass the "already reviewed?" check and queue twice. A unique index on `deep_review (client_id, decision_id)` with the insert handling the conflict closes this. Retries in sequence are already idempotent.
+3. **T-034:** `clientRef` is validated (at most 128 characters) but neither stored nor used. Idempotency on it is T-034's scope, and so is the Caffeine decision cache. "Cache" in this task is the writer's pending map.
+4. **T-036:** request size cap. `/v3/api-docs` is public in every profile; decide whether it stays so. `ProblemDetailsAdvice` covers MVC errors, but the 401 body is written by the filter; Spring Security's entry point must keep that shape.
+5. **T-037:** the `SKELETON` marker scan still covers only core (T-010 follow-up). An app twin would have caught the two "Phase 2" markers this task first wrote.
+6. **T-033:** `CategoryScore` reports only categories with signals. The design's example shows every checked category, even with a score near 0.

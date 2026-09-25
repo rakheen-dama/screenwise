@@ -18,7 +18,7 @@ class DecisionController {
         this.lookup = lookup;
     }
 
-    // SKELETON: completed by T-033 (current state after deep and human review)
+    // SKELETON: completed by T-035 (current state after deep and human review)
     @GetMapping("/v1/decisions/{id}")
     DecisionResponse get(@PathVariable UUID id, @RequestAttribute(ClientId.ATTRIBUTE) ClientId client) {
         return lookup.find(id, client)
