@@ -84,8 +84,8 @@ class LexiconControllerTest {
                 .contains("data-testid=\"lexicon-added\"")
                 .contains("<span>12</span> is live")
                 .contains("data-testid=\"lexicon-entry-LEX-zz-0002\"")
-                .contains("<span class=\"severe\">zzslurlongterm</span>")
-                .contains("<span>zzbadword</span>");
+                .contains("<span data-testid=\"lexicon-term\" class=\"severe\">zzslurlongterm</span>")
+                .contains("<span data-testid=\"lexicon-term\">zzbadword</span>");
         // The e2e spec finds the confirmation by this text, so it must appear exactly once.
         assertThat(page.split("Lexicon version", -1)).hasSize(2);
     }

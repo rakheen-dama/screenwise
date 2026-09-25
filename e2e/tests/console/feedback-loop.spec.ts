@@ -1,4 +1,4 @@
-import { test, expect, CONSOLE_USERS, FIXTURE, screen, CLIENTS } from "../fixtures";
+import { test, expect, CONSOLE_USERS, FIXTURE, screen, CLIENTS, sql, uuid, hasProfTestDb } from "../fixtures";
 import type { Page } from "@playwright/test";
 
 // The one flow that proves the feedback loop closes, plus the console's access and CSRF rules.
@@ -32,6 +32,29 @@ test.describe("admin console", () => {
     // Stays gone after the page reloads: the item is resolved, not just removed from the DOM.
     await page.reload();
     await expect(page.getByTestId(`queue-item-${decisionId}`)).toHaveCount(0);
+
+    if (hasProfTestDb) {
+      const id = uuid(decisionId);
+      expect(sql(`select verdict || '/' || reviewer_id || '/' || client_id from human_review where decision_id = '${id}'`)).toBe(
+        `ALLOW/reviewer/${CLIENTS.a.id}`,
+      );
+      expect(
+        sql(`select e.final_verdict from exemplar e join human_review h on h.id = e.source_review_id where h.decision_id = '${id}'`),
+      ).toBe("ALLOW");
+      expect(sql(`select count(*) from audit_log where action = 'queue.resolve' and after ->> 'decisionId' = '${id}'`)).toBe("1");
+    }
+  });
+
+  test("reviewer blocks an escalated item", async ({ page, request }) => {
+    const decisionId = await escalated(request);
+    await login(page, "reviewer");
+    await page.goto("/admin/queue");
+    const row = page.getByTestId(`queue-item-${decisionId}`);
+    await row.getByRole("button", { name: "Block" }).click();
+    await expect(row).toBeHidden();
+    if (hasProfTestDb) {
+      expect(sql(`select verdict from human_review where decision_id = '${uuid(decisionId)}'`)).toBe("BLOCK");
+    }
   });
 
   test("editor adds a term and the API blocks it with a higher lexicon version, no restart", async ({ page, request }) => {
@@ -48,7 +71,7 @@ test.describe("admin console", () => {
     await expect(page.getByText("Lexicon version")).toBeVisible();
 
     await expect
-      .poll(async () => (await (await screen(request, "zznewterm gathering")).json()).verdict, { timeout: 15_000 })
+      .poll(async () => (await (await screen(request, "zznewterm gathering")).json()).verdict, { timeout: 10_000 })
       .toBe("BLOCK");
     const after = await (await screen(request, "zznewterm gathering")).json();
     expect(after.versions.lexicon).toBeGreaterThan(before.versions.lexicon);
@@ -92,7 +115,7 @@ test.describe("admin console", () => {
     await login(page, "editor");
     await page.goto("/admin/lexicon");
     // LEX-zz-0002 is the synthetic SEVERE example seeded from data/examples.
-    const term = page.getByTestId("lexicon-entry-LEX-zz-0002").locator(".severe");
+    const term = page.getByTestId("lexicon-entry-LEX-zz-0002").getByTestId("lexicon-term");
     await expect(term).toHaveCSS("filter", /blur/);
     await term.click();
     await expect(term).toHaveCSS("filter", "none");

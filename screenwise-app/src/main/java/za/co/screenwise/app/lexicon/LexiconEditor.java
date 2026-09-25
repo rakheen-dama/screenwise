@@ -24,6 +24,11 @@ public class LexiconEditor {
 
     static final int MAX_TERM_CODE_POINTS = 100;
 
+    /** The severities a lexicon entry may have: all but NONE, which only describes a clean signal. */
+    public static final List<Severity> SEVERITIES = Arrays.stream(Severity.values())
+            .filter(severity -> severity != Severity.NONE)
+            .toList();
+
     static final String SWITCHED_OFF =
             "Adding and activating in one step is switched off here; two-person approval arrives with T-031.";
 
@@ -113,7 +118,7 @@ public class LexiconEditor {
         List<String> languages = languages(form.languages());
         Category category = constant(Category.class, form.category(), "Category");
         Severity severity = constant(Severity.class, form.severity(), "Severity");
-        if (severity == Severity.NONE) {
+        if (!SEVERITIES.contains(severity)) {
             throw new InvalidTerm("Severity must be LOW, MEDIUM, HIGH or SEVERE.");
         }
         Optional<TargetGroup> target =

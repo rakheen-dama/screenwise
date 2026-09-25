@@ -98,6 +98,28 @@ The console exists, is reachable, and closes the feedback loop once: a reviewer 
 - Keeping the coverage gate: the new JDBC code is again reachable only through e2e.
 - The spec's `getByText("Lexicon version")` must match exactly one element.
 
+### As built (after the architect and both reviews)
+
+Where the code differs from the plan above:
+- **Two filter chains, not three.** The API chain; then one chain for everything else, whose route table is `ConsoleAccess`, so unknown paths are denied and anonymous users are sent to login. Error dispatches are permitted by dispatcher type, not by an `/error` rule. `/vendor/htmx/**` and `/admin/assets/**` are open.
+- **Lexicon add:**
+  - `approved_by` is left empty, and the summary says "activated without second approval (skeleton)".
+  - Id numbers are the highest in the whole table plus one.
+  - Languages must have the id's shape (`LanguageTag.isPrintable`).
+  - NONE severity and invisible formatting characters are rejected.
+  - One-step add-and-activate is refused unless `screenwise.console.lexicon.activate-immediately` is set; only `e2e` sets it. `security.md` records the exception.
+- **Queue:** resolve claims the item first (`update ... where status = 'OPEN' returning`) and rolls the claim back if the decision is not stored yet (409). The audit row carries ids and the verdict only.
+- **Passwords** must be bcrypt, argon2, pbkdf2 or scrypt; `{noop}` is accepted only in `e2e`.
+- **Browser hardening:**
+  - strict CSP on the console;
+  - htmx configured without eval, script tags or history cache;
+  - SameSite=Lax on the session cookie.
+- **Names as built:**
+  - `ReviewQueueStore` and `JdbcReviewQueueStore`, `LexiconEditStore` and `JdbcLexiconEditStore`;
+  - view models `QueueRow`, `LexiconEditor.Form` and `LexiconEditor.Entry`;
+  - templates `fragments`, `login`, `home`, `queue` (with the `items` fragment), `lexicon` and `lexicon-new`;
+  - own assets under `static/admin/assets/`.
+
 ## Follow-ups
 
 1. **Proposed task: console OIDC login and role mapping.** `docs/standards/security.md` asks for OIDC console login with roles. This task builds form login with configured users, and no task replaces it: T-036 covers only the API. That is why there is no `SKELETON` marker on the users; the standard is not met until that task exists.
@@ -111,3 +133,7 @@ The console exists, is reachable, and closes the feedback loop once: a reviewer 
 7. **T-030:** a retention rule for `exemplar.normalised_text`. It fills from Phase 1 now, for ALLOW verdicts too, and the owner's retention answer covered only `decision`.
 8. **T-039:** `server.servlet.session.cookie.secure: true` and `server.forward-headers-strategy` behind a TLS-terminating proxy. Without them the console cookie lacks `Secure` and there is no HSTS.
 9. **T-030:** append-only enforcement on `audit_log` in the database (already in its scope), and an index on `review_queue_item (status, created_at)` once the queue grows.
+10. **Console polish (with the OIDC task or T-035):**
+    - The 5-second refresh re-blurs severe text a reviewer has just revealed.
+    - A 404 or 409 from Allow or Block arrives as problem JSON, which htmx ignores. The row stays with no message until the next refresh. It needs an `htmx:responseError` handler.
+

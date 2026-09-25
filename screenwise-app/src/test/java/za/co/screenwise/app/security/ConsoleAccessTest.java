@@ -97,6 +97,13 @@ class ConsoleAccessTest {
     }
 
     @Test
+    void signingOutNeedsASignedInUserOfAnyRole() {
+        assertThat(allowed("POST", "/admin/logout", REVIEWER)).isTrue();
+        assertThat(allowed("POST", "/admin/logout", EDITOR)).isTrue();
+        assertThat(allowed("POST", "/admin/logout", ANONYMOUS)).isFalse();
+    }
+
+    @Test
     void anEncodedPathIsJudgedAsThePageItReaches() {
         // MVC routes /admin/%71ueue to the queue, so the queue's rule must apply to it.
         assertThat(allowed("/admin/%71ueue", REVIEWER)).isTrue();

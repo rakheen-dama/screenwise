@@ -6,9 +6,9 @@ import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.TransactionStatus;
@@ -83,7 +84,12 @@ class JdbcLexiconEditStoreTest {
     void theVersionRowNeverClaimsASecondApprover() {
         store.addAndActivate(term("en"), "editor");
 
-        verify(statement, never()).param(eq("approvedBy"), any());
+        ArgumentCaptor<String> sql = ArgumentCaptor.captor();
+        verify(jdbc, atLeastOnce()).sql(sql.capture());
+        assertThat(sql.getAllValues())
+                .filteredOn(statement -> statement.contains("insert into lexicon_version"))
+                .singleElement()
+                .satisfies(insert -> assertThat(insert).doesNotContain("approved_by"));
         verify(statement).param(eq("summary"), contains("without second approval"));
     }
 

@@ -43,6 +43,18 @@ class LexiconEditorTest {
     }
 
     @Test
+    void theLengthCapCountsCodePoints() {
+        editor.addAndActivate(form("z".repeat(100), "en", "PROFANITY", null, "HIGH"), "editor");
+        // 100 code points, 200 chars.
+        editor.addAndActivate(form("\uD83D\uDE00".repeat(100), "en", "PROFANITY", null, "HIGH"), "editor");
+
+        assertThat(store.added).hasSize(2);
+        assertThatThrownBy(() -> editor.addAndActivate(
+                        form("\uD83D\uDE00".repeat(101), "en", "PROFANITY", null, "HIGH"), "editor"))
+                .hasMessage("Term must be at most 100 characters.");
+    }
+
+    @Test
     void hateSpeechCarriesItsTargetGroup() {
         editor.addAndActivate(form("zzslur", "en-ZA", "HATE_SPEECH", "RACE", "SEVERE"), "editor");
 

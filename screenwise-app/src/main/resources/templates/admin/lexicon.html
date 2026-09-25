@@ -16,7 +16,7 @@
     <tbody>
       <tr th:each="entry : ${entries}" th:attr="data-testid=|lexicon-entry-${entry.id}|">
         <td th:text="${entry.id}">id</td>
-        <td><span th:text="${entry.term}" th:classappend="${entry.severe} ? 'severe'">term</span></td>
+        <td><span th:text="${entry.term}" th:classappend="${entry.severe} ? 'severe'" data-testid="lexicon-term">term</span></td>
         <td th:text="${entry.category}">category</td>
         <td th:text="${entry.severity}">severity</td>
         <td th:text="${entry.status}">status</td>

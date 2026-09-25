@@ -14,7 +14,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import za.co.screenwise.app.lexicon.LexiconEditor;
 import za.co.screenwise.core.taxonomy.Category;
-import za.co.screenwise.core.taxonomy.Severity;
 import za.co.screenwise.core.taxonomy.TargetGroup;
 
 /** The lexicon list and the add form, for lexicon editors. */
@@ -25,11 +24,8 @@ class LexiconController {
             Arrays.stream(Category.values()).map(Enum::name).toList();
     private static final List<String> TARGET_GROUPS =
             Arrays.stream(TargetGroup.values()).map(Enum::name).toList();
-    // NONE is not a lexicon severity.
-    private static final List<String> SEVERITIES = Arrays.stream(Severity.values())
-            .filter(severity -> severity != Severity.NONE)
-            .map(Enum::name)
-            .toList();
+    private static final List<String> SEVERITIES =
+            LexiconEditor.SEVERITIES.stream().map(Enum::name).toList();
 
     private final LexiconEditor editor;
 
