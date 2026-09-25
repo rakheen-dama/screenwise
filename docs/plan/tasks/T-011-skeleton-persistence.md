@@ -31,4 +31,26 @@ Postgres becomes the source of the snapshot and the sink for decisions, with the
 
 ## Plan
 
+Feature packages (package-private internals, ArchUnit rule unchanged):
+
+- `lexicon` owns the data tables and the seed.
+  - Public: `SnapshotSource` (interface: `currentVersion()`, `load()` returning `SnapshotData` = version + lexicon entries + restricted names + vocabularies, read in one REPEATABLE READ read-only transaction so version and rows agree), `SeedImport` (runs the start-up seed when `screenwise.seed.path` is set).
+  - Internal: `JdbcSnapshotSource`, pure `SnapshotRows` mapping (raw row records to `LexiconEntry`, `RestrictedName`, `BenignVocabulary`; bad enum values throw `SnapshotLoadException`), `SeedStore` interface + `JdbcSeedStore` (upserts by id, one `lexicon_version` row per import under a table lock, one transaction).
+  - Seed path is a data root: files classified by `DataFileKind` on their path relative to it; only LEXICON, RESTRICTED_NAMES, BENIGN_VOCABULARY are imported (ACTIVE rows via the T-004 `load` methods). Whole tree validated with `DataSetValidator` first; any problem fails start-up before a write. prof-test mounts `data/examples` at `/seed/examples`.
+- `screening` owns the engine bean and its freshness.
+  - `EngineConfiguration`: `@Bean ScreeningEngine` = seed (if configured), then `SnapshotSource.load()` into `SnapshotBuilder`; any failure stops start-up.
+  - `SnapshotReloader` (state machine, no threads): `reloadIfChanged()` compares `currentVersion()` with the loaded one; builds and swaps on change; on failure keeps the old snapshot and goes DEGRADED with the exception class; a later successful check clears it. `synchronized`, so notify and poll never build twice at once.
+  - `SnapshotRefresh` (`SmartLifecycle`): one-thread scheduler runs the 60 s poll (`screenwise.snapshot.poll-interval`) and every reload; `VersionListener` holds one connection doing `LISTEN screenwise_versions` and hands notifications to that thread; on error it reconnects after a fixed delay (backoff is T-032).
+  - `SnapshotHealthIndicator` (`snapshot`, in the readiness group): UP with versions once loaded; state DEGRADED is a detail, not DOWN, because every instance fails the same bad data and DOWN would take the whole service out while the old snapshot is still valid. `SnapshotInfoContributor`: `screenwise.versions.{lexicon,model,policy}` and reload state in `/actuator/info`.
+  - Policy profiles stay the built-in default in the snapshot: `// SKELETON: completed by T-025`.
+- `decision` owns the decision tables and the writer.
+  - Public: `DecisionRecord` (redacting `toString`), `DecisionWriter` (`SmartLifecycle`): `submit` offers to a bounded `ArrayBlockingQueue` and never blocks; when full the record is dropped and counted (`screenwise.decisions.dropped{reason=queue_full}`), `submit` returns false. One drain thread takes a batch (up to `batch-size`) and inserts it; a failed batch is dropped and counted (`reason=write_failed`); T-034 decides durability. Gauge `screenwise.decisions.queue.depth`, timer `screenwise.decisions.write.lag` (enqueue to commit), counter `screenwise.decisions.written`. Stop drains what is queued. Start ensures the current and next `decision` partitions.
+  - Internal: `DecisionRepository` + `JdbcDecisionRepository` (batch insert of `decision` and `decision_signal`; row parameters built by a pure function that a unit test checks carries `client_id`).
+- Migrations (`V<yyyyMMddHHmm>__<what>.sql`, one concern each): `V202609240001__extensions`, lexicon tables + initial `lexicon_version` 1 (empty data set, so an unseeded database starts) + NOTIFY trigger on `lexicon_version` insert, `policy_profile`, `audit_log`, `decision` (partitioned by month) + `ensure_decision_partitions(date)` + `decision_signal`, review tables (`deep_review`, `human_review`, `review_queue_item`, `exemplar`). Minimal columns and constraints; T-030 hardens.
+- Dependencies: `spring-boot-starter-flyway` and `flyway-database-postgresql` (BOM-managed); `postgresql` moves from runtime to compile scope for `PGConnection`.
+
+Tests (unit, fakes behind interfaces): `SnapshotRowsTest`, `SnapshotReloaderTest` (unchanged version, newer version swaps, build failure keeps old + DEGRADED, recovery, version-check failure), `DecisionWriterTest` (batching, full queue, failed write, metrics, background drain with Awaitility, stop drains), `DecisionRowsTest` (client_id passed), `SeedImportTest` (@TempDir: classification, invalid data writes nothing, one version bump), health/info tests, `MigrationNamingTest`. E2E: un-fixme the `/actuator/info` smoke test (runs from T-014). Manual check against `prof-dev`: start, migrate, seed, info shows versions, a version insert reloads.
+
+Risks: Flyway ordering before the engine bean (Boot orders JDBC beans after Flyway); Hikari connection held by the listener (one of the pool); a month rollover beyond next month before T-030 schedules partitions; start-up seed on every boot bumps the version each time (acceptable for the skeleton; T-031 makes it idempotent).
+
 ## Follow-ups
