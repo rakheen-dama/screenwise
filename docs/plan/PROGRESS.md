@@ -2,6 +2,16 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-25: T-006 prerequisites and connectivity check
+
+- The app now talks to Postgres: `spring-boot-starter-jdbc` and the Postgres driver (runtime), both from the BOM. There is **no default datasource**, so without `SPRING_DATASOURCE_URL` the app fails to start instead of guessing a database.
+- `db-extensions` health indicator (`app.platform`, now `@NullMarked`) is in the readiness group (`readinessState,db-extensions`). It reports DOWN with `missing: [...]`; on a query failure it reports DOWN with a fixed `error: query failed`, so driver messages naming hosts and users never reach a response.
+- `scripts/doctor.sh`: skips the Docker-dependent checks when the daemon is down, so the failure names Docker; starts `prof-dev` when it is not running, checks the extensions and stops it again (`--no-stack` skips); `ss` fallback on Linux; "not checked" rather than "free" without `lsof` or `ss`. Proven here: all 11 checks pass with the stack running and with it stopped (start, check, stop); with Docker unreachable (`DOCKER_HOST` at a missing socket) it exits 1 naming Docker.
+- The run was blocked on 2026-09-24 because `Edit(./scripts/**)` needs an approval the unattended loop could not get. The owner resumed it interactively on 2026-09-25.
+- Merging `main` deleted the `@SpringBootTest` this branch had extended (owner's T-002 answer). Readiness wiring is now proven by the `prof-test` stack: built from this branch, readiness UP with `db-extensions`, and the smoke spec passed against it from a scratch copy of `e2e/` (no lockfile until T-014).
+- Trap: Boot 4's health API lives in `org.springframework.boot.health.contributor`, and Boot 4 refuses to start if a readiness-group member does not exist.
+- Trap: the nvm default on this machine is Node 20 (Node 24 is installed), so the doctor's Node line fails unless Node 24 is first on `PATH`.
+
 ## 2026-09-25: T-010 skeleton core engine
 
 - The whole Tier 1 shape now runs in `screenwise-core`, each stage thin, and all four synthetic golden items pass through the real engine in `verify` (`SyntheticGoldenSetTest`, exact match).

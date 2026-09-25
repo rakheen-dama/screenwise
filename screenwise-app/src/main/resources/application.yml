@@ -1,6 +1,9 @@
 spring:
   application:
     name: screenwise
+  # No default datasource: without SPRING_DATASOURCE_URL the app fails to start rather than guess a
+  # database; wrong credentials show as readiness DOWN. prof-dev values: docs/runbook/prerequisites.md.
+  # Health details stay hidden outside the e2e profile: they would reveal database state.
   threads:
     virtual:
       enabled: true
@@ -17,3 +20,7 @@ management:
     health:
       probes:
         enabled: true
+      group:
+        readiness:
+          # An instance on a database without pg_trgm or vector must not take traffic.
+          include: readinessState,db-extensions

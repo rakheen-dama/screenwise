@@ -15,6 +15,13 @@ Template:
 
 ---
 
+### [ANSWERED] T-006 needs `scripts/doctor.sh` edited, and agent sessions cannot get that approval (from T-006, 2026-09-24)
+**Context:** `.claude/settings.json` puts `Edit(./scripts/**)` (and `gh pr merge`) on the "ask" list. The T-006 run was unattended, so both edit attempts on `scripts/doctor.sh` were refused. I did not work around it with shell redirection. Everything else in T-006 is done on branch `task/T-006-doctor-and-extensions`: the `db-extensions` readiness indicator with unit tests, the datasource, the runbook and the smoke-spec assertion. `verify.sh` is green, and security review said APPROVE. Separately, this machine has **Node 20**, so the doctor fails its `node 22+` check even on `main`. AC 1 ("passes and exits 0") cannot be shown here until Node is upgraded; that is an install, which is yours to do.
+**Options:** A) Approve the doctor edit in an interactive session. The intended script is in the draft PR description. Then re-run `/next-task T-006`. B) Move `scripts/doctor.sh` from "ask" to "allow" (or allow it just for task branches), and keep the "ask" guard for `scripts/verify.sh`, `scripts/e2e.sh` and CI. C) Merge the finished part as is and split the doctor work into its own task.
+**Recommendation:** A for this task, and think about B: `doctor.sh` only reports, while `verify.sh`, `e2e.sh` and `.github/` are the gates worth guarding. Also upgrade Node to 22 LTS on this machine.
+**Blocks:** T-006, and through it T-011 (which depends on T-006).
+**Answer:** A (owner, 2026-09-25): resume T-006 in an interactive session and get it merged. Doctor finished on the branch. Option B (the permission list) is still the owner's call.
+
 ### [OPEN] Golden-set labelling choices for H-005 (from T-005, 2026-09-24)
 **Context:** T-005 fixed the golden-set format and the metrics that H-005's baseline will gate on (`data/golden-set/README.md`). Three choices affect how curators label and how the gate reads; the architect review asked that humans own them.
 **Options and current choice:**
