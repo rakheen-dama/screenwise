@@ -32,4 +32,16 @@ Interactive session: this task edits `.github/`, `scripts/` and `e2e/`, which as
 
 ## Plan
 
+Most of the delivery is already drafted (Dockerfile, `docker-compose.test.yml`, `scripts/e2e.sh`, the CI `e2e` job, the Playwright project). This task proves each piece and fills the gaps.
+
+- `e2e/package-lock.json`: commit it. CI's `setup-node` cache and `npm ci` both need it; its absence is why the `e2e` job fails on every run today.
+- Dockerfile: check the base tags exist, the Maven cache layer works (no `|| true` hiding a real failure), the process runs non-root as PID 1 so SIGTERM reaches the JVM, and `server.shutdown: graceful` drains.
+- `scripts/e2e.sh`: run it end to end from a clean state and after an interrupted run; always `npm ci` when the lockfile changed; exit with Playwright's status; the app log lands in `e2e/output/`.
+- Both stacks at once: `prof-dev` and `prof-test` up together, `docker ps` shows only `prof-dev-*`/`prof-test-*` names.
+- p99: `/v1/screen` does not exist until T-012. Write `e2e/load/p99.mjs` (plain Node `fetch`, no dependencies, sequential requests after a warm-up, configurable path, method and body), prove it against `prof-test` on a cheap endpoint, record that number clearly labelled as such, and leave the `/v1/screen` measurement as a follow-up for T-012.
+- CI: the job already exists; make it pass. Making it a *required* check is a branch-protection setting, which the open inbox item (T-001) leaves to a human.
+- Human gate: the owner runs `./scripts/e2e.sh` locally and watches the console project headed (its specs are `fixme` until T-013).
+
+Risks: build time of the image in CI (no Maven cache across runs: BuildKit cache mounts are local only); Playwright browser download time; `--with-deps` needs sudo (fine on GitHub runners).
+
 ## Follow-ups
