@@ -99,3 +99,10 @@ The console exists, is reachable, and closes the feedback loop once: a reviewer 
 - The spec's `getByText("Lexicon version")` must match exactly one element.
 
 ## Follow-ups
+
+1. **Proposed task: console OIDC login and role mapping.** `docs/standards/security.md` asks for OIDC console login with roles. This task builds form login with configured users, and no task replaces it: T-036 covers only the API. That is why there is no `SKELETON` marker on the users; the standard is not met until that task exists.
+2. **Proposed, with the OIDC task:** an htmx-aware `AuthenticationEntryPoint` (answer `HX-Request` with 401 and `HX-Redirect: /admin/login`) and a request cache that ignores htmx requests. Without them, a session that expires during the 5-second queue refresh swaps the login page into the table, and after login the saved request is the bare fragment URL.
+3. **Human inbox:** operator-scoped console, and who allocates lexicon ids. T-031's importer must not run against a console-written database until the id question is answered.
+4. **T-031:** DRAFT, review and two-person activation as separate steps (the `SKELETON` marker on `LexiconEditor`). The version row already says "activated without second approval (skeleton)", and `approved_by` stays empty.
+5. **T-035:** the decision's current state shows the human outcome, and appeals join the queue (the `SKELETON` marker on `ReviewQueueService`).
+6. **T-030:** append-only enforcement on `audit_log` in the database (already in its scope), and an index on `review_queue_item (status, created_at)` once the queue grows.
