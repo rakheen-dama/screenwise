@@ -19,12 +19,12 @@ public class AuditLog {
             values (:actor, :action, :entity, cast(:after as jsonb))
             """;
 
-    private static final JsonMapper JSON = JsonMapper.builder().build();
-
     private final JdbcClient jdbc;
+    private final JsonMapper json;
 
-    AuditLog(JdbcClient jdbc) {
+    AuditLog(JdbcClient jdbc, JsonMapper json) {
         this.jdbc = jdbc;
+        this.json = json;
     }
 
     /**
@@ -41,7 +41,7 @@ public class AuditLog {
                 .param("actor", actor)
                 .param("action", action)
                 .param("entity", entity)
-                .param("after", JSON.writeValueAsString(after))
+                .param("after", json.writeValueAsString(after))
                 .update();
     }
 }

@@ -47,3 +47,17 @@ export SPRING_DATASOURCE_PASSWORD=screenwise   # local prof-dev only, as in dock
 ./mvnw -pl screenwise-app spring-boot:run
 curl -s localhost:8080/actuator/health/readiness
 ```
+
+### Admin console users on prof-dev
+
+Nobody can sign in to `/admin` until users are configured, and a password must name its encoding. `{noop}` (plain text) is refused outside the `e2e` profile, so hash it first. `htpasswd` ships with macOS and most Linux distributions, and Spring accepts its `$2y$` bcrypt:
+
+```bash
+htpasswd -bnBC 10 "" 'choose-a-password' | tr -d ':\n'; echo      # prints $2y$10$...
+export SCREENWISE_CONSOLE_USERS_0_USERNAME=me
+export SCREENWISE_CONSOLE_USERS_0_PASSWORD='{bcrypt}$2y$10$...'    # single quotes: $ is literal
+export SCREENWISE_CONSOLE_USERS_0_ROLES_0=reviewer
+export SCREENWISE_CONSOLE_USERS_0_ROLES_1=lexicon_editor
+```
+
+Roles: `reviewer` (review queue), `lexicon_editor` (lexicon list and add), `legal_editor`, `approver` and `auditor` (no pages yet). The `e2e` profile does not start outside prof-test (`TestProfileGuard`), so its test users are not an option here.

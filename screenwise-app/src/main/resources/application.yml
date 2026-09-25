@@ -10,6 +10,11 @@ spring:
 
 server:
   shutdown: graceful
+  servlet:
+    session:
+      cookie:
+        # Second layer under CSRF for the admin console's session cookie.
+        same-site: lax
 
 logging:
   structured:
@@ -36,6 +41,13 @@ screenwise:
   # clients:
   #   - id: <client id>
   #     token: <at least 16 characters, from the environment>
+  # Admin console users (T-013 skeleton; OIDC has no task yet). None by default, so nobody can sign
+  # in. Passwords name their encoding; {noop} is refused outside the e2e profile. For prof-dev, see
+  # docs/runbook/prerequisites.md.
+  # console.users:
+  #   - username: <name>
+  #     password: "{bcrypt}<hash>"
+  #     roles: [reviewer]   # reviewer, lexicon_editor, legal_editor, approver, auditor
   # Deep-review provider. Unset: every deep review escalates to the human queue. Only the e2e
   # profile sets "fake"; the Anthropic provider arrives in Phase 2.
   # deep-review.provider:

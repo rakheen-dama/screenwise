@@ -10,11 +10,11 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 /**
  * Admin console users with passwords from configuration. Empty by default, so nobody can sign in
  * until a profile or the environment configures someone. The {@code e2e} profile does; a developer
- * running prof-dev sets {@code SCREENWISE_CONSOLE_USERS_0_USERNAME} and friends.
+ * running prof-dev sets them through the environment (docs/runbook/prerequisites.md). OIDC login,
+ * which docs/standards/security.md asks for, has no task yet.
  *
  * @param users the users; usernames unique
  */
-// SKELETON: completed by T-036 (OIDC login replaces configured users)
 @ConfigurationProperties("screenwise.console")
 record ConsoleUserProperties(@DefaultValue List<User> users) {
 

@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import tools.jackson.databind.json.JsonMapper;
 
 class AuditLogTest {
 
@@ -19,7 +20,8 @@ class AuditLogTest {
         when(jdbc.sql(anyString())).thenReturn(statement);
         when(statement.param(anyString(), any())).thenReturn(statement);
 
-        new AuditLog(jdbc).record("editor", "lexicon.activate", "lexicon_entry:LEX-en-1", Map.of("status", "ACTIVE"));
+        new AuditLog(jdbc, JsonMapper.builder().build())
+                .record("editor", "lexicon.activate", "lexicon_entry:LEX-en-1", Map.of("status", "ACTIVE"));
 
         verify(statement).param("actor", "editor");
         verify(statement).param("action", "lexicon.activate");
