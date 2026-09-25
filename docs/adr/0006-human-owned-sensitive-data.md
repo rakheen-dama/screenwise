@@ -24,3 +24,15 @@ Human data tasks (`H-` tasks) sit on the critical path and must start in week on
 ## How we would know this was wrong
 
 Human data tasks stall the build for weeks; then consider supervised, consultant-reviewed drafting, never unsupervised generation.
+
+## Amendment, 2026-09-25: restricted names may be drafted by agents (owner)
+
+Restricted names are not offensive content. They are names of institutions, regulated terms and protected marks, and each has a public legal basis that can be checked. The owner is the list's owner (H-006) and chose supervised drafting for it:
+
+- An agent may add **`DRAFT`** rows to `data/restricted-names/restricted-names.csv`, each drawn from a public legal source: a statute, a gazetted regulation, or a public register such as a trademark or company register. The source is cited in `legal_basis`, precisely enough for the owner to check it.
+- An agent never drafts an entry from model knowledge alone, never sets `ACTIVE`, and never edits an `ACTIVE` row.
+- **The owner is the approver.** Setting a row to `ACTIVE` is the owner's act, in a reviewed PR. The row's `owner` column names the owner's role.
+- Everything else in this ADR stands. The lexicon and the golden set remain human-authored, and restricted-name matching remains deterministic and never goes to an LLM.
+
+How we would know this was wrong: drafted entries are often rejected, or have to be corrected after they go ACTIVE. In that case, go back to the owner drafting every entry.
+

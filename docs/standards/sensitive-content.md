@@ -7,7 +7,7 @@ This product's raw material is offensive language, some of it legally actionable
 | Content | Owner | Agents may |
 | --- | --- | --- |
 | Real lexicon entries, variants, severities, allow-phrases (`data/lexicon/`) | Humans with native-speaker consultants | Build tooling, validate format, report problems by entry id |
-| Restricted names and their legal basis (`data/restricted-names/`) | Legal owner | Same |
+| Restricted names and their legal basis (`data/restricted-names/`) | The owner: list owner and approver | Build tooling and validate the format. **Draft `DRAFT` rows from public legal sources, citing each in `legal_basis`.** Never set `ACTIVE` (ADR 0006, amended 2026-09-25) |
 | Benign vocabulary sources (`data/benign-vocab/`) | Humans choose sources and check licences | Write importers for chosen sources; never scrape on their own initiative |
 | Golden set, real-language cases (`data/golden-set/`) | Humans | Add synthetic-token cases for engine mechanics only |
 | Engine, API, admin console, tests, docs | Agents, reviewed by humans | Everything in the task files |

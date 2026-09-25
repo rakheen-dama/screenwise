@@ -6,7 +6,7 @@ Validation runs in `./scripts/verify.sh` and in CI; run `./mvnw -pl screenwise-c
 
 ## Columns
 
-"Who fills": **Legal** is the legal owner of the list, who proposes entries. **Approver** is the second person (edits need two people, `docs/design/08-restricted-names.md`).
+"Who fills": **Legal** proposes entries. That is the owner, or an agent drafting `DRAFT` rows from a cited public legal source (ADR 0006, amended 2026-09-25). **Approver** is the second person, and here that is the owner. Only the approver sets `ACTIVE` (edits need two people, `docs/design/08-restricted-names.md`).
 
 | Column | Required | Values | Example | Who fills | Notes |
 | --- | --- | --- | --- | --- | --- |
