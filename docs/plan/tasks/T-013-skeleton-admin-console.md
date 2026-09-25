@@ -31,4 +31,71 @@ The console exists, is reachable, and closes the feedback loop once: a reviewer 
 
 ## Plan
 
+**Dependencies:** `spring-boot-starter-security` and `spring-boot-starter-thymeleaf`, both managed by the Boot BOM (Spring Security 7.1.1, Thymeleaf 3.1.5). No thymeleaf-extras: templates get roles from the model. htmx 2.0.11 is vendored at `static/vendor/htmx/2.0.11/htmx.min.js`. Its licence is 0BSD; the integrity is checked against the npm registry sha512, and a README next to it records the version, licence and hash.
+
+**`security`**
+- `ConsoleUserProperties` (`screenwise.console.users[]`: username, password, roles). The password is in Spring's `{id}` format (`{noop}` in the e2e profile, `{bcrypt}` anywhere real). Roles must be from the design set: reviewer, lexicon_editor, legal_editor, approver, auditor. Validated at start-up. None by default, so no one can sign in.
+- There is no `application-dev.yml` with committed passwords. Dev sets users through the environment (documented).
+- `SecurityConfiguration` has three `SecurityFilterChain`s, deny by default:
+  1. API (`/v1/**`, `/actuator/**`, `/v3/api-docs/**`):
+     - Spring Security permits, CSRF off (bearer, no cookies), stateless;
+     - `BearerTokenFilter` still authenticates `/v1`;
+     - actuator lock-down stays with T-036.
+  2. Console (`/admin/**`, `/vendor/**`):
+     - form login at `/admin/login`, logout by POST;
+     - CSRF on (session repository; Thymeleaf adds the hidden field to `th:action` forms; `console.js` copies the token from a `<meta>` into every htmx request header);
+     - authorisation through one `ConsoleAccess` `AuthorizationManager`.
+  3. Everything else: `denyAll`, except `/error`.
+- `ConsoleAccess` is a first-match rule table:
+  - login, assets and `/error` for everyone;
+  - `/admin/queue/**` needs ROLE_reviewer;
+  - `/admin/lexicon/**` needs ROLE_lexicon_editor;
+  - `/admin` and `/admin/` need any authenticated user;
+  - anything else under `/admin` is denied.
+  It is a plain class, so unit tests call it directly (testing-strategy: custom security components are called directly). The filter chain behaviour (redirect to login, 403, CSRF) is proven by Playwright (ADR 0007).
+- `ProblemDetailsAdvice` becomes `@RestControllerAdvice(annotations = RestController.class)`, so console errors are not rendered as JSON.
+
+**`admin`**
+- `ConsoleController` serves home (`/admin`) and login.
+- `QueueController`:
+  - `/admin/queue` is the page;
+  - `/admin/queue/items` is an htmx fragment that refreshes every 5 s;
+  - `POST /admin/queue/{itemId}/{allow|block}` returns an empty fragment, so htmx removes the row.
+- `ReviewQueueService`:
+  - `open()` lists OPEN items with their decision's text, client and a `severe` flag (any SEVERE signal);
+  - `resolve(itemId, verdict, reviewer)` runs in one transaction: `human_review`, then an `exemplar` (the decision's normalised text, final verdict, source review), then the item set DONE, then an audit row. An unknown or closed item is 404; a decision not yet stored is 409.
+- `ReviewQueueRepository` and `JdbcReviewQueueRepository`.
+- **Cross-tenant by design:** a reviewer serves every client, so console queue queries are not filtered by `client_id`. The id written to `human_review` and `exemplar` comes from the stored queue row, never from the request. This is documented in `screenwise-app/CLAUDE.md` as the console exception.
+- View models are records (`QueueRow`, `LexiconRow`, `NewTermForm`).
+- Templates: `layout`, `login`, `home`, `queue`, `queue-items` (fragment), `lexicon`, `lexicon-new`. Every element a spec uses carries a `data-testid`. SEVERE text gets `class="severe"`, which is blurred until clicked (`console.css`, `console.js`, no inline script).
+
+**`lexicon`**
+- `LexiconEditor.addAndActivate(NewTerm, editor)` validates:
+  - the term is 1 to 100 code points, lower-cased with `Locale.ROOT`, with no control characters;
+  - languages have the data format's shape;
+  - category and severity are known, and HATE_SPEECH needs a target group.
+- Then one transaction: lock `lexicon_version`; next id `LEX-<first language>-<n>`; insert a DRAFT row; audit `lexicon.create`; set it ACTIVE; audit `lexicon.activate`; insert a new `lexicon_version` (created and approved by the editor, and the summary names the entry id). The existing trigger NOTIFYs, and the T-011 reloader swaps the snapshot within seconds.
+- Match mode is WHOLE_WORD with fuzzy tolerance 0; provenance is `console:<user>`.
+- `LexiconEditStore` and its JDBC version; a list query for the lexicon page.
+
+**`platform`**: `AuditLog.record(actor, action, entity, after)` with JSON built by Jackson, joining the caller's transaction.
+
+**Tests**
+- Unit:
+  - `ConsoleAccess` rule table: anonymous denied on queue and lexicon, reviewer denied on `/admin/lexicon/new`, editor allowed, login and assets open, unknown `/admin/x` denied;
+  - `ConsoleUserProperties` validation;
+  - `ReviewQueueService` and `LexiconEditor` with fake stores: validation, verdicts, 404 and 409, audit calls, and ids reaching the repository;
+  - JDBC repositories with a mocked `JdbcClient`: parameters and the audit in the transaction;
+  - controllers with standalone MockMvc: view names, models, redirects.
+- e2e:
+  - remove the three fixmes;
+  - add anonymous redirected to login;
+  - add a POST without a CSRF token failing 403 for login, logout, allow, block and lexicon create;
+  - add an editor denied on the queue.
+
+**Risks**
+- Spring Security on the classpath changes every response. Security headers are added to the API as well; that is intended. Boot's default user must not appear; our `UserDetailsService` bean prevents it.
+- Keeping the coverage gate: the new JDBC code is again reachable only through e2e.
+- The spec's `getByText("Lexicon version")` must match exactly one element.
+
 ## Follow-ups
