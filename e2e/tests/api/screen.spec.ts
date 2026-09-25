@@ -23,6 +23,12 @@ test.describe("POST /v1/screen", () => {
     expect(r.verdict).toBe("BLOCK");
   });
 
+  test("HIGH term with a zero-width space inside it is blocked", async ({ screenText }) => {
+    const r = await screenText(FIXTURE.highTermZeroWidth);
+    expect(r.verdict).toBe("BLOCK");
+    expect(r.reasonCodes).toContain("CATEGORY_THRESHOLD");
+  });
+
   test("restricted name with qualifier is blocked deterministically", async ({ screenText }) => {
     const r = await screenText(FIXTURE.restricted);
     expect(r.verdict).toBe("BLOCK");
