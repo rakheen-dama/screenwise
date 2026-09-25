@@ -3,8 +3,8 @@
 Nothing is installed by hand except the tools below. Postgres extensions, seed data and test users come from the Compose stacks and the `e2e` profile. `./scripts/doctor.sh` tells you whether this machine can run the dev and test stacks. It reports and never fixes anything. It exits 0 only when every check passes.
 
 ```bash
-docker compose up --wait     # start prof-dev first so the doctor can check its extensions
-./scripts/doctor.sh
+./scripts/doctor.sh              # starts prof-dev if it is not running, checks its extensions, stops it again
+./scripts/doctor.sh --no-stack   # skip that; only an already running prof-dev is checked
 ```
 
 ## What the doctor checks
@@ -16,11 +16,14 @@ docker compose up --wait     # start prof-dev first so the doctor can check its 
 | `node 22+ required` | Node is older than 22, or missing; the `e2e/` Playwright project needs it | Install Node 22 LTS or later (for example with `nvm install 22`) |
 | `gh cli missing` | The GitHub CLI is missing; agents use it to open PRs | Install `gh` and run `gh auth login` |
 | `python3 missing` | `scripts/tasks.py` cannot run | Install Python 3 |
-| `docker not running` | The Docker CLI is missing or the daemon is not reachable | Start Docker Desktop (or the daemon) |
+| `docker not installed` / `docker is not running` | The Docker CLI is missing or the daemon is not reachable. The Compose and extension checks are skipped, so this is the line to act on | Install Docker, or start Docker Desktop (or the daemon) |
 | `docker compose v2 missing` | `docker compose` (the v2 plugin) is not available | Update Docker; the legacy `docker-compose` v1 binary is not enough |
-| `port 5432/5433/8081 in use by something else` | Another process holds a port that `prof-dev` (5432) or `prof-test` (5433, 8081) needs. A port held by a `prof-` container passes | Stop the other process (`lsof -iTCP:<port> -sTCP:LISTEN` shows it). Do not change the stacks' ports |
+| `port 5432/5433/8081 in use by something else` | Another process holds a port that `prof-dev` (5432) or `prof-test` (5433, 8081) needs. A port held by a `prof-` container passes | Stop the other process (`lsof -iTCP:<port> -sTCP:LISTEN` on macOS, `ss -ltnp 'sport = :<port>'` on Linux, shows it). Do not change the stacks' ports |
+| `port <n> in use (owner unknown: docker is not running)` | The port is taken and, with Docker down, the doctor cannot tell whether a `prof-` container holds it | Start Docker and run the doctor again |
+| `port <n> not checked` | Neither `lsof` nor `ss` is installed, so the doctor cannot tell whether the port is free | Install `lsof` (macOS ships it) or `iproute2` (Linux) |
 | `prof-dev postgres missing extensions` | The dev database lacks `pg_trgm` or `vector` | Reset the volume: `docker compose down -v && docker compose up --wait`. The init script runs only when a volume is first created |
-| `info prof-dev not running` | Not a failure: the extension check was skipped | `docker compose up --wait`, then run the doctor again |
+| `prof-dev did not become healthy` | The doctor started `prof-dev` and it was not healthy within 120 s | `docker compose logs postgres`; a stale volume from an older image is the usual cause (`docker compose down -v`) |
+| `info ... skipped` | Not a failure: the extension check was skipped (`--no-stack`, or Docker is down) | Run the doctor without `--no-stack` once Docker is up |
 
 ## How the extensions get there
 

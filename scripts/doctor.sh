@@ -48,7 +48,8 @@ for p in 5432 5433 8081; do
   listening "$p"; rc=$?
   if [[ $rc -eq 2 ]]; then fail "port $p not checked (install lsof or ss)"
   elif [[ $rc -ne 0 ]]; then pass "port $p free"
-  elif [[ $docker_up -eq 1 ]] && docker ps --format '{{.Names}} {{.Ports}}' | grep -qE "^prof-(dev|test)-[^ ]+ .*:$p->"; then
+  elif [[ $docker_up -eq 0 ]]; then fail "port $p in use (owner unknown: docker is not running)"
+  elif docker ps --format '{{.Names}} {{.Ports}}' | grep -qE "^prof-(dev|test)-[^ ]+ .*:$p->"; then
     pass "port $p in use by a prof- stack"
   else fail "port $p in use by something else"; fi
 done
