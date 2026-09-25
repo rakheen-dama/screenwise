@@ -72,7 +72,7 @@ Template:
 **Options:** answer each in `docs/design/15-delivery-risks.md` under "Open questions".
 **Recommendation:** answer these four before Phase 1 ends: existing corpus or cold start; may text leave South Africa for deep review; single platform or multi-tenant product; expected request volume.
 **Blocks:** H-006; informs T-036, T-039 and Phase 2 planning.
-**Progress (2026-09-25):** the owner answered in `docs/design/15-delivery-risks.md`:
+**Progress (2026-09-25):** the numeric targets per severity tier were set as assumptions at the owner's request (`01-scope-requirements.md`, section 2). The owner answered in `docs/design/15-delivery-risks.md`:
 - text may leave South Africa;
 - single service;
 - about 1,000 requests a day at launch;
@@ -82,7 +82,6 @@ Template:
 Still open:
 - the corpus: one can be sourced, and a specification of what to collect is being written;
 - restricted-names ownership: "the owner together with Claude" conflicts with ADR 0006;
-- the numeric targets;
 - the peak volume;
 - dataset licences.
 **Answer:**

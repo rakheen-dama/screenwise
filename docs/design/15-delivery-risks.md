@@ -46,7 +46,9 @@ Answer these here, by PR. Task H-006 tracks them. Answers are the owner's words;
 - [ ] Who owns the restricted-names list, and what is the approval chain?
   - **Answer (owner, 2026-09-25):** The owner, together with Claude.
   - *Open: ADR 0006 and `docs/standards/sensitive-content.md` say agents do not author restricted-name content; changing that needs an ADR amendment. The approval chain is still to be stated.*
-- [ ] Confirm the numeric targets in section 2, per severity tier.
+- [x] Confirm the numeric targets in section 2, per severity tier.
+  - **Answer (owner, 2026-09-25):** "Make a reasonable assumption." The per-tier targets in section 2 (`01-scope-requirements.md`) were set by Claude at the owner's request and are recorded there as assumptions.
+  - *Revisit once four weeks of live audit data exist, or when H-005's golden-set baseline shows a limit cannot be met at 90% resolution.*
 - [x] What does the client do with REVIEW while waiting: hold the name, allow provisionally, or show a placeholder?
   - **Answer (owner, 2026-09-25):** Allow provisionally.
   - *So a false allow at REVIEW is visible until deep or human review ends. Deep-review and queue latency matter to users, and the client needs a way to learn the final outcome: polling `GET /v1/decisions/{id}` (T-035) or a webhook (Phase 2).*
