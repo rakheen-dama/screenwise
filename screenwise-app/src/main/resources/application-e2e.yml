@@ -1,4 +1,6 @@
 # Profile for the prof-test stack. Everything here is test-only and must never be the default.
+# The app refuses to start with it unless SCREENWISE_STACK=prof-test and it is the only profile
+# (TestProfileGuard): these credentials are public.
 screenwise:
   seed:
     path: ${SCREENWISE_SEED_PATH:}

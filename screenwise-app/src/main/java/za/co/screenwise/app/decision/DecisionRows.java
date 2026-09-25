@@ -2,15 +2,29 @@ package za.co.screenwise.app.decision;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import za.co.screenwise.app.platform.Redacted;
+import za.co.screenwise.core.engine.EvidenceRef;
 import za.co.screenwise.core.engine.ReasonCode;
 import za.co.screenwise.core.engine.ScreeningResult;
 import za.co.screenwise.core.engine.Signal;
+import za.co.screenwise.core.engine.SignalSource;
+import za.co.screenwise.core.engine.Verdict;
+import za.co.screenwise.core.engine.Versions;
+import za.co.screenwise.core.taxonomy.Category;
+import za.co.screenwise.core.taxonomy.Severity;
+import za.co.screenwise.core.taxonomy.TargetGroup;
 
-/** Named SQL parameters for one decision and its signals; the names match {@link JdbcDecisionRepository}. */
+/**
+ * Named SQL parameters for one decision and its signals, and the rows read back; the names match
+ * {@link JdbcDecisionRepository}.
+ */
 final class DecisionRows {
 
     private DecisionRows() {}
@@ -54,4 +68,65 @@ final class DecisionRows {
         row.put("evidenceRef", signal.evidence().id());
         return row;
     }
+
+    /** Rebuilds a stored decision. An unknown stored constant fails naming the decision and column, never a value. */
+    static StoredDecision stored(DecisionRow row, List<SignalRow> signals) {
+        String where = "decision " + row.id();
+        List<ReasonCode> reasonCodes = row.reasonCodes().isEmpty()
+                ? List.of()
+                : Arrays.stream(row.reasonCodes().split(",", -1))
+                        .map(code -> constant(ReasonCode.class, code, where, "reason_codes"))
+                        .toList();
+        return new StoredDecision(
+                row.id(),
+                row.clientId(),
+                Redacted.of(row.originalText()),
+                constant(Verdict.class, row.verdict(), where, "verdict"),
+                row.confidence(),
+                reasonCodes,
+                new Versions(row.lexiconVersion(), row.modelVersion(), row.policyVersion()),
+                signals.stream().map(signal -> signal(signal, where)).toList());
+    }
+
+    private static Signal signal(SignalRow row, String where) {
+        String target = row.targetGroup();
+        return new Signal(
+                constant(SignalSource.class, row.source(), where, "decision_signal.source"),
+                constant(Category.class, row.category(), where, "decision_signal.category"),
+                target == null
+                        ? Optional.empty()
+                        : Optional.of(constant(TargetGroup.class, target, where, "decision_signal.target_group")),
+                constant(Severity.class, row.severity(), where, "decision_signal.severity"),
+                row.score(),
+                new EvidenceRef(row.evidenceRef()));
+    }
+
+    private static <E extends Enum<E>> E constant(Class<E> type, String value, String where, String column) {
+        try {
+            return Enum.valueOf(type, value);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException(where + ": " + column + " is not a known " + type.getSimpleName());
+        }
+    }
+
+    /** One {@code decision} row as {@link JdbcDecisionRepository} selects it; reason codes comma-joined. */
+    record DecisionRow(
+            UUID id,
+            String clientId,
+            String originalText,
+            String verdict,
+            double confidence,
+            String reasonCodes,
+            long lexiconVersion,
+            String modelVersion,
+            long policyVersion) {}
+
+    /** One {@code decision_signal} row as {@link JdbcDecisionRepository} selects it. */
+    record SignalRow(
+            String source,
+            String category,
+            @Nullable String targetGroup,
+            String severity,
+            double score,
+            String evidenceRef) {}
 }

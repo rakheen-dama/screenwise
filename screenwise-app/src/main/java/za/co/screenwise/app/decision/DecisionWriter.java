@@ -8,8 +8,12 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -39,6 +43,9 @@ import org.springframework.stereotype.Component;
  * (timer, submit to commit), {@code screenwise.decisions.written} (counter). Logs carry counts and
  * exception classes only: a driver's exception message can quote the inserted text.
  *
+ * <p>A decision is readable through {@link #pending} from the moment it is submitted until its
+ * batch commits or is dropped, so a client can fetch or deep-review it before the row exists.
+ *
  * <p>Starts before the web server and stops after it, so no request finds it stopped.
  */
 // SKELETON: completed by T-034 (durability decision, back-pressure, retries)
@@ -56,6 +63,7 @@ public final class DecisionWriter implements SmartLifecycle {
     private final Clock clock;
     private final int batchSize;
     private final BlockingQueue<Queued> queue;
+    private final Map<UUID, DecisionRecord> pending = new ConcurrentHashMap<>();
     private final io.micrometer.core.instrument.Clock meterClock;
     private final Counter written;
     private final Counter droppedFull;
@@ -91,12 +99,19 @@ public final class DecisionWriter implements SmartLifecycle {
             droppedStopped.increment();
             return false;
         }
+        pending.put(decision.id(), decision);
         if (!queue.offer(new Queued(decision, meterClock.monotonicTime()))) {
+            pending.remove(decision.id());
             // Counted, not logged: under overload a log line per drop would flood the log.
             droppedFull.increment();
             return false;
         }
         return true;
+    }
+
+    /** The decision with this id if it is queued or being written, whatever client it belongs to. */
+    Optional<DecisionRecord> pending(UUID id) {
+        return Optional.ofNullable(pending.get(id));
     }
 
     /**
@@ -117,6 +132,7 @@ public final class DecisionWriter implements SmartLifecycle {
         try {
             repository.insert(batch.stream().map(Queued::decision).toList());
         } catch (RuntimeException e) {
+            forget(batch);
             droppedFailed.increment(batch.size());
             log.warn(
                     "Decision batch of {} dropped: {}",
@@ -124,11 +140,19 @@ public final class DecisionWriter implements SmartLifecycle {
                     e.getClass().getName());
             return;
         }
+        // Only after the commit, so there is no moment when a decision is in neither place.
+        forget(batch);
         long now = meterClock.monotonicTime();
         for (Queued queued : batch) {
             lag.record(now - queued.submittedNanos(), TimeUnit.NANOSECONDS);
         }
         written.increment(batch.size());
+    }
+
+    private void forget(List<Queued> batch) {
+        for (Queued queued : batch) {
+            pending.remove(queued.decision().id());
+        }
     }
 
     private void drainUntilStopped() {

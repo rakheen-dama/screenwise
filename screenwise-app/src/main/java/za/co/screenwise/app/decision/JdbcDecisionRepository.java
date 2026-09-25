@@ -1,7 +1,11 @@
 package za.co.screenwise.app.decision;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
@@ -29,6 +33,21 @@ class JdbcDecisionRepository implements DecisionRepository {
             insert into decision_signal (decision_id, client_id, source, category, target_group, severity, score, evidence)
             values (:decisionId, :clientId, :source, :category, :targetGroup, :severity, :score,
                     jsonb_build_object('ref', cast(:evidenceRef as text)))
+            """;
+
+    // array_to_string: the row maps onto a record, and a String is simpler to carry than a JDBC Array.
+    private static final String FIND_DECISION = """
+            select id, client_id, original_text, verdict, confidence,
+                   array_to_string(reason_codes, ',') as reason_codes,
+                   lexicon_version, model_version, policy_version
+            from decision
+            where id = :id and client_id = :clientId
+            """;
+
+    private static final String FIND_SIGNALS = """
+            select source, category, target_group, severity, score, evidence ->> 'ref' as evidence_ref
+            from decision_signal
+            where decision_id = :id and client_id = :clientId
             """;
 
     private final JdbcClient jdbc;
@@ -64,5 +83,33 @@ class JdbcDecisionRepository implements DecisionRepository {
                 batch.batchUpdate(INSERT_SIGNAL, signals);
             }
         });
+    }
+
+    @Override
+    public Optional<StoredDecision> find(UUID id, String clientId) {
+        Optional<DecisionRows.DecisionRow> decision = jdbc.sql(FIND_DECISION)
+                .param("id", id)
+                .param("clientId", clientId)
+                .query(DecisionRows.DecisionRow.class)
+                .optional();
+        if (decision.isEmpty()) {
+            return Optional.empty();
+        }
+        List<DecisionRows.SignalRow> signals = jdbc.sql(FIND_SIGNALS)
+                .param("id", id)
+                .param("clientId", clientId)
+                .query(JdbcDecisionRepository::signalRow)
+                .list();
+        return Optional.of(DecisionRows.stored(decision.get(), signals));
+    }
+
+    private static DecisionRows.SignalRow signalRow(ResultSet row, int rowNumber) throws SQLException {
+        return new DecisionRows.SignalRow(
+                row.getString("source"),
+                row.getString("category"),
+                row.getString("target_group"),
+                row.getString("severity"),
+                row.getDouble("score"),
+                row.getString("evidence_ref"));
     }
 }

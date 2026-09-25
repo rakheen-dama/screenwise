@@ -3,6 +3,7 @@ package za.co.screenwise.app.screening;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.DependsOn;
 import za.co.screenwise.app.lexicon.SeedImport;
 import za.co.screenwise.app.lexicon.SnapshotSource;
 import za.co.screenwise.core.ScreeningEngine;
@@ -14,7 +15,9 @@ import za.co.screenwise.core.ScreeningEngine;
 @Configuration(proxyBeanMethods = false)
 class EngineConfiguration {
 
+    // The e2e guard runs before the seed can write anything, whatever order beans are created in.
     @Bean
+    @DependsOn("testProfileGuard")
     SnapshotReloader snapshotReloader(SeedImport seed, SnapshotSource source, Clock clock) {
         seed.runIfConfigured();
         return SnapshotReloader.loadInitial(source, clock);

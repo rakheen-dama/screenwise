@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { test as base, expect, type APIRequestContext } from "@playwright/test";
 
 /** Credentials for the e2e profile (application-e2e.yml). Never real. */
@@ -43,6 +44,47 @@ export async function screen(
     data: { text, textType: "GROUP_NAME", policyProfile: "default", ...extra },
   });
   return res;
+}
+
+/**
+ * True when the suite targets prof-test, so persistence can be checked. False when it runs against
+ * another system (E2E_BASE_URL pointing elsewhere): the API assertions still run, the database ones
+ * are skipped and noted on the test. Targeting prof-test without its database is an error, never
+ * a silent skip.
+ */
+export const PROF_TEST_URL = "http://localhost:8081";
+
+export const hasProfTestDb: boolean = (() => {
+  if ((process.env.E2E_BASE_URL ?? PROF_TEST_URL) !== PROF_TEST_URL) {
+    return false;
+  }
+  try {
+    execFileSync("docker", ["inspect", "--format", "{{.State.Running}}", "prof-test-postgres"], {
+      stdio: "pipe",
+    });
+    return true;
+  } catch {
+    throw new Error("e2e targets prof-test but the prof-test-postgres container is not reachable through docker");
+  }
+})();
+
+/**
+ * Runs one query in a read-only transaction in the prof-test database and returns the first column of the first row.
+ * Only for proving that something was persisted; specs talk to the app through its API. Needs the
+ * stack started by scripts/e2e.sh (the container name is fixed in docker-compose.test.yml).
+ */
+export function sql(query: string): string {
+  return execFileSync(
+    "docker",
+    ["exec", "-e", "PGOPTIONS=-c default_transaction_read_only=on", "prof-test-postgres", "psql", "-U", "screenwise", "-d", "screenwise", "-tAc", query],
+    { encoding: "utf8" },
+  ).trim();
+}
+
+/** A decision id as the API returns it; checked before it goes into SQL. */
+export function uuid(value: string): string {
+  expect(value).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  return value;
 }
 
 export const test = base.extend<{ screenText: (text: string) => Promise<ScreenResponse> }>({

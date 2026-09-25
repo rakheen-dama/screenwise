@@ -1,13 +1,17 @@
 package za.co.screenwise.app.decision;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import za.co.screenwise.core.engine.ReasonCode;
+import za.co.screenwise.core.taxonomy.TargetGroup;
 
 class DecisionRowsTest {
 
@@ -72,5 +76,49 @@ class DecisionRowsTest {
         DecisionRecord decision = Decisions.blocked("client-a");
 
         assertThat(decision.toString()).doesNotContain("zzb4dw0rd").doesNotContain("zzbadword");
+    }
+
+    @Test
+    void aStoredRowReadsBackAsTheDecisionThatWasWritten() {
+        DecisionRecord decision = Decisions.blocked("client-a");
+        var row = new DecisionRows.DecisionRow(
+                decision.id(), "client-a", "zzb4dw0rd society", "BLOCK", 1.0, "CATEGORY_THRESHOLD", 3, "none", 1);
+        var signal = new DecisionRows.SignalRow("LEXICON", "PROFANITY", null, "HIGH", 1.0, "LEX-zz-0001");
+
+        assertThat(DecisionRows.stored(row, List.of(signal))).isEqualTo(StoredDecision.of(decision));
+    }
+
+    @Test
+    void storedReasonCodesAndTargetGroupsAreParsed() {
+        var row = new DecisionRows.DecisionRow(
+                UUID.randomUUID(), "client-a", "x", "BLOCK", 1.0, "RESTRICTED_NAME,CATEGORY_THRESHOLD", 3, "none", 1);
+        var signal = new DecisionRows.SignalRow("LEXICON", "HATE_SPEECH", "RACE", "SEVERE", 1.0, "LEX-zz-0002");
+
+        StoredDecision stored = DecisionRows.stored(row, List.of(signal));
+
+        assertThat(stored.reasonCodes()).containsExactly(ReasonCode.RESTRICTED_NAME, ReasonCode.CATEGORY_THRESHOLD);
+        assertThat(stored.signals().getFirst().targetGroup()).contains(TargetGroup.RACE);
+    }
+
+    @Test
+    void anAllowWithoutReasonCodesReadsAsAnEmptyList() {
+        var row = new DecisionRows.DecisionRow(UUID.randomUUID(), "client-a", "x", "ALLOW", 0.9, "", 3, "none", 1);
+
+        assertThat(DecisionRows.stored(row, List.of()).reasonCodes()).isEmpty();
+    }
+
+    @Test
+    void anUnknownStoredConstantFailsNamingTheDecisionAndColumnNotTheValue() {
+        UUID id = UUID.randomUUID();
+        var row = new DecisionRows.DecisionRow(id, "client-a", "x", "ZZBADWORD", 1.0, "", 3, "none", 1);
+        var signal = new DecisionRows.SignalRow("LEXICON", "ZZSLUR", null, "HIGH", 1.0, "LEX-zz-0001");
+        var goodRow = new DecisionRows.DecisionRow(id, "client-a", "x", "ALLOW", 1.0, "", 3, "none", 1);
+
+        assertThatIllegalStateException()
+                .isThrownBy(() -> DecisionRows.stored(row, List.of()))
+                .withMessage("decision " + id + ": verdict is not a known Verdict");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> DecisionRows.stored(goodRow, List.of(signal)))
+                .withMessage("decision " + id + ": decision_signal.category is not a known Category");
     }
 }

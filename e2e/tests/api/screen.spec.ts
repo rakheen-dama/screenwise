@@ -1,9 +1,18 @@
-import { test, expect, screen, FIXTURE, CLIENTS } from "../fixtures";
+import { test, expect, screen, sql, uuid, hasProfTestDb, FIXTURE, CLIENTS } from "../fixtures";
 
-// Written for T-012; each test is un-fixmed by the task that makes it pass.
+/** Runs database checks only against prof-test; elsewhere records that they were skipped. */
+async function onProfTestDb(check: () => Promise<void> | void) {
+  if (hasProfTestDb) {
+    await check();
+  } else {
+    test.info().annotations.push({ type: "skipped-db-check", description: "no prof-test database" });
+  }
+}
+
+const asA = { Authorization: `Bearer ${CLIENTS.a.token}` };
+const asB = { Authorization: `Bearer ${CLIENTS.b.token}` };
+
 test.describe("POST /v1/screen", () => {
-  test.beforeEach(() => test.fixme(true, "T-012: screen endpoint skeleton"));
-
   test("known-benign name is allowed with high confidence", async ({ screenText }) => {
     const r = await screenText(FIXTURE.benign);
     expect(r.verdict).toBe("ALLOW");
@@ -39,6 +48,7 @@ test.describe("POST /v1/screen", () => {
     const res = await screen(request, FIXTURE.highTerm);
     const body = await res.text();
     expect(body.toLowerCase()).not.toContain("zzbadword");
+    expect(body.toLowerCase()).not.toContain("society");
     expect(body).not.toContain("LEX-");
   });
 
@@ -48,27 +58,130 @@ test.describe("POST /v1/screen", () => {
     expect(empty.headers()["content-type"]).toContain("application/problem+json");
     const long = await screen(request, "a".repeat(101));
     expect(long.status()).toBe(400);
+    expect(await long.text()).not.toContain("aaaa");
   });
 
-  test("missing token is 401; client B cannot read client A's decision (T-036 makes it 404)", async ({ request, screenText }) => {
+  test("validation: unknown text type and profile are 400 without echoing them", async ({ request }) => {
+    const type = await screen(request, FIXTURE.benign, "a", { textType: "zzbadword" });
+    expect(type.status()).toBe(400);
+    expect((await type.json()).detail).toBe("textType is not a known text type.");
+    const profile = await screen(request, FIXTURE.benign, "a", { policyProfile: "zzbadword" });
+    expect(profile.status()).toBe(400);
+    expect(await profile.text()).not.toContain("zzbadword");
+  });
+
+  test("missing token is 401; client B cannot read client A's decision", async ({ request, screenText }) => {
     const anon = await request.post("/v1/screen", { data: { text: FIXTURE.benign, textType: "GROUP_NAME" } });
     expect(anon.status()).toBe(401);
-    const a = await screenText(FIXTURE.benign);
-    const asB = await request.get(`/v1/decisions/${a.decisionId}`, {
-      headers: { Authorization: `Bearer ${CLIENTS.b.token}` },
+    expect(anon.headers()["content-type"]).toContain("application/problem+json");
+    expect(anon.headers()["www-authenticate"]).toBe("Bearer");
+    const wrong = await request.post("/v1/screen", {
+      headers: { Authorization: "Bearer not-a-configured-token" },
+      data: { text: FIXTURE.benign, textType: "GROUP_NAME" },
     });
-    expect([403, 404]).toContain(asB.status());
+    expect(wrong.status()).toBe(401);
+    const a = await screenText(FIXTURE.benign);
+    const readAsB = await request.get(`/v1/decisions/${a.decisionId}`, { headers: asB });
+    expect(readAsB.status()).toBe(404);
+  });
+});
+
+test.describe("GET /v1/decisions/{id}", () => {
+  test("the decision row lands, then is read back from the table for its own client only", async ({
+    request,
+    screenText,
+  }) => {
+    const r = await screenText(FIXTURE.highTerm);
+    const id = uuid(r.decisionId);
+    // The writer commits asynchronously; once the row is there the pending copy is gone.
+    await onProfTestDb(async () => {
+      await expect
+        .poll(() => sql(`select count(*) from decision where id = '${id}' and client_id = '${CLIENTS.a.id}'`))
+        .toBe("1");
+      expect(sql(`select count(*) from decision_signal where decision_id = '${id}'`)).not.toBe("0");
+    });
+
+    const res = await request.get(`/v1/decisions/${id}`, { headers: asA });
+    expect(res.status()).toBe(200);
+    const stored = await res.json();
+    expect(stored).toEqual(r);
+
+    const asOther = await request.get(`/v1/decisions/${id}`, { headers: asB });
+    expect(asOther.status()).toBe(404);
+  });
+
+  test("unknown and malformed ids are 404 and 400 problem details", async ({ request }) => {
+    const unknown = await request.get("/v1/decisions/00000000-0000-4000-8000-000000000000", { headers: asA });
+    expect(unknown.status()).toBe(404);
+    expect(unknown.headers()["content-type"]).toContain("application/problem+json");
+    const malformed = await request.get("/v1/decisions/not-a-uuid", { headers: asA });
+    expect(malformed.status()).toBe(400);
   });
 });
 
 test.describe("deep review", () => {
   test("REVIEW decision escalates through the fake provider and lands in the queue", async ({ request, screenText }) => {
-    test.fixme(true, "T-012: deep-review endpoint with FakeDeepReviewProvider");
     const r = await screenText(FIXTURE.unknown);
     const res = await request.post(`/v1/decisions/${r.decisionId}/deep-review?mode=sync`, {
-      headers: { Authorization: `Bearer ${CLIENTS.a.token}` },
+      headers: asA,
     });
     expect(res.ok()).toBeTruthy();
-    expect((await res.json()).verdict).toBe("ESCALATED");
+    const reviewed = await res.json();
+    expect(reviewed.verdict).toBe("ESCALATED");
+    expect(reviewed.recommendedAction).toBe("HUMAN_REVIEW");
+    expect(reviewed.rationale).toBeTruthy();
+
+    const id = uuid(r.decisionId);
+    await onProfTestDb(() => {
+      expect(
+        sql(
+          `select count(*) from review_queue_item where decision_id = '${id}' and client_id = '${CLIENTS.a.id}' and status = 'OPEN'`,
+        ),
+      ).toBe("1");
+      expect(sql(`select provider || '/' || verdict from deep_review where decision_id = '${id}'`)).toBe(
+        "fake/ESCALATED",
+      );
+    });
+
+    // A retry returns the stored outcome and queues nothing twice.
+    const again = await request.post(`/v1/decisions/${r.decisionId}/deep-review`, { headers: asA });
+    expect(await again.json()).toEqual(reviewed);
+    await onProfTestDb(() => {
+      expect(sql(`select count(*) from review_queue_item where decision_id = '${id}'`)).toBe("1");
+    });
+  });
+
+  test("a BLOCK is 409 and another client's decision is 404; neither is queued", async ({ request, screenText }) => {
+    const blocked = await screenText(FIXTURE.restricted);
+    const conflict = await request.post(`/v1/decisions/${blocked.decisionId}/deep-review`, { headers: asA });
+    expect(conflict.status()).toBe(409);
+    expect(conflict.headers()["content-type"]).toContain("application/problem+json");
+
+    const review = await screenText(FIXTURE.unknown);
+    const asOther = await request.post(`/v1/decisions/${review.decisionId}/deep-review`, { headers: asB });
+    expect(asOther.status()).toBe(404);
+    const ids = `'${uuid(blocked.decisionId)}', '${uuid(review.decisionId)}'`;
+    await onProfTestDb(() => {
+      expect(sql(`select count(*) from review_queue_item where decision_id in (${ids})`)).toBe("0");
+    });
+  });
+});
+
+test.describe("OpenAPI", () => {
+  test("the document at /v3/api-docs describes the three client calls without a token", async ({ request }) => {
+    const res = await request.get("/v3/api-docs");
+    expect(res.status()).toBe(200);
+    const doc = await res.json();
+    expect(Object.keys(doc.paths).sort()).toEqual([
+      "/v1/decisions/{id}",
+      "/v1/decisions/{id}/deep-review",
+      "/v1/screen",
+    ]);
+    expect(doc.components.securitySchemes.bearer.scheme).toBe("bearer");
+    // The client id comes from the token; it must never be documented as something a client sends.
+    const params = JSON.stringify(doc.paths["/v1/screen"].post.parameters ?? []);
+    expect(params).not.toContain("za.co.screenwise");
+    expect(params).not.toContain("ClientId");
+    expect(JSON.stringify(doc)).not.toContain("zzbadword");
   });
 });

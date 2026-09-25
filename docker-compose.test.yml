@@ -35,6 +35,8 @@ services:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: e2e
+      # The only place this is set: the app refuses the e2e profile without it (TestProfileGuard).
+      SCREENWISE_STACK: prof-test
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/screenwise
       SPRING_DATASOURCE_USERNAME: screenwise
       SPRING_DATASOURCE_PASSWORD: screenwise

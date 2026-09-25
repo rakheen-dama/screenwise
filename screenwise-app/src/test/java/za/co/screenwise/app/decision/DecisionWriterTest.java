@@ -11,7 +11,6 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
@@ -21,7 +20,7 @@ class DecisionWriterTest {
 
     private static final Clock CLOCK = Clock.fixed(Decisions.AT, ZoneOffset.UTC);
 
-    private final RecordingRepository repository = new RecordingRepository();
+    private final FakeDecisionRepository repository = new FakeDecisionRepository();
     private final MockClock meterClock = new MockClock();
     private final SimpleMeterRegistry meters = new SimpleMeterRegistry(SimpleConfig.DEFAULT, meterClock);
     private DecisionWriter writer = writer(3, 2);
@@ -149,39 +148,44 @@ class DecisionWriterTest {
         assertThat(depth()).isEqualTo(1);
     }
 
+    @Test
+    void aSubmittedDecisionIsPendingUntilItsBatchCommits() {
+        DecisionRecord decision = Decisions.blocked("client-a");
+        writer.submit(decision);
+
+        assertThat(writer.pending(decision.id())).contains(decision);
+
+        writer.drainOnce();
+
+        assertThat(writer.pending(decision.id())).isEmpty();
+        assertThat(repository.written()).containsExactly(decision);
+    }
+
+    @Test
+    void droppedDecisionsAreNotPending() {
+        List<DecisionRecord> queued = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            DecisionRecord decision = Decisions.blocked("client-a");
+            queued.add(decision);
+            writer.submit(decision);
+        }
+        DecisionRecord rejected = Decisions.blocked("client-a");
+        writer.submit(rejected);
+        repository.failNext = true;
+
+        writer.drainOnce();
+
+        assertThat(writer.pending(rejected.id())).as("queue full").isEmpty();
+        assertThat(writer.pending(queued.get(0).id())).as("write failed").isEmpty();
+        assertThat(writer.pending(queued.get(1).id())).as("write failed").isEmpty();
+        assertThat(writer.pending(queued.get(2).id())).as("still queued").isPresent();
+    }
+
     private double dropped(String reason) {
         return meters.counter("screenwise.decisions.dropped", "reason", reason).count();
     }
 
     private double depth() {
         return meters.get("screenwise.decisions.queue.depth").gauge().value();
-    }
-
-    /** Records batches; can fail the next write. */
-    private static final class RecordingRepository implements DecisionRepository {
-
-        final List<List<DecisionRecord>> batches = Collections.synchronizedList(new ArrayList<>());
-        final List<LocalDate> partitionDays = new ArrayList<>();
-        volatile boolean failNext;
-
-        @Override
-        public void ensurePartitions(LocalDate day) {
-            partitionDays.add(day);
-        }
-
-        @Override
-        public void insert(List<DecisionRecord> batch) {
-            if (failNext) {
-                failNext = false;
-                throw new IllegalStateException("database unavailable");
-            }
-            batches.add(List.copyOf(batch));
-        }
-
-        List<DecisionRecord> written() {
-            synchronized (batches) {
-                return batches.stream().flatMap(List::stream).toList();
-            }
-        }
     }
 }

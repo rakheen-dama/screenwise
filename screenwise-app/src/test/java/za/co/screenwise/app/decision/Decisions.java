@@ -22,6 +22,23 @@ final class Decisions {
 
     private Decisions() {}
 
+    /** A REVIEW decision on unknown tokens, with no signals. */
+    static DecisionRecord review(String clientId) {
+        ScreeningResult result = new ScreeningResult(
+                Verdict.REVIEW,
+                0.0,
+                List.of(),
+                List.of(ReasonCode.UNCERTAIN),
+                new Versions(3, "none", 1),
+                "qwxv plonk");
+        return new DecisionRecord(
+                UUID.randomUUID(),
+                clientId,
+                new ScreeningRequest("qwxv plonk", TextType.GROUP_NAME, "default"),
+                result,
+                AT);
+    }
+
     /** A BLOCK decision on a synthetic token with one lexicon signal. */
     static DecisionRecord blocked(String clientId) {
         Signal signal = new Signal(
