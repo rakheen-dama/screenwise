@@ -1,0 +1,18 @@
+/* Screenwise admin console. Plain CSS, no build (ADR 0004). */
+body { font-family: system-ui, sans-serif; margin: 0; color: #1d1d1f; }
+main { padding: 1rem 2rem; }
+main.narrow { max-width: 28rem; }
+.nav { display: flex; justify-content: space-between; align-items: center; padding: .5rem 2rem; background: #f2f2f5; }
+.signout { margin: 0; }
+label { display: block; margin-top: .75rem; }
+input, select { width: 100%; padding: .35rem; box-sizing: border-box; }
+button { margin-top: .75rem; padding: .35rem .9rem; cursor: pointer; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid #ddd; vertical-align: top; }
+td.actions button { margin: 0 .25rem 0 0; }
+.error { color: #b00020; }
+.notice { background: #e8f4ea; padding: .5rem .75rem; }
+.hint { color: #666; font-size: .9rem; }
+/* Severe text stays unreadable until a reviewer chooses to read it (design 11.4). */
+.severe { filter: blur(5px); cursor: pointer; user-select: none; }
+.severe.revealed { filter: none; user-select: auto; }

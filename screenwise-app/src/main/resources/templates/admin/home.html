@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{admin/fragments :: head('Home')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main>
+  <h1>Signed in as <span th:text="${username}" data-testid="username">user</span></h1>
+  <ul>
+    <li th:if="${reviewer}"><a th:href="@{/admin/queue}" data-testid="link-queue">Review queue</a></li>
+    <li th:if="${editor}"><a th:href="@{/admin/lexicon}" data-testid="link-lexicon">Lexicon</a></li>
+  </ul>
+</main>
+</body>
+</html>
