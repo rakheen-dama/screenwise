@@ -2,7 +2,7 @@
 # Multi-stage build for screenwise-app: Maven on JDK 25 builds; a JRE 25 image runs it as a non-root user.
 # Base images pinned by digest (multi-arch index), tag kept for reading; Dependabot's docker
 # ecosystem proposes updates.
-FROM maven:3.9-eclipse-temurin-25@sha256:dd8e01b3be719853578c07b57ff8d9bbbbfe746f802226f05b19689420815221 AS build
+FROM maven:3-eclipse-temurin-26@sha256:c30718f442eb39c55b2d45440bb849d8755ad8d9d6ef67aadefcce150267116f AS build
 WORKDIR /src
 # Dependencies get their own layer, keyed on the POMs only, so a source-only change reuses it. They
 # live in the layer rather than a BuildKit cache mount, so they are cached wherever the layer is.
