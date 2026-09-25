@@ -6,7 +6,6 @@ import org.springframework.boot.actuate.info.Info;
 import org.springframework.boot.actuate.info.InfoContributor;
 import org.springframework.stereotype.Component;
 import za.co.screenwise.core.EngineSnapshot;
-import za.co.screenwise.core.ScreeningEngine;
 
 /**
  * Adds the versions the engine serves to {@code /actuator/info}: {@code screenwise.versions} holds
@@ -17,16 +16,14 @@ import za.co.screenwise.core.ScreeningEngine;
 class SnapshotInfoContributor implements InfoContributor {
 
     private final SnapshotReloader reloader;
-    private final ScreeningEngine engine;
 
-    SnapshotInfoContributor(SnapshotReloader reloader, ScreeningEngine engine) {
+    SnapshotInfoContributor(SnapshotReloader reloader) {
         this.reloader = reloader;
-        this.engine = engine;
     }
 
     @Override
     public void contribute(Info.Builder builder) {
-        EngineSnapshot snapshot = engine.current();
+        EngineSnapshot snapshot = reloader.engine().current();
         SnapshotReloader.Status status = reloader.status();
         Map<String, Long> policies = new TreeMap<>();
         snapshot.profiles().forEach((name, profile) -> policies.put(name, profile.version()));

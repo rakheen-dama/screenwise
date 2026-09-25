@@ -120,6 +120,10 @@ class JdbcSnapshotSource implements SnapshotSource {
     }
 
     private static List<String> strings(Array array) throws SQLException {
-        return List.of((String[]) array.getArray());
+        try {
+            return List.of((String[]) array.getArray());
+        } finally {
+            array.free();
+        }
     }
 }

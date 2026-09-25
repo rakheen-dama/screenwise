@@ -26,8 +26,9 @@ import za.co.screenwise.core.data.RestrictedNameLoader;
 /**
  * Imports a data root into the database at start-up when {@code screenwise.seed.path} is set, and
  * bumps the lexicon version once. Test stacks only: the seed activates rows without two-person
- * approval or an audit trail, so a seed path outside the {@code e2e} profile stops start-up rather
- * than being honoured or silently ignored (the environment variable binds in any profile). The whole tree is validated first with the T-004 rules; any
+ * approval or an audit trail, so a seed path outside the {@code e2e} profile stops start-up
+ * rather than being honoured or silently ignored (the environment variable binds in any
+ * profile). The whole tree is validated first with the T-004 rules; any
  * problem stops start-up before anything is written. Only curated lexicon, restricted-name and
  * vocabulary files are imported, ACTIVE rows only; candidates and golden sets are not.
  */

@@ -38,14 +38,14 @@ class SeedImportTest {
         }
     }
 
-    private final MockEnvironment e2e = new MockEnvironment();
-
-    {
-        e2e.setActiveProfiles("e2e");
+    private static MockEnvironment environment(String... profiles) {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setActiveProfiles(profiles);
+        return environment;
     }
 
     private SeedImport seedImport(String path) {
-        return new SeedImport(new SeedProperties(path), store, e2e);
+        return new SeedImport(new SeedProperties(path), store, environment("e2e"));
     }
 
     @Test
@@ -111,16 +111,14 @@ class SeedImportTest {
     void noPathMeansNoImport() {
         seedImport("").runIfConfigured();
         seedImport("  ").runIfConfigured();
-        new SeedImport(new SeedProperties(null), store, new MockEnvironment()).runIfConfigured();
+        new SeedImport(new SeedProperties(null), store, environment()).runIfConfigured();
 
         assertThat(store.saves).isEmpty();
     }
 
     @Test
     void aPathOutsideTheE2eProfileStopsStartUpBeforeAnythingIsRead() {
-        MockEnvironment production = new MockEnvironment();
-        production.setActiveProfiles("prod");
-        SeedImport seed = new SeedImport(new SeedProperties(root.toString()), store, production);
+        SeedImport seed = new SeedImport(new SeedProperties(root.toString()), store, environment("prod"));
 
         assertThatThrownBy(seed::runIfConfigured)
                 .isInstanceOf(IllegalStateException.class)
@@ -130,7 +128,7 @@ class SeedImportTest {
 
     @Test
     void aPathWithNoProfileActiveStopsStartUpToo() {
-        SeedImport seed = new SeedImport(new SeedProperties(root.toString()), store, new MockEnvironment());
+        SeedImport seed = new SeedImport(new SeedProperties(root.toString()), store, environment());
 
         assertThatThrownBy(seed::runIfConfigured).isInstanceOf(IllegalStateException.class);
         assertThat(store.saves).isEmpty();

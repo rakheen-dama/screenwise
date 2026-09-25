@@ -4,7 +4,6 @@ import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.stereotype.Component;
 import za.co.screenwise.core.EngineSnapshot;
-import za.co.screenwise.core.ScreeningEngine;
 
 /**
  * Part of readiness. The application does not start without a snapshot, so this is UP whenever it
@@ -16,17 +15,15 @@ import za.co.screenwise.core.ScreeningEngine;
 class SnapshotHealthIndicator implements HealthIndicator {
 
     private final SnapshotReloader reloader;
-    private final ScreeningEngine engine;
 
-    SnapshotHealthIndicator(SnapshotReloader reloader, ScreeningEngine engine) {
+    SnapshotHealthIndicator(SnapshotReloader reloader) {
         this.reloader = reloader;
-        this.engine = engine;
     }
 
     @Override
     public Health health() {
         SnapshotReloader.Status status = reloader.status();
-        EngineSnapshot snapshot = engine.current();
+        EngineSnapshot snapshot = reloader.engine().current();
         Health.Builder health = Health.up()
                 .withDetail("state", status.state().name())
                 .withDetail("lexiconVersion", snapshot.lexiconVersion())

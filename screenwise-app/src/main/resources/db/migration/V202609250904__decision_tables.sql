@@ -20,7 +20,8 @@ CREATE TABLE decision (
 
 CREATE INDEX decision_client_created ON decision (client_id, created_at);
 
--- Creates the partitions for the month containing `day` and the month after, if missing.
+-- Creates the partitions for the month containing `day` and the month after, if missing. Safe to
+-- call from several instances at once.
 -- Month boundaries are UTC.
 CREATE FUNCTION ensure_decision_partitions(day date) RETURNS void
 LANGUAGE plpgsql AS $$
@@ -30,11 +31,16 @@ DECLARE
 BEGIN
     FOR i IN 0..1 LOOP
         month_start := (first_month + make_interval(months => i))::date;
-        EXECUTE format(
-            'CREATE TABLE IF NOT EXISTS %I PARTITION OF decision FOR VALUES FROM (%L) TO (%L)',
-            'decision_' || to_char(month_start, 'YYYY_MM'),
-            month_start::timestamp AT TIME ZONE 'UTC',
-            (month_start + interval '1 month')::timestamp AT TIME ZONE 'UTC');
+        BEGIN
+            EXECUTE format(
+                'CREATE TABLE IF NOT EXISTS %I PARTITION OF decision FOR VALUES FROM (%L) TO (%L)',
+                'decision_' || to_char(month_start, 'YYYY_MM'),
+                month_start::timestamp AT TIME ZONE 'UTC',
+                (month_start + interval '1 month')::timestamp AT TIME ZONE 'UTC');
+        EXCEPTION WHEN duplicate_table OR unique_violation THEN
+            -- Another instance starting at the same moment created it first.
+            NULL;
+        END;
     END LOOP;
 END;
 $$;

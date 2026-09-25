@@ -40,7 +40,7 @@ class SnapshotStatusReportingTest {
 
     @Test
     void healthIsUpWithTheServedVersions() {
-        Health health = new SnapshotHealthIndicator(reloader, reloader.engine()).health();
+        Health health = new SnapshotHealthIndicator(reloader).health();
 
         assertThat(health.getStatus()).isEqualTo(Status.UP);
         assertThat(health.getDetails())
@@ -55,7 +55,7 @@ class SnapshotStatusReportingTest {
         failVersion = true;
         reloader.reloadIfChanged();
 
-        Health health = new SnapshotHealthIndicator(reloader, reloader.engine()).health();
+        Health health = new SnapshotHealthIndicator(reloader).health();
 
         assertThat(health.getStatus()).isEqualTo(Status.UP);
         assertThat(health.getDetails())
@@ -67,7 +67,7 @@ class SnapshotStatusReportingTest {
     void infoCarriesLexiconModelAndPolicyVersions() {
         Info.Builder builder = new Info.Builder();
 
-        new SnapshotInfoContributor(reloader, reloader.engine()).contribute(builder);
+        new SnapshotInfoContributor(reloader).contribute(builder);
 
         assertThat(builder.build().getDetails())
                 .containsEntry(
