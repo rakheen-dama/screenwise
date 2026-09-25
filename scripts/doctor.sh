@@ -2,20 +2,22 @@
 # Checks that this machine can run the dev and test stacks. Reports; never installs or fixes anything.
 # Usage: ./scripts/doctor.sh [--no-stack]
 #   --no-stack  do not start prof-dev to check the Postgres extensions
-# If prof-dev is not running, the doctor starts it (saying so), checks it, and stops it again.
+# If prof-dev is not running, the doctor starts it (saying so), checks it, and removes its containers again.
 # What each failure means and how to fix it: docs/runbook/prerequisites.md
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 ok=0; bad=0
 pass() { echo "  ok   $1"; ok=$((ok+1)); }
 fail() { echo "  FAIL $1"; bad=$((bad+1)); }
 info() { echo "  info $1"; }
 
+usage() { echo "usage: $0 [--no-stack]" >&2; exit 2; }
 stack=1
+[[ $# -gt 1 ]] && usage
 case "${1:-}" in
   "") ;;
   --no-stack) stack=0 ;;
-  *) echo "usage: $0 [--no-stack]" >&2; exit 2 ;;
+  *) usage ;;
 esac
 
 echo "screenwise doctor"
@@ -28,20 +30,21 @@ command -v gh >/dev/null && pass "gh cli" || fail "gh cli missing (needed for PR
 command -v python3 >/dev/null && pass "python3" || fail "python3 missing (scripts/tasks.py)"
 
 # Everything after this needs the daemon; with it down, the one failure should name Docker.
-docker_up=0
+docker_up=0; compose_up=0
 if ! command -v docker >/dev/null; then
   fail "docker not installed"
 elif ! docker info >/dev/null 2>&1; then
   fail "docker is not running (start Docker Desktop or the docker daemon)"
 else
   docker_up=1; pass "docker running"
-  docker compose version >/dev/null 2>&1 && pass "docker compose v2" || fail "docker compose v2 missing"
+  if docker compose version >/dev/null 2>&1; then compose_up=1; pass "docker compose v2"; else fail "docker compose v2 missing"; fi
 fi
 
 # 0: something listens on the port; 1: nothing does; 2: no tool to tell.
+# ss first: on Linux a non-root lsof sees only the caller's own processes. macOS has no ss.
 listening() {
-  if command -v lsof >/dev/null; then lsof -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
-  elif command -v ss >/dev/null; then ss -ltnH "sport = :$1" 2>/dev/null | grep -q .
+  if command -v ss >/dev/null; then [[ -n "$(ss -ltnH "sport = :$1" 2>/dev/null)" ]]
+  elif command -v lsof >/dev/null; then lsof -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
   else return 2; fi
 }
 for p in 5432 5433 8081; do
@@ -53,6 +56,9 @@ for p in 5432 5433 8081; do
     pass "port $p in use by a prof- stack"
   else fail "port $p in use by something else"; fi
 done
+
+# Pinned so COMPOSE_FILE or COMPOSE_PROJECT_NAME in the environment cannot point this at another stack.
+dev() { docker compose -p prof-dev -f docker-compose.yml "$@"; }
 
 check_extensions() {
   local n
@@ -67,15 +73,19 @@ elif docker ps --format '{{.Names}}' | grep -q '^prof-dev-postgres$'; then
   check_extensions
 elif [[ $stack -eq 0 ]]; then
   info "prof-dev extension check skipped (--no-stack)"
+elif [[ $compose_up -eq 0 ]]; then
+  info "prof-dev extension check skipped: docker compose v2 is missing"
 else
   info "prof-dev not running; starting it to check the extensions (docker compose up --wait)"
-  if docker compose up --wait --wait-timeout 120 >/dev/null 2>&1; then
+  trap 'dev down >/dev/null 2>&1; exit 130' INT TERM
+  if dev up --wait --wait-timeout 120 >/dev/null 2>&1; then
     check_extensions
   else
     fail "prof-dev did not become healthy (see: docker compose logs postgres)"
   fi
-  info "stopping prof-dev again (data volume kept)"
-  docker compose down >/dev/null 2>&1 || true
+  info "removing the prof-dev containers again (data volume kept)"
+  dev down >/dev/null 2>&1 || true
+  trap - INT TERM
 fi
 
 echo "$ok ok, $bad failed"
