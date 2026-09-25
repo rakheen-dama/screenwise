@@ -1,0 +1,43 @@
+package za.co.screenwise.app.decision;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import za.co.screenwise.core.engine.EvidenceRef;
+import za.co.screenwise.core.engine.ReasonCode;
+import za.co.screenwise.core.engine.ScreeningRequest;
+import za.co.screenwise.core.engine.ScreeningResult;
+import za.co.screenwise.core.engine.Signal;
+import za.co.screenwise.core.engine.SignalSource;
+import za.co.screenwise.core.engine.TextType;
+import za.co.screenwise.core.engine.Verdict;
+import za.co.screenwise.core.engine.Versions;
+import za.co.screenwise.core.taxonomy.Category;
+import za.co.screenwise.core.taxonomy.Severity;
+
+/** Synthetic decision records for tests. */
+final class Decisions {
+
+    static final Instant AT = Instant.parse("2026-09-25T10:15:30Z");
+
+    private Decisions() {}
+
+    /** A BLOCK decision on a synthetic token with one lexicon signal. */
+    static DecisionRecord blocked(String clientId) {
+        Signal signal = new Signal(
+                SignalSource.LEXICON, Category.PROFANITY, Severity.HIGH, 1.0, new EvidenceRef("LEX-zz-0001"));
+        ScreeningResult result = new ScreeningResult(
+                Verdict.BLOCK,
+                1.0,
+                List.of(signal),
+                List.of(ReasonCode.CATEGORY_THRESHOLD),
+                new Versions(3, "none", 1),
+                "zzbadword society");
+        return new DecisionRecord(
+                UUID.randomUUID(),
+                clientId,
+                new ScreeningRequest("zzb4dw0rd society", TextType.GROUP_NAME, "default"),
+                result,
+                AT);
+    }
+}

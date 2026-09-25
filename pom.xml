@@ -46,6 +46,12 @@
     <error-prone.version>2.50.0</error-prone.version>
     <nullaway.version>0.14.1</nullaway.version>
     <archunit.version>1.5.0</archunit.version>
+    <!--
+      The version pgjdbc declares (runtime scope) for the annotations on its package-info. Only
+      needed at compile time, by javac reading those class files; keep equal to pgjdbc's when Boot
+      moves the driver.
+    -->
+    <checker-qual.version>3.55.1</checker-qual.version>
 
     <!--
       Override of a BOM-managed version. Spring Boot 4.1.1 pins Tomcat 11.0.24, which has
@@ -85,6 +91,11 @@
         <groupId>com.tngtech.archunit</groupId>
         <artifactId>archunit-junit5</artifactId>
         <version>${archunit.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.checkerframework</groupId>
+        <artifactId>checker-qual</artifactId>
+        <version>${checker-qual.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>

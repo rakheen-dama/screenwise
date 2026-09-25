@@ -11,6 +11,22 @@ spring:
 server:
   shutdown: graceful
 
+screenwise:
+  # Start-up seed: a data root laid out like data/. Unset here; the e2e profile sets it, and a path
+  # set under any other profile stops start-up (the seed bypasses approval and audit).
+  # seed.path:
+  snapshot:
+    # Fallback check of the lexicon version, for notifications missed while the listener was down.
+    poll-interval: 60s
+    # Wait before the LISTEN connection is re-established after an error.
+    reconnect-delay: 5s
+  decisions:
+    # Decisions held in memory awaiting a write; beyond this new ones are dropped and counted
+    # (screenwise.decisions.dropped). Durability is decided in T-034.
+    queue-capacity: 10000
+    # Most decisions inserted in one transaction.
+    batch-size: 200
+
 management:
   endpoints:
     web:
@@ -22,5 +38,6 @@ management:
         enabled: true
       group:
         readiness:
-          # An instance on a database without pg_trgm or vector must not take traffic.
-          include: readinessState,db-extensions
+          # An instance on a database without pg_trgm or vector must not take traffic. The snapshot
+          # indicator reports the served versions and a DEGRADED reload state; it is never DOWN.
+          include: readinessState,db-extensions,snapshot

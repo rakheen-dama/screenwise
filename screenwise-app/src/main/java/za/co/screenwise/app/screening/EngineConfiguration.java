@@ -1,0 +1,27 @@
+package za.co.screenwise.app.screening;
+
+import java.time.Clock;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import za.co.screenwise.app.lexicon.SeedImport;
+import za.co.screenwise.app.lexicon.SnapshotSource;
+import za.co.screenwise.core.ScreeningEngine;
+
+/**
+ * Start-up order for the engine: seed the database if configured, then load the first snapshot.
+ * Either failing stops the application: an instance must never serve without valid data.
+ */
+@Configuration(proxyBeanMethods = false)
+class EngineConfiguration {
+
+    @Bean
+    SnapshotReloader snapshotReloader(SeedImport seed, SnapshotSource source, Clock clock) {
+        seed.runIfConfigured();
+        return SnapshotReloader.loadInitial(source, clock);
+    }
+
+    @Bean
+    ScreeningEngine screeningEngine(SnapshotReloader reloader) {
+        return reloader.engine();
+    }
+}

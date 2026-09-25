@@ -2,6 +2,17 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-25: T-011 schema, snapshot loading, hot reload and async decision writer
+
+- Flyway (BOM-managed `spring-boot-starter-flyway`, `flyway-database-postgresql`) with seven migrations: extensions, lexicon tables, a trigger that `NOTIFY`s `screenwise_versions` on every `lexicon_version` insert, `policy_profile`, `audit_log`, `decision` partitioned by month with `ensure_decision_partitions(date)` (safe under concurrent start-up), and the Phase 2 review tables. Version 1 is the empty data set, so an unseeded database still starts. Every tenant table carries `client_id`.
+- `lexicon`: `SnapshotSource` reads ACTIVE rows and their version in one repeatable-read transaction; `SnapshotRows` maps them and fails on unknown enum values naming the row and column, never the value. `SeedImport` validates a data root with the T-004 rules and upserts with one version bump; it refuses to run outside the `e2e` profile (security review). prof-test now mounts `data/examples` at `/seed/examples`.
+- `screening`: the `ScreeningEngine` bean seeds, then loads, or start-up fails. `SnapshotReloader` swaps on a version change, keeps the old snapshot and reports DEGRADED on failure, clears it when a check succeeds. `VersionListener` (LISTEN, reconnect after 5 s) and a 60 s poll run reloads on one background thread. `snapshot` joins readiness (UP, with state as a detail); `/actuator/info` has `screenwise.versions`.
+- `decision`: `DecisionWriter` with a bounded queue, batch inserts, drop-and-count when full or when a batch fails (T-034 decides durability), metrics for depth, lag, written and drops; starts before and stops after the web server, draining on stop.
+- Proven beyond unit tests: the jar against a scratch database (migrate, seed, NOTIFY reload in about 1 s, DEGRADED and recovery, listener reconnect after its backend was killed, decision insert probe, clean SIGTERM), and the real `prof-test` stack with `smoke.spec.ts` passing 3/3.
+- Trap: referencing `PGConnection` makes javac read pgjdbc's `package-info`, whose Checker Framework annotations are not on the compile classpath, and `-Werror` fails with no message unless you run with `-X`. Fix: `checker-qual` at `provided` scope, at pgjdbc's version.
+- Trap: Error Prone's `FutureReturnValueIgnored` and then `UnnamedVariable` fire on `scheduleWithFixedDelay`; keep the future in a field and cancel it.
+- Inbox: empty-lexicon readiness; `normalised_text` retention. Follow-ups in the task file (T-030, T-031, T-032, T-033, T-036).
+
 ## 2026-09-25: T-006 prerequisites and connectivity check
 
 - The app now talks to Postgres: `spring-boot-starter-jdbc` and the Postgres driver (runtime), both from the BOM. There is **no default datasource**, so without `SPRING_DATASOURCE_URL` the app fails to start instead of guessing a database.
