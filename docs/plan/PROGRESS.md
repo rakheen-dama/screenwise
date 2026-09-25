@@ -14,7 +14,7 @@ Newest entry first. One entry per task session. Keep entries short and factual: 
   - quoted and unknown statuses;
   - exclusion by path rather than file name;
   - scanning every file type rather than an extension list.
-- **Verify:** 1008 core and 252 app tests. No e2e run, because no request path changed.
+- **Verify:** 1010 core and 252 app tests. No e2e run, because no request path changed.
 
 ## 2026-09-25: T-015 skeleton review and thickening plan
 
