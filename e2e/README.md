@@ -8,7 +8,11 @@ Playwright, TypeScript, run against the `prof-test` stack or any base URL. This 
 KEEP_STACK=1 ./scripts/e2e.sh             # leave prof-test running to poke at (http://localhost:8081)
 E2E_BASE_URL=http://localhost:8080 npx playwright test   # against the app running from your IDE on prof-dev
 cd e2e && npx playwright test --ui        # interactive mode against a running stack
+KEEP_STACK=1 ./scripts/e2e.sh --grep @smoke && node e2e/load/p99.mjs   # p99 of POST /v1/screen, 1,000 sequential (from T-012)
+node e2e/load/p99.mjs --method GET --path /actuator/health/liveness     # any other endpoint
 ```
+
+`scripts/e2e.sh` always tears `prof-test` down (volumes included) unless `KEEP_STACK=1`, writes the app container log to `output/app.log`, and exits with Playwright's status. It is safe to rerun after an interrupted run. Dependencies are pinned by `package-lock.json`; `npm ci` reruns when it changes.
 
 ## Layout
 
@@ -17,6 +21,7 @@ cd e2e && npx playwright test --ui        # interactive mode against a running s
 | `tests/fixtures.ts` | Credentials for the `e2e` profile, synthetic fixture texts, `screen()` helper |
 | `tests/api/*.spec.ts` | API contract through `request`; no browser |
 | `tests/console/*.spec.ts` | Admin console flows in Chromium |
+| `load/p99.mjs` | Latency probe: sequential requests, p50/p95/p99/max; exits 1 on any non-2xx. Not the benchmark (T-038) |
 | `output/` | Traces, screenshots, app container log from the last run (git-ignored) |
 
 ## Rules

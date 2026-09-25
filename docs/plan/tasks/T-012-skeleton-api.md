@@ -23,6 +23,7 @@ The three calls a client makes, wired to the real engine and store, with the dee
 - `Redacted` wrapper for screened text so it cannot be logged by accident; the structured JSON log layout.
 - OpenAPI document served at `/v3/api-docs` with synthetic examples.
 - Turn the app coverage gate on.
+- Record the p99 of `POST /v1/screen` with `node e2e/load/p99.mjs` (1,000 sequential requests against `prof-test`, `KEEP_STACK=1 ./scripts/e2e.sh --grep @smoke` first) in `PROGRESS.md`; T-014 could only measure a stand-in endpoint.
 
 ## Acceptance criteria
 
