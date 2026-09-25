@@ -34,12 +34,12 @@ ADR 0008's guard against placeholders that never get replaced covers only `scree
 
 ## Plan
 
-- New test-support class `za.co.screenwise.core.testsupport.SkeletonMarkerScan` (test scope, so file I/O is fine): `problems(repository, roots, tasks)` walks each root (a missing root is itself a problem, so a moved directory cannot pass on nothing), reads text sources line by line and returns one message per problem with `path:line`.
+- New test-support class `za.co.screenwise.core.testsupport.SkeletonMarkerScan` (test scope, so file I/O is fine): `problems(repository, roots, tasks)` walks each root (a missing root is itself a problem, so a moved directory cannot pass on nothing), reads every file line by line and returns one message per problem with `path:line`.
   - A line mentioning `SKELETON` must be `// SKELETON: completed by T-xxx`; a line with `test.fixme(` must be `test.fixme(true, "T-xxx: ...")`.
   - The named task must have a file `T-xxx-*.md` whose front-matter `status` is present and not `done`.
 - `SkeletonMarkersTest` keeps the repository scan (now `screenwise-core/src`, `screenwise-app/src`, `e2e/tests`) and the pattern self-tests; the "at least one marker" assertion goes.
 - `SkeletonMarkerScanTest` over `@TempDir`: missing task, done task (file, line, id), todo task passes, malformed marker, fixme naming a done task, malformed fixme, missing root.
 - ADR 0008 consequences paragraph names the extended check.
-- Risk: the scanner and its tests contain the patterns themselves, so both files are excluded by name, as today.
+- Risk: the scanner and its two test classes contain the patterns themselves, so those three files are excluded by repository path. Every other file under the roots is scanned whatever its type, and a task status outside the set `tasks.py` accepts is reported, so the scan cannot narrow silently.
 
 ## Follow-ups

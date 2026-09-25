@@ -7,10 +7,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -27,16 +29,21 @@ public final class SkeletonMarkerScan {
     /** The one agreed form of an e2e spec written ahead of its feature. */
     public static final Pattern FIXME = Pattern.compile("test\\.fixme\\(\\s*true\\s*,\\s*[\"'`](T-\\d{3}):");
 
-    private static final Set<String> SCANNED = Set.of("java", "ts", "js", "html", "css", "sql", "yml", "yaml");
-    // These sources spell out the patterns and their counter-examples.
-    private static final Set<String> SELF =
-            Set.of("SkeletonMarkerScan.java", "SkeletonMarkerScanTest.java", "SkeletonMarkersTest.java");
-    private static final Pattern STATUS = Pattern.compile("^status:\\s*(\\S+)\\s*$");
+    // These sources spell out the patterns and their counter-examples. Excluded by path, not by name,
+    // so a same-named file anywhere else is still scanned.
+    private static final Set<Path> SELF = Set.of(
+            Path.of("screenwise-core/src/test/java/za/co/screenwise/core/SkeletonMarkersTest.java"),
+            Path.of("screenwise-core/src/test/java/za/co/screenwise/core/testsupport/SkeletonMarkerScan.java"),
+            Path.of("screenwise-core/src/test/java/za/co/screenwise/core/testsupport/SkeletonMarkerScanTest.java"));
+    // The statuses scripts/tasks.py accepts; anything else is reported rather than read as open.
+    private static final Set<String> STATUSES = Set.of("todo", "in_progress", "review", "done", "blocked");
+    private static final Pattern STATUS = Pattern.compile("^status:(.*)$");
 
     private SkeletonMarkerScan() {}
 
     /**
-     * Scans every source under {@code roots}.
+     * Scans every file under {@code roots}, whatever its type, so a marker in a new kind of file is not
+     * missed.
      *
      * @param repository the directory that reported paths are relative to
      * @param roots directories to walk; one that does not exist is reported, not skipped
@@ -44,20 +51,21 @@ public final class SkeletonMarkerScan {
      * @return one message per problem, as {@code path:line reason}, in path order; empty when clean
      */
     public static List<String> problems(Path repository, List<Path> roots, Path tasks) {
+        Map<String, Path> taskFiles = taskFiles(tasks);
         List<String> problems = new ArrayList<>();
         for (Path root : roots) {
             if (!Files.isDirectory(root)) {
                 problems.add(repository.relativize(root) + " is not a directory");
                 continue;
             }
-            for (Path file : sources(root)) {
-                scanFile(repository, file, tasks, problems);
+            for (Path file : files(repository, root)) {
+                scanFile(repository, file, taskFiles, problems);
             }
         }
         return problems;
     }
 
-    private static void scanFile(Path repository, Path file, Path tasks, List<String> problems) {
+    private static void scanFile(Path repository, Path file, Map<String, Path> tasks, List<String> problems) {
         List<String> lines = read(file);
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
@@ -81,58 +89,65 @@ public final class SkeletonMarkerScan {
         }
     }
 
-    private static Optional<String> check(Matcher form, String where, String malformed, Path tasks) {
+    private static Optional<String> check(Matcher form, String where, String malformed, Map<String, Path> tasks) {
         if (!form.find()) {
             return Optional.of(where + " " + malformed);
         }
         String id = form.group(1);
-        Optional<Path> task = taskFile(tasks, id);
-        if (task.isEmpty()) {
+        Path task = tasks.get(id);
+        if (task == null) {
             return Optional.of(where + " names " + id + ", which has no file in docs/plan/tasks");
         }
-        Optional<String> status = status(task.get());
+        Optional<String> status = status(task);
         if (status.isEmpty()) {
             return Optional.of(where + " names " + id + ", whose task file has no status");
         }
+        if (!STATUSES.contains(status.get())) {
+            return Optional.of(where + " names " + id + ", whose task file has unrecognised status " + status.get());
+        }
         if (status.get().equals("done")) {
-            return Optional.of(
-                    where + " names " + id + ", which is done: remove the marker or name the task that completes it");
+            return Optional.of(where + " names " + id
+                    + ", which is done: remove the marker or fixme, or name the task that completes it");
         }
         return Optional.empty();
     }
 
-    private static Optional<Path> taskFile(Path tasks, String id) {
+    /** Task files by id, from names of the form {@code T-xxx-slug.md}. */
+    private static Map<String, Path> taskFiles(Path tasks) {
         try (Stream<Path> files = Files.list(tasks)) {
-            return files.filter(file -> file.getFileName().toString().startsWith(id + "-"))
-                    .findFirst();
+            return files.filter(file -> file.getFileName().toString().matches("T-\\d{3}-.*\\.md"))
+                    .collect(Collectors.toMap(
+                            file -> file.getFileName().toString().substring(0, 5), file -> file));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
-    /** The {@code status:} line of the front matter, the block between the first two {@code ---} lines. */
+    /**
+     * The {@code status:} value of the front matter, the block between the first two {@code ---} lines,
+     * with surrounding quotes removed as {@code scripts/tasks.py} does.
+     */
     private static Optional<String> status(Path task) {
         List<String> lines = read(task);
-        if (lines.isEmpty() || !lines.getFirst().equals("---")) {
+        if (lines.isEmpty() || !lines.getFirst().strip().equals("---")) {
             return Optional.empty();
         }
         for (String line : lines.subList(1, lines.size())) {
-            if (line.equals("---")) {
+            if (line.strip().equals("---")) {
                 break;
             }
             Matcher status = STATUS.matcher(line);
             if (status.matches()) {
-                return Optional.of(status.group(1));
+                return Optional.of(status.group(1).strip().replaceAll("^[\"']+|[\"']+$", ""));
             }
         }
         return Optional.empty();
     }
 
-    private static List<Path> sources(Path root) {
+    private static List<Path> files(Path repository, Path root) {
         try (Stream<Path> files = Files.walk(root)) {
             return files.filter(Files::isRegularFile)
-                    .filter(file -> SCANNED.contains(extension(file)))
-                    .filter(file -> !SELF.contains(file.getFileName().toString()))
+                    .filter(file -> !SELF.contains(repository.relativize(file)))
                     .sorted()
                     .toList();
         } catch (IOException e) {
@@ -140,15 +155,10 @@ public final class SkeletonMarkerScan {
         }
     }
 
-    private static String extension(Path file) {
-        String name = file.getFileName().toString();
-        int dot = name.lastIndexOf('.');
-        return dot < 0 ? "" : name.substring(dot + 1);
-    }
-
+    // ISO-8859-1 decodes any byte sequence, so binary files read without error; the markers are ASCII.
     private static List<String> read(Path file) {
         try {
-            return Files.readAllLines(file, StandardCharsets.UTF_8);
+            return Files.readAllLines(file, StandardCharsets.ISO_8859_1);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

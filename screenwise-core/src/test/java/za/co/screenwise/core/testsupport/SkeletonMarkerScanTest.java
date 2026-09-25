@@ -51,7 +51,7 @@ class SkeletonMarkerScanTest {
 
         assertThat(scan())
                 .containsExactly("module/src/pkg/Thin.java:3 names T-200, which is done: remove the marker"
-                        + " or name the task that completes it");
+                        + " or fixme, or name the task that completes it");
     }
 
     @Test
@@ -71,7 +71,7 @@ class SkeletonMarkerScanTest {
 
         assertThat(scan())
                 .containsExactly("e2e/tests/api/flow.spec.ts:2 names T-200, which is done: remove the marker"
-                        + " or name the task that completes it");
+                        + " or fixme, or name the task that completes it");
     }
 
     @Test
@@ -107,11 +107,50 @@ class SkeletonMarkerScanTest {
     }
 
     @Test
-    void binaryAndUnlistedFilesAreIgnored() throws IOException {
-        write(sources.resolve("notes.txt"), "// SKELETON: completed by T-999");
-        Files.write(sources.resolve("logo.png"), new byte[] {(byte) 0x89, 'P', 'N', 'G'});
+    void aQuotedDoneStatusCountsAsDone() throws IOException {
+        task("T-301-quoted.md", "\"done\"");
+        write(sources.resolve("Thin.java"), "// SKELETON: completed by T-301");
+
+        assertThat(scan()).singleElement().asString().contains("names T-301, which is done");
+    }
+
+    @Test
+    void anUnrecognisedStatusFailsRatherThanCountingAsOpen() throws IOException {
+        task("T-302-typo.md", "dnoe");
+        write(sources.resolve("Thin.java"), "// SKELETON: completed by T-302");
+
+        assertThat(scan())
+                .containsExactly("module/src/Thin.java:1 names T-302, whose task file has unrecognised status dnoe");
+    }
+
+    @Test
+    void aStatusLineInTheTaskBodyIsNotRead() throws IOException {
+        // task() writes "status: done" below the front matter; only the front matter counts.
+        write(sources.resolve("Thin.java"), "// SKELETON: completed by T-100");
 
         assertThat(scan()).isEmpty();
+    }
+
+    @Test
+    void everyFileTypeIsScannedAndBinaryFilesDoNotBreakTheScan() throws IOException {
+        write(sources.resolve("logback.xml"), "<!-- // SKELETON: completed by T-999 -->");
+        Files.write(sources.resolve("logo.png"), new byte[] {(byte) 0x89, 'P', 'N', 'G', (byte) 0xFF, (byte) 0xFE});
+
+        assertThat(scan())
+                .containsExactly("module/src/logback.xml:1 names T-999, which has no file in docs/plan/tasks");
+    }
+
+    @Test
+    void onlyTheScannersOwnSourcesAreExcludedAndOnlyByPath() throws IOException {
+        Path own = repository.resolve("screenwise-core/src/test/java/za/co/screenwise/core/SkeletonMarkersTest.java");
+        write(own, "// SKELETON: done by T-100");
+        write(sources.resolve("SkeletonMarkersTest.java"), "// SKELETON: done by T-100");
+
+        assertThat(SkeletonMarkerScan.problems(
+                        repository, List.of(repository.resolve("screenwise-core"), sources), tasks))
+                .singleElement()
+                .asString()
+                .startsWith("module/src/SkeletonMarkersTest.java:1 mentions SKELETON");
     }
 
     private List<String> scan() {
