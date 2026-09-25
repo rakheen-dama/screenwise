@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{admin/fragments :: head('Sign in')}"></head>
+<body>
+<main class="narrow">
+  <h1>Screenwise console</h1>
+  <p th:if="${param.error}" class="error" data-testid="login-error">Sign-in failed. Check the username and password.</p>
+  <p th:if="${param.logout}" data-testid="logged-out">You have signed out.</p>
+  <form th:action="@{/admin/login}" method="post">
+    <label for="username">Username</label>
+    <input id="username" name="username" autocomplete="username" required>
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <button type="submit">Sign in</button>
+  </form>
+</main>
+</body>
+</html>
