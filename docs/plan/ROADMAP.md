@@ -32,7 +32,7 @@ Source: `docs/design/15-delivery-risks.md`. Durations are for a small human team
 
 ## Phase 2: Deep review and admin console
 
-**Goal:** the second call and the human loop. Deep-review endpoint with the Anthropic provider and a deterministic fake; review queue; lexicon and restricted-name editing with two-person approval; replay and diff; audit log; random-audit sampling.
+**Goal:** the second call and the human loop. Deep-review endpoint with the Anthropic provider and a deterministic fake; review queue; lexicon and restricted-name editing with two-person approval (two-person activation of new lexicon terms comes earlier, in T-042, to retire the skeleton's one-step exception); replay and diff; audit log; random-audit sampling.
 
 **Exit criteria**
 - LLM failure, timeout and malformed output all end in ESCALATED, proven by test.
