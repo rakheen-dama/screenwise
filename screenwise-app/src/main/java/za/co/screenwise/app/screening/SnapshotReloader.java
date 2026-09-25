@@ -104,7 +104,7 @@ final class SnapshotReloader {
         }
     }
 
-    // SKELETON: completed by T-025 (policy profiles loaded from policy_profile; the built-in default until then)
+    // SKELETON: completed by T-043 (policy profiles loaded from policy_profile; the built-in default until then)
     private static EngineSnapshot build(SnapshotData data) {
         return new SnapshotBuilder(data.lexiconVersion())
                 .lexicon(data.lexicon())

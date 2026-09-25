@@ -18,7 +18,7 @@ import za.co.screenwise.core.taxonomy.TargetGroup;
  * requires, so this is refused unless {@link LexiconConsoleProperties} switches it on (only the
  * {@code e2e} profile does); the version row records the missing approval. The new version is picked up by every instance's snapshot reloader within seconds.
  */
-// SKELETON: completed by T-031 (DRAFT, review and two-person activation as separate steps)
+// SKELETON: completed by T-042 (DRAFT, review and two-person activation as separate steps)
 @Service
 public class LexiconEditor {
 
@@ -30,7 +30,7 @@ public class LexiconEditor {
             .toList();
 
     static final String SWITCHED_OFF =
-            "Adding and activating in one step is switched off here; two-person approval arrives with T-031.";
+            "Adding and activating in one step is switched off here; two-person approval arrives with T-042.";
 
     private final LexiconEditStore store;
     private final boolean activateImmediately;

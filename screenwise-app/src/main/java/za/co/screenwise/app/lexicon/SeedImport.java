@@ -32,7 +32,7 @@ import za.co.screenwise.core.data.RestrictedNameLoader;
  * problem stops start-up before anything is written. Only curated lexicon, restricted-name and
  * vocabulary files are imported, ACTIVE rows only; candidates and golden sets are not.
  */
-// SKELETON: completed by T-031 (importer as a command and console action, idempotent, audit-logged)
+// SKELETON: completed by T-031 (importer as a command, idempotent, audit-logged)
 @Component
 public final class SeedImport {
 
