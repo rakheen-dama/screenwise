@@ -1,0 +1,135 @@
+package za.co.screenwise.app.screening;
+
+import java.time.Clock;
+import java.util.IllformedLocaleException;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Service;
+import za.co.screenwise.app.decision.DecisionRecord;
+import za.co.screenwise.app.decision.DecisionResponse;
+import za.co.screenwise.app.decision.DecisionWriter;
+import za.co.screenwise.app.decision.StoredDecision;
+import za.co.screenwise.app.platform.ApiProblem;
+import za.co.screenwise.app.platform.Redacted;
+import za.co.screenwise.app.security.ClientId;
+import za.co.screenwise.core.EngineSnapshot;
+import za.co.screenwise.core.ScreeningEngine;
+import za.co.screenwise.core.engine.ScreeningRequest;
+import za.co.screenwise.core.engine.ScreeningResult;
+import za.co.screenwise.core.engine.TextType;
+
+/**
+ * The first call (ADR 0003): validate, screen against the current snapshot, hand the decision to
+ * the writer, answer. Nothing here waits on the database or the network.
+ *
+ * <p>Validation happens before any work, and a rejection names the field and the rule, never the
+ * value: the text is screened content, and the profile name and locale are client-supplied.
+ */
+@Service
+public class ScreeningService {
+
+    static final String DEFAULT_PROFILE = "default";
+    static final int GROUP_NAME_MAX_CODE_POINTS = 100;
+    static final int CLIENT_REF_MAX_LENGTH = 128;
+
+    private final ScreeningEngine engine;
+    private final DecisionWriter writer;
+    private final Clock clock;
+
+    ScreeningService(ScreeningEngine engine, DecisionWriter writer, Clock clock) {
+        this.engine = engine;
+        this.writer = writer;
+        this.clock = clock;
+    }
+
+    /**
+     * Screens one request for {@code client}.
+     *
+     * @throws ApiProblem 400 if the request breaks a validation rule
+     */
+    // SKELETON: completed by T-034 (decision cache and clientRef idempotency)
+    public DecisionResponse screen(ClientId client, ScreenRequestBody body) {
+        // One read of the snapshot: the profile is checked against the snapshot that screens.
+        EngineSnapshot snapshot = engine.current();
+        ScreeningRequest request = validate(body, snapshot);
+        ScreeningResult result = snapshot.screen(request);
+        DecisionRecord decision =
+                new DecisionRecord(UUID.randomUUID(), client.value(), request, result, clock.instant());
+        // A decision the writer drops is still answered; only its record is lost (DecisionWriter).
+        writer.submit(decision);
+        return DecisionResponse.of(StoredDecision.of(decision));
+    }
+
+    private static ScreeningRequest validate(ScreenRequestBody body, EngineSnapshot snapshot) {
+        TextType textType = textType(body.textType());
+        String text = text(body.text(), textType);
+        String profile = body.policyProfile() == null ? DEFAULT_PROFILE : body.policyProfile();
+        if (!snapshot.profiles().containsKey(profile)) {
+            throw ApiProblem.badRequest("policyProfile is not a known policy profile.");
+        }
+        Optional<Locale> localeHint = localeHint(body.localeHint());
+        String clientRef = body.clientRef();
+        if (clientRef != null && clientRef.length() > CLIENT_REF_MAX_LENGTH) {
+            throw ApiProblem.badRequest("clientRef must be at most " + CLIENT_REF_MAX_LENGTH + " characters.");
+        }
+        return new ScreeningRequest(text, textType, localeHint, profile);
+    }
+
+    private static TextType textType(@Nullable String value) {
+        if (value == null) {
+            throw ApiProblem.badRequest("textType is required.");
+        }
+        for (TextType type : TextType.values()) {
+            if (type.name().equals(value)) {
+                return type;
+            }
+        }
+        throw ApiProblem.badRequest("textType is not a known text type.");
+    }
+
+    private static String text(@Nullable Redacted value, TextType textType) {
+        if (value == null) {
+            throw ApiProblem.badRequest("text is required.");
+        }
+        String text = value.reveal();
+        if (text.isBlank()) {
+            throw ApiProblem.badRequest("text must not be blank.");
+        }
+        int max = switch (textType) {
+            case GROUP_NAME -> GROUP_NAME_MAX_CODE_POINTS;
+        };
+        if (text.codePointCount(0, text.length()) > max) {
+            throw ApiProblem.badRequest("text must be at most " + max + " code points for " + textType + ".");
+        }
+        for (int i = 0; i < text.length(); ) {
+            int codePoint = text.codePointAt(i);
+            // Control characters mean nothing in a name and are not normalised away; a lone
+            // surrogate is not text at all.
+            if (Character.getType(codePoint) == Character.CONTROL) {
+                throw ApiProblem.badRequest("text must not contain control characters.");
+            }
+            if (Character.getType(codePoint) == Character.SURROGATE) {
+                throw ApiProblem.badRequest("text must not contain unpaired surrogates.");
+            }
+            i += Character.charCount(codePoint);
+        }
+        return text;
+    }
+
+    private static Optional<Locale> localeHint(@Nullable String value) {
+        if (value == null) {
+            return Optional.empty();
+        }
+        try {
+            Locale locale = new Locale.Builder().setLanguageTag(value).build();
+            if (locale.getLanguage().isEmpty()) {
+                throw ApiProblem.badRequest("localeHint must be a BCP 47 language tag.");
+            }
+            return Optional.of(locale);
+        } catch (IllformedLocaleException e) {
+            throw ApiProblem.badRequest("localeHint must be a BCP 47 language tag.");
+        }
+    }
+}

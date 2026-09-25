@@ -43,8 +43,8 @@ public record StoredDecision(
         signals = List.copyOf(signals);
     }
 
-    /** The stored form of a decision the writer still holds. */
-    static StoredDecision of(DecisionRecord record) {
+    /** The stored form of {@code record}, as it reads back before and after the write. */
+    public static StoredDecision of(DecisionRecord record) {
         var result = record.result();
         return new StoredDecision(
                 record.id(),
