@@ -1,4 +1,5 @@
 -- Phase 2 tables, created now with minimal columns so later tasks add columns rather than tables.
+-- Every row carries client_id (design section 14); cross-client exemplar sharing is opt-in later.
 
 CREATE TABLE deep_review (
     id          uuid        PRIMARY KEY,
@@ -15,6 +16,7 @@ CREATE TABLE deep_review (
 CREATE TABLE human_review (
     id          uuid        PRIMARY KEY,
     decision_id uuid        NOT NULL,
+    client_id   text        NOT NULL,
     reviewer_id text        NOT NULL,
     verdict     text        NOT NULL,
     labels      jsonb       NOT NULL DEFAULT '{}',
@@ -36,6 +38,7 @@ CREATE TABLE review_queue_item (
 -- embedding has no fixed dimension until a model is chosen (Phase 3), which also adds the HNSW index.
 CREATE TABLE exemplar (
     id               uuid        PRIMARY KEY,
+    client_id        text        NOT NULL,
     normalised_text  text        NOT NULL,
     embedding        vector,
     final_verdict    text        NOT NULL,

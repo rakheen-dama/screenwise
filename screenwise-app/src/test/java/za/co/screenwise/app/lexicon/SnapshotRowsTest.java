@@ -146,4 +146,13 @@ class SnapshotRowsTest {
     void noVocabularyRowsMeansNoVocabularies() {
         assertThat(SnapshotRows.vocabularies(List.of())).isEmpty();
     }
+
+    @Test
+    void rowsNeverPrintTheirTerms() {
+        assertThat(lexiconRow("PROFANITY", null).toString())
+                .isEqualTo("LexiconRow[id=LEX-zz-0002]")
+                .doesNotContain("zzslurlongterm");
+        assertThat(new VocabularyRow("stokvel", "WORD", List.of("en"), "synthetic fixture", "n/a").toString())
+                .doesNotContain("stokvel");
+    }
 }

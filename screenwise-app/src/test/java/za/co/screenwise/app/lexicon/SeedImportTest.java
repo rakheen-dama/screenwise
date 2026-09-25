@@ -13,6 +13,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.mock.env.MockEnvironment;
 import za.co.screenwise.core.data.DataValidationException;
 import za.co.screenwise.core.data.LexiconEntry;
 import za.co.screenwise.core.data.RestrictedName;
@@ -37,8 +38,14 @@ class SeedImportTest {
         }
     }
 
+    private final MockEnvironment e2e = new MockEnvironment();
+
+    {
+        e2e.setActiveProfiles("e2e");
+    }
+
     private SeedImport seedImport(String path) {
-        return new SeedImport(new SeedProperties(path), store);
+        return new SeedImport(new SeedProperties(path), store, e2e);
     }
 
     @Test
@@ -104,8 +111,28 @@ class SeedImportTest {
     void noPathMeansNoImport() {
         seedImport("").runIfConfigured();
         seedImport("  ").runIfConfigured();
-        new SeedImport(new SeedProperties(null), store).runIfConfigured();
+        new SeedImport(new SeedProperties(null), store, new MockEnvironment()).runIfConfigured();
 
+        assertThat(store.saves).isEmpty();
+    }
+
+    @Test
+    void aPathOutsideTheE2eProfileStopsStartUpBeforeAnythingIsRead() {
+        MockEnvironment production = new MockEnvironment();
+        production.setActiveProfiles("prod");
+        SeedImport seed = new SeedImport(new SeedProperties(root.toString()), store, production);
+
+        assertThatThrownBy(seed::runIfConfigured)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("screenwise.seed.path is set but the e2e profile is not active");
+        assertThat(store.saves).isEmpty();
+    }
+
+    @Test
+    void aPathWithNoProfileActiveStopsStartUpToo() {
+        SeedImport seed = new SeedImport(new SeedProperties(root.toString()), store, new MockEnvironment());
+
+        assertThatThrownBy(seed::runIfConfigured).isInstanceOf(IllegalStateException.class);
         assertThat(store.saves).isEmpty();
     }
 

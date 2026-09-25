@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 import za.co.screenwise.core.data.BenignVocabulary;
 import za.co.screenwise.core.data.BenignVocabularyLoader;
@@ -24,7 +25,9 @@ import za.co.screenwise.core.data.RestrictedNameLoader;
 
 /**
  * Imports a data root into the database at start-up when {@code screenwise.seed.path} is set, and
- * bumps the lexicon version once. The whole tree is validated first with the T-004 rules; any
+ * bumps the lexicon version once. Test stacks only: the seed activates rows without two-person
+ * approval or an audit trail, so a seed path outside the {@code e2e} profile stops start-up rather
+ * than being honoured or silently ignored (the environment variable binds in any profile). The whole tree is validated first with the T-004 rules; any
  * problem stops start-up before anything is written. Only curated lexicon, restricted-name and
  * vocabulary files are imported, ACTIVE rows only; candidates and golden sets are not.
  */
@@ -34,24 +37,31 @@ public final class SeedImport {
 
     private static final Logger log = LoggerFactory.getLogger(SeedImport.class);
 
+    static final String PROFILE = "e2e";
+
     private final SeedProperties properties;
     private final SeedStore store;
+    private final Environment environment;
 
-    SeedImport(SeedProperties properties, SeedStore store) {
+    SeedImport(SeedProperties properties, SeedStore store, Environment environment) {
         this.properties = properties;
         this.store = store;
+        this.environment = environment;
     }
 
     /**
      * Imports the configured data root, if one is configured.
      *
      * @throws DataValidationException if any file breaks a rule; nothing is written
-     * @throws IllegalStateException if the path is not a directory
+     * @throws IllegalStateException if a path is set outside the {@code e2e} profile, or is not a directory
      */
     public void runIfConfigured() {
         String path = properties.path();
         if (path == null || path.isBlank()) {
             return;
+        }
+        if (!environment.matchesProfiles(PROFILE)) {
+            throw new IllegalStateException("screenwise.seed.path is set but the e2e profile is not active");
         }
         try {
             importFrom(Path.of(path));

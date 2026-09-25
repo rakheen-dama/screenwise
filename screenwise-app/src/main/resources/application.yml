@@ -12,7 +12,8 @@ server:
   shutdown: graceful
 
 screenwise:
-  # Start-up seed: a data root laid out like data/. Unset here; only the e2e profile sets it.
+  # Start-up seed: a data root laid out like data/. Unset here; the e2e profile sets it, and a path
+  # set under any other profile stops start-up (the seed bypasses approval and audit).
   # seed.path:
   snapshot:
     # Fallback check of the lexicon version, for notifications missed while the listener was down.

@@ -40,7 +40,13 @@ final class SnapshotRows {
             List<String> allowPhrases,
             String status,
             String provenance,
-            String notes) {}
+            String notes) {
+
+        @Override
+        public String toString() {
+            return "LexiconRow[id=" + id + "]";
+        }
+    }
 
     record RestrictedNameRow(
             String id,
@@ -53,9 +59,21 @@ final class SnapshotRows {
             String legalBasis,
             String owner,
             LocalDate reviewDate,
-            String status) {}
+            String status) {
 
-    record VocabularyRow(String token, String kind, List<String> languages, String source, String licence) {}
+        @Override
+        public String toString() {
+            return "RestrictedNameRow[id=" + id + "]";
+        }
+    }
+
+    record VocabularyRow(String token, String kind, List<String> languages, String source, String licence) {
+
+        @Override
+        public String toString() {
+            return "VocabularyRow[kind=" + kind + ", source=" + source + "]";
+        }
+    }
 
     static LexiconEntry lexiconEntry(LexiconRow row) {
         String where = "lexicon_entry " + row.id();

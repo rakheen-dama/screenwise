@@ -15,6 +15,13 @@ Template:
 
 ---
 
+### [OPEN] Does the retention rule cover `normalised_text` as well as `original_text`? (from T-011, 2026-09-25)
+**Context:** T-011 creates `decision.normalised_text` next to `original_text`, as the data model lists, and `exemplar.normalised_text` for Phase 3. The normalised form is close to what the user typed, often a personal name, so it carries the same privacy weight under POPIA. T-030's retention job as written hashes only `original_text`, so after the retention period the text could still be read from `normalised_text`. The security standard requires a human decision on personal-data columns.
+**Options:** A) Extend T-030's retention job to hash `normalised_text` in the same pass. B) Stop storing `normalised_text` on `decision`, and recompute it from `original_text` with the versioned normaliser when needed (not possible after hashing, which is the point). C) Keep it as is.
+**Recommendation:** A. It is a one-column change to T-030; `exemplar` needs its own rule when Phase 3 defines how exemplars age.
+**Blocks:** nothing now; T-030's scope.
+**Answer:**
+
 ### [OPEN] Should an instance with an empty lexicon be allowed to take traffic? (from T-011, 2026-09-25)
 **Context:** T-011's first migration records lexicon version 1 as the empty data set, so a database that was never seeded or imported still yields a valid snapshot and the app starts. With no lexicon and no vocabulary, every input scores zero coverage and the uncertainty rule sends it to REVIEW; nothing is wrongly allowed, but nothing is settled either. That is right for dev and for the first start of a new environment, and wrong for production traffic.
 **Options:** A) Keep it: start and serve REVIEW; the operator's runbook says to import before switching traffic. B) Readiness DOWN while the active lexicon is empty, unless a property (off by default) allows it. C) Refuse to start on an empty lexicon outside the dev and e2e profiles.

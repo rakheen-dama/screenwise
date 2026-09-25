@@ -42,6 +42,7 @@ $$;
 -- decision_id is not a foreign key yet: one to a partitioned table needs created_at here too (T-030).
 CREATE TABLE decision_signal (
     decision_id  uuid             NOT NULL,
+    client_id    text             NOT NULL,
     source       text             NOT NULL,
     category     text             NOT NULL,
     target_group text,

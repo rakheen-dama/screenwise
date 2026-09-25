@@ -45,6 +45,7 @@ final class DecisionRows {
     private static Map<String, @Nullable Object> signal(DecisionRecord decision, Signal signal) {
         Map<String, @Nullable Object> row = new HashMap<>();
         row.put("decisionId", decision.id());
+        row.put("clientId", decision.clientId());
         row.put("source", signal.source().name());
         row.put("category", signal.category().name());
         row.put("targetGroup", signal.targetGroup().map(Enum::name).orElse(null));

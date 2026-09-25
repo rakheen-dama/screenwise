@@ -21,6 +21,14 @@ class DecisionRowsTest {
     }
 
     @Test
+    void everySignalRowCarriesTheClientIdToo() {
+        DecisionRecord decision = Decisions.blocked("client-b");
+
+        assertThat(DecisionRows.signals(decision))
+                .allSatisfy(row -> assertThat(row).containsEntry("clientId", "client-b"));
+    }
+
+    @Test
     void theDecisionRowHoldsEveryColumnFromTheRecord() {
         DecisionRecord decision = Decisions.blocked("client-a");
 
