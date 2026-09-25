@@ -220,8 +220,9 @@ def cmd_order(tasks: dict[str, dict]) -> int:
         return 0
     flying = in_flight_ids()
     ready_ids = {t["id"] for t in ready(tasks)}
-    print("Recommended order (docs/plan/ORDER.md). Start one with: /next-task <ID>\n")
+    print("Recommended order (docs/plan/ORDER.md). Work down the list; NEXT is the one to do now.\n")
     last_wave = None
+    next_id = next((tid for tid, _ in order if tid in ready_ids), None)
     for n, (tid, wave) in enumerate(order, 1):
         t = tasks.get(tid, {})
         if wave != last_wave:
@@ -229,7 +230,9 @@ def cmd_order(tasks: dict[str, dict]) -> int:
             last_wave = wave
         status = t.get("status", "?")
         if status == "todo":
-            if tid in ready_ids:
+            if tid == next_id:
+                state = "NEXT  (/next-task " + tid + ")"
+            elif tid in ready_ids:
                 state = "READY"
             elif tid in flying:
                 state = "in flight"
@@ -239,7 +242,7 @@ def cmd_order(tasks: dict[str, dict]) -> int:
         else:
             state = status
         gate = "  [human gate]" if t.get("human_gate") == "true" else ""
-        print(f"  {n:>2}. {tid}  {state:<22} ({t.get('model', '-')})  {t.get('title', '')}{gate}")
+        print(f"  {n:>2}. {tid}  {state:<26} ({t.get('model', '-')})  {t.get('title', '')}{gate}")
     return 0
 
 
