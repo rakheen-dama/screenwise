@@ -1,31 +1,43 @@
 ---
 id: T-026
-title: "Complete the engine: signal aggregation, confidence, hardening"
+title: "Complete the engine: signal aggregation, locale hint, hardening"
 phase: 1
 status: todo
 owner: agent
 model: fable
 depends_on: [T-021, T-022, T-023, T-024, T-025]
 human_gate: false
-design_refs: [docs/design/02-architecture.md, docs/design/04-tier1-pipeline.md, docs/adr/0003-in-process-first-call.md]
+design_refs: [docs/design/02-architecture.md, docs/design/04-tier1-pipeline.md, docs/design/09-policy-profiles.md, docs/adr/0003-in-process-first-call.md]
 ---
 
 ## Goal
 
-The skeleton engine (T-010) has the right shape with thin stages. Once T-020 to T-025 have thickened each stage, bring them together: aggregate signals across candidates and sources, define confidence, and harden the snapshot lifecycle.
+The skeleton engine (T-010) has the right shape. Once T-020 to T-025 have thickened each stage, bring them together: aggregate signals across candidates and sources, settle what the locale hint does, harden the snapshot lifecycle, and leave no skeleton marker behind in core.
 
 ## Scope
 
-- Signal aggregation: combine lexicon, fuzzy, restricted, coverage and the (still no-op) model and similarity signals per category; deduplicate across candidates; document the combination rule in `docs/design/09-policy-profiles.md`.
-- Confidence: a documented, tested definition used by the API response.
-- Snapshot lifecycle: builder validation errors, memory footprint measured for a 50,000-entry lexicon and 2 million vocabulary tokens, swap under sustained load.
-- Remove every `SKELETON` comment that this task completes.
+**Delivered by the skeleton (T-010):** `EngineSnapshot.screen` runs every stage from one snapshot read; identical signals collapse (a `LinkedHashSet`); `ScreeningEngine` swaps atomically and the concurrency test proves one set of versions per result; `ScreeningResult.normalisedText`; the golden harness runs `data/examples` in `verify`.
+
+**Remaining:**
+
+- Signal aggregation per category across lexicon, fuzzy, restricted, coverage and the still no-op model and similarity sources, and across candidates; replace T-025's placeholder maximum; document the combination rule in `docs/design/09-policy-profiles.md`.
+- Locale hint: `ScreeningRequest.localeHint` reaches the engine (T-012). Define its effect on lexicon signals (section 5.2: weight ambiguous terms by the entry's languages, never skip a check) or record in `04-tier1-pipeline.md` that it has none until Phase 3; T-033 documents the outcome in the API.
+- Snapshot lifecycle: builder validation errors name the component; memory footprint measured for a 50,000-entry lexicon and 2 million vocabulary tokens; swap under sustained load.
+- Golden set: a `loadAll(Path)` helper (from T-005 follow-up 3) so `verify` runs every file under `data/golden-set/` through the engine at the committed baselines (`baseline.json` has no limits until H-005 lands; the synthetic example stays exact-match). The real golden set does not run through the API in e2e: real terms would land in the published DEBUG log (`docs/standards/sensitive-content.md`); say so in `docs/standards/testing-strategy.md`.
+- Remove every `SKELETON` marker in `screenwise-core` that this task completes. `SkeletonMarkersTest` asserts the scan is not empty; relax that when the last core marker goes (T-041 may already have).
+
+## Out of scope
+
+- Confidence (T-025 owns it; from T-010 follow-up 1), the decision cache (T-034), per-category API scores (T-033).
 
 ## Acceptance criteria
 
-- [ ] Golden harness on `data/examples` and on the synthetic evasion cases passes at the committed baselines.
-- [ ] Concurrency test from T-010 still passes with the full pipeline; engine p99 under 5 ms for 100 code points after warm-up, numbers in the PR.
-- [ ] No `SKELETON` comment in `screenwise-core` refers to a task that is done.
+- [ ] The golden harness passes on `data/examples` (exact match) and on every `data/golden-set/*.jsonl` at the committed baselines; the synthetic evasion cases from T-020 to T-023 pass through the full engine.
+- [ ] The T-010 concurrency test passes with the full pipeline; engine p99 under 5 ms for 100 code points after warm-up, numbers in the PR.
+- [ ] Memory for the reference data size is measured and reported in the PR.
+- [ ] The aggregation rule and the locale-hint decision are in the design docs named above.
+- [ ] No `SKELETON` marker in `screenwise-core` names a done task, and `SkeletonMarkersTest` still passes with none left.
+- [ ] `./scripts/verify.sh` and `./scripts/e2e.sh` pass.
 
 ## Plan
 

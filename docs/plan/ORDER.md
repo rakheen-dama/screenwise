@@ -1,0 +1,100 @@
+# Recommended task order
+
+The single place to see what to build next and why. Task files are the source of truth for scope and dependencies: `depends_on` decides what *can* start (`python3 scripts/tasks.py next --all`), and this file recommends the order among the tasks that can. When they disagree, the task files win; fix this file in the same PR.
+
+`tasks.py next` picks the lowest ready id, not this order. To follow the order, start a task by id: `/next-task T-041`.
+
+Last revised: 2026-09-25 (T-015 skeleton gate).
+
+## Where we are
+
+| Stage | State |
+| --- | --- |
+| Phase 0: foundations (T-001 to T-006) | Done |
+| Phase 1: walking skeleton (T-010 to T-015) | Done once the skeleton gate (PR #30) merges |
+| **Phase 1: thickening (T-020 to T-044)** | **Next.** Order below |
+| Phase 1 gate (T-040) | Last |
+| Phases 2 to 4 | Planned by `/plan-phase` after each gate |
+
+## Phase 1 thickening, in recommended order
+
+Tasks in the same wave can run in parallel, each on its own branch and worktree. Within a wave, the listed order is the recommended one when working one at a time.
+
+### Wave 1: after the skeleton gate
+
+| # | Task | Model | Why here |
+| --- | --- | --- | --- |
+| 1 | **T-041** SKELETON marker scan for both modules and e2e | opus | About an hour. It makes every later task remove the placeholders it completes, so do it first. |
+| 2 | **T-020** Normalisation pipeline with multiple candidates | fable | Head of the engine chain, the longest path to the Phase 1 gate. Brings an ADR (ICU4J or JDK-only confusables). |
+| 3 | **T-025** Policy engine: profiles, rules, thresholds, confidence | fable | Independent of T-020; unlocks T-043 and feeds T-026. |
+| 4 | **T-032** Hot reload hardening | fable | Unlocks T-034, and through it T-038 and T-039: the second longest chain. |
+| 5 | **T-042** Two-person lexicon activation | opus | About half a day. Retires the security-standard exception before any real deployment. |
+| 6 | **T-030** Schema hardening | opus | Creates the `sqlWrite` e2e helper that T-032 and T-043 use (they add it themselves if T-030 is not merged yet). |
+| 7 | **T-031** Data importer | opus | Needed before real data (H-002, H-003) can be loaded. Wait for the inbox answer on lexicon id allocation before running it against a database the console has written to. |
+| 8 | **T-037** Observability and log redaction | opus | Feeds T-039. |
+| 9 | **T-036** API security (OAuth2, rate limits, size cap) | fable | **Human gate:** needs your identity provider and claim names. Start early so the question is asked early. Feeds T-039. |
+
+### Wave 2
+
+| # | Task | Model | After | Why here |
+| --- | --- | --- | --- | --- |
+| 10 | **T-021** Lexicon matcher: match modes, allow-phrases, spans | fable | T-020 | Critical path. |
+| 11 | **T-024** Tokeniser and benign-vocabulary coverage | opus | T-020 | Unlocks T-044, the biggest lever on the 90% target. |
+| 12 | **T-023** Restricted-name matcher | opus | T-020 | |
+| 13 | **T-034** Decision writer durability, cache, idempotency | fable | T-032 | **Human gate:** its durability ADR needs your acceptance. Unlocks T-038. |
+| 14 | **T-043** Policy profiles as data | opus | T-025 | |
+
+### Wave 3
+
+| # | Task | Model | After | Why here |
+| --- | --- | --- | --- | --- |
+| 15 | **T-022** Bounded fuzzy matching for severe terms | fable | T-021 | Critical path. |
+| 16 | **T-044** Benign vocabulary importers for the approved sources | opus | T-024, **H-004** | Needs H-004 marked done: its source list is merged, so the task can be closed. |
+
+### Wave 4
+
+| # | Task | Model | After | Why here |
+| --- | --- | --- | --- | --- |
+| 17 | **T-026** Complete the engine | fable | T-021 to T-025 | Critical path. Runs every golden-set file at its committed baseline, so H-005 should land around here. |
+
+### Wave 5
+
+| # | Task | Model | After | Why here |
+| --- | --- | --- | --- | --- |
+| 18 | **T-033** Screen endpoint completion | opus | T-026 | Critical path. |
+| 19 | **T-038** Latency benchmark and capacity profile | opus | T-026, T-034 | Tests the capacity assumptions (10 requests/s sustained, 50/s bursts). |
+
+### Wave 6
+
+| # | Task | Model | After | Why here |
+| --- | --- | --- | --- | --- |
+| 20 | **T-035** Decision current state, taxonomy, appeals | opus | T-033 | Critical path. |
+| 21 | **T-039** Shadow mode and deployment | opus | T-036, T-037, T-038 | **Human gate:** hosting target. Needs the real lexicon and restricted names live (H-002, H-003). |
+
+### Wave 7
+
+| # | Task | Model | After | Why here |
+| --- | --- | --- | --- | --- |
+| 22 | **T-040** Phase 1 gate review | fable | everything above | **Human gate:** you merge the gate report. |
+
+**Critical path:** T-020 → T-021 → T-022 → T-026 → T-033 → T-035 → T-040. The second chain, T-032 → T-034 → T-038 → T-039, joins at T-040. The critical path is where effort shortens Phase 1.
+
+## Human inputs and when each is needed
+
+| Input | Needed by | Blocks |
+| --- | --- | --- |
+| **H-004** Benign vocabulary sources | Before T-044 (wave 3) | T-044. The source list is merged, so mark H-004 done. |
+| **H-005** Golden set v1 (about 1,000 labelled items) | Around T-026 (wave 4) | Meaningful baselines, and the Phase 1 exit ("golden set passes at the committed baselines") |
+| **H-002** Seed lexicon (English, Afrikaans, isiZulu, isiXhosa) | Before T-039 (wave 6) | Shadow mode on real traffic, and a meaningful golden-set run |
+| **H-003** Restricted names (Claude drafts, you approve) | Before T-039 (wave 6) | Shadow mode on real traffic |
+| **H-006** Remaining: a real group-name corpus | Phase 3 (the model) | Nothing in Phase 1 |
+| Inbox: lexicon id allocation | Before T-031 runs against a console-written database | T-031's real use |
+| T-036: identity provider and claim names | When T-036 starts (wave 1) | T-036, then T-039 |
+| T-034: durability ADR | When T-034 proposes it (wave 2) | T-034, then T-038 and T-039 |
+| T-039: hosting target | When T-039 starts (wave 6) | T-039 |
+| T-040: Phase 1 gate report | Wave 7 | Phase 2 planning |
+
+## Keeping this file true
+
+- A PR that changes a task's `depends_on`, adds a task or finishes one updates this file.
+- `/plan-phase` rewrites it for each new phase.

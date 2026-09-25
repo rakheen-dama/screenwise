@@ -1,13 +1,5 @@
-import { test, expect, screen, sql, uuid, hasProfTestDb, FIXTURE, CLIENTS } from "../fixtures";
+import { test, expect, screen, sql, uuid, onProfTestDb, FIXTURE, CLIENTS } from "../fixtures";
 
-/** Runs database checks only against prof-test; elsewhere records that they were skipped. */
-async function onProfTestDb(check: () => Promise<void> | void) {
-  if (hasProfTestDb) {
-    await check();
-  } else {
-    test.info().annotations.push({ type: "skipped-db-check", description: "no prof-test database" });
-  }
-}
 
 const asA = { Authorization: `Bearer ${CLIENTS.a.token}` };
 const asB = { Authorization: `Bearer ${CLIENTS.b.token}` };

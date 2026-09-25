@@ -5,6 +5,7 @@ The plan is files in this folder. Agents and humans both read and write them; no
 | File | Purpose | Who writes |
 | --- | --- | --- |
 | `ROADMAP.md` | Phases, their goals and exit criteria | Humans; agents propose changes by PR |
+| `ORDER.md` | Recommended order of the current phase's tasks, in waves, with the human inputs each needs | Agents, with every change to tasks; reviewed by a human |
 | `tasks/T-xxx-*.md` | One agent task each: one branch, one PR | `architect` via `/plan-phase`, approved by a human |
 | `tasks/H-xxx-*.md` | Human-owned inputs and decisions | Humans |
 | `PROGRESS.md` | Session log, newest first | Agents, every task |

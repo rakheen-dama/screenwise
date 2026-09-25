@@ -68,6 +68,15 @@ export const hasProfTestDb: boolean = (() => {
   }
 })();
 
+/** Runs database checks only against prof-test; elsewhere records on the test that they were skipped. */
+export async function onProfTestDb(check: () => Promise<void> | void) {
+  if (hasProfTestDb) {
+    await check();
+  } else {
+    base.info().annotations.push({ type: "skipped-db-check", description: "no prof-test database" });
+  }
+}
+
 /**
  * Runs one query in a read-only transaction in the prof-test database and returns the first column of the first row.
  * Only for proving that something was persisted; specs talk to the app through its API. Needs the
