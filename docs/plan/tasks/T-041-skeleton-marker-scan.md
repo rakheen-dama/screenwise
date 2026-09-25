@@ -2,7 +2,7 @@
 id: T-041
 title: "SKELETON marker scan for both modules and e2e, failing on done tasks"
 phase: 1
-status: todo
+status: in_progress
 owner: agent
 model: opus
 depends_on: [T-015]
