@@ -97,6 +97,27 @@ class NormalisationPropertiesTest {
         }
     }
 
+    @ParameterizedTest(name = "input {0}")
+    @MethodSource("inputs")
+    void theFormWithEveryStepAppliedAndItsFirstReadingAlwaysSurviveTheCap(int index, String input) {
+        List<String> candidates =
+                NORMALISER.normalise(input).stream().map(NormalisedText::text).toList();
+        NormalisedText stacked = Repeats.collapse(Separators.joined(Diacritics.strip(CaseFold.ofRaw(input))));
+        List<NormalisedText> readings = Leet.readings(stacked, 1);
+        String where = "input " + index + " " + codePointsOf(input);
+
+        if (stacked.length() > 0) {
+            assertThat(candidates)
+                    .as("stacked form: %s", where)
+                    .contains(CaseFold.canonical(stacked).text());
+        }
+        if (!readings.isEmpty()) {
+            assertThat(candidates)
+                    .as("first reading of the stacked form: %s", where)
+                    .contains(CaseFold.canonical(readings.getFirst()).text());
+        }
+    }
+
     private static void assertOffsetsValid(NormalisedText candidate, int originalLength, String which) {
         for (int i = 0; i < candidate.length(); i++) {
             int start = candidate.originalStart(i);

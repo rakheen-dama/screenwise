@@ -111,7 +111,8 @@ class DefaultNormaliserTest {
     void numberOnlyWordsAreNeverFolded() {
         assertThat(candidates("2024")).containsExactly("2024");
         assertThat(candidates("3 5 7")).containsExactly("3 5 7", "357");
-        assertThat(candidates("zzb4d 2024")).containsExactly("zzb4d 2024", "zzb4d2024", "zzbad 2024", "zzbad2o2a");
+        assertThat(candidates("zzb4d 2024"))
+                .containsExactly("zzb4d 2024", "zzbad 2024", "zzb4d2024", "zzbad2o2a", "zzbad2024");
     }
 
     // --- order, cap and duplicates
@@ -119,7 +120,7 @@ class DefaultNormaliserTest {
     @Test
     void candidatesComeInStepOrderWithThePrimaryFirst() {
         assertThat(candidates("zzb4dw0rd society"))
-                .containsExactly("zzb4dw0rd society", "zzb4dw0rdsociety", "zzbadword society", "zzbadwordsociety");
+                .containsExactly("zzb4dw0rd society", "zzbadword society", "zzb4dw0rdsociety", "zzbadwordsociety");
         assertThat(candidates("Riverbank Runners Club"))
                 .containsExactly("riverbank runners club", "riverbankrunnersclub");
     }
@@ -145,6 +146,17 @@ class DefaultNormaliserTest {
         assertThat(candidates("z z")).containsExactly("z z", "zz");
         assertThat(candidates("-")).containsExactly("-");
         assertThat(candidates("\u200B")).containsExactly("");
+    }
+
+    @Test
+    void theFormWithEveryStepAppliedSurvivesTheCap() {
+        // One accented letter typed three times fills the cap with single-step forms; the stacked form must still come.
+        String stacked = "zz.b\u00E4\u00E4\u00E4d.w0rd happy society";
+
+        assertThat(candidates(stacked))
+                .hasSize(DefaultNormaliser.DEFAULT_MAX_CANDIDATES)
+                .contains("zzbadword happy society");
+        assertThat(candidates(stacked).get(1)).isEqualTo("zzbadw0rd happy society");
     }
 
     @Test

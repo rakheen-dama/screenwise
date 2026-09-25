@@ -27,19 +27,25 @@ final class Candidates {
         if (size == items.length || derived.length() == 0) {
             return false;
         }
-        for (int i = 0; i < size; i++) {
-            if (items[i] == derived) {
-                return false;
-            }
+        if (isKnown(derived)) {
+            return false;
         }
+        // Canonical form rarely differs from the derived text, so the cheap check comes first and the fold after.
         NormalisedText canonical = CaseFold.canonical(derived);
-        for (int i = 0; i < size; i++) {
-            if (items[i].text().equals(canonical.text())) {
-                return false;
-            }
+        if (canonical != derived && isKnown(canonical)) {
+            return false;
         }
         items[size++] = canonical;
         return true;
+    }
+
+    private boolean isKnown(NormalisedText candidate) {
+        for (int i = 0; i < size; i++) {
+            if (items[i] == candidate || items[i].text().equals(candidate.text())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     boolean isFull() {

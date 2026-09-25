@@ -21,7 +21,8 @@ final class Presentation {
             return true;
         }
         return switch (codePoint) {
-            case 0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x20E3, 0x3164, 0xFFA0 -> true;
+            // U+2065 is unassigned but default-ignorable: listed so an assignment later changes nothing here.
+            case 0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x2065, 0x20E3, 0x3164, 0xFFA0 -> true;
             default ->
                 (codePoint >= 0x180B && codePoint <= 0x180F)
                         || (codePoint >= 0xFE00 && codePoint <= 0xFE0F)

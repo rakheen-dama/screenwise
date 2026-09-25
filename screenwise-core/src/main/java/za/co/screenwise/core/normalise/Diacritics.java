@@ -21,7 +21,7 @@ final class Diacritics {
         for (int i = 0; i < text.length(); i++) {
             int codePoint = text.codePointAt(i);
             if (codePoint < 0x80) {
-                latinBase = true;
+                latinBase = codePoint >= 'a' && codePoint <= 'z';
                 if (out != null) {
                     out.add(text, i);
                 }
