@@ -41,7 +41,8 @@ services:
       SCREENWISE_SEED_PATH: /seed
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
     volumes:
-      - ./data/examples:/seed:ro
+      # /seed is a data root; files are recognised by their path under it (examples/...).
+      - ./data/examples:/seed/examples:ro
     ports:
       - "8081:8080"
     healthcheck:

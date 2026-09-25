@@ -15,9 +15,20 @@ test.describe("smoke @smoke", () => {
   });
 
   test("info exposes the snapshot versions (T-011)", async ({ request }) => {
-    test.fixme(true, "T-011: /actuator/info carries lexicon, model and policy versions");
     const res = await request.get("/actuator/info");
+    expect(res.status()).toBe(200);
     const body = await res.json();
-    expect(body.screenwise.versions.lexicon).toBeGreaterThan(0);
+    // Version 1 is the empty initial data set; the start-up seed from data/examples bumps it.
+    expect(body.screenwise.versions.lexicon).toBeGreaterThan(1);
+    expect(body.screenwise.versions.model).toBe("none");
+    expect(body.screenwise.versions.policy.default).toBeGreaterThan(0);
+    expect(body.screenwise.snapshot.state).toBe("CURRENT");
+  });
+
+  test("readiness reports the snapshot (T-011)", async ({ request }) => {
+    const ready = await request.get("/actuator/health/readiness");
+    const readiness = await ready.json();
+    expect(readiness.components.snapshot.status).toBe("UP");
+    expect(readiness.components.snapshot.details.state).toBe("CURRENT");
   });
 });

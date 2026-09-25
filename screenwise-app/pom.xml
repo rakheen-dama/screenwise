@@ -53,6 +53,16 @@
       <groupId>org.postgresql</groupId>
       <artifactId>postgresql</artifactId>
     </dependency>
+    <!--
+      pgjdbc's package-info carries Checker Framework annotations; without their classes javac warns
+      on reading it, and -Werror fails the build. Compile-time only: missing annotation classes are
+      ignored at run time. Not for use in our code, which uses JSpecify.
+    -->
+    <dependency>
+      <groupId>org.checkerframework</groupId>
+      <artifactId>checker-qual</artifactId>
+      <scope>provided</scope>
+    </dependency>
     <!-- Used directly for @NullMarked; declared rather than borrowed from Spring's transitive one. -->
     <dependency>
       <groupId>org.jspecify</groupId>
