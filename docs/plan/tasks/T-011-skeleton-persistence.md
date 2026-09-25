@@ -2,7 +2,7 @@
 id: T-011
 title: "Skeleton 2 of 6: schema, snapshot loading, hot reload and async decision writer"
 phase: 1
-status: in_progress
+status: done
 owner: agent
 model: fable
 depends_on: [T-006, T-010]
@@ -25,9 +25,9 @@ Postgres becomes the source of the snapshot and the sink for decisions, with the
 
 ## Acceptance criteria
 
-- [ ] Unit tests cover the snapshot loader mapping, the writer's batching and full-queue behaviour, and the reload state machine (with the database access behind an interface).
-- [ ] With `prof-test` up: the app starts from an empty database, migrates, seeds, and `/actuator/health` is UP with the snapshot versions in `/actuator/info`. (Proven by the e2e smoke test in T-014.)
-- [ ] `./scripts/verify.sh` passes; Flyway migrations follow the naming rule.
+- [x] Unit tests cover the snapshot loader mapping, the writer's batching and full-queue behaviour, and the reload state machine (with the database access behind an interface).
+- [x] With `prof-test` up: the app starts from an empty database, migrates, seeds, and `/actuator/health` is UP with the snapshot versions in `/actuator/info`. (Proven by the e2e smoke test in T-014.) Also run on 2026-09-25 from this branch: `docker compose -f docker-compose.test.yml up --build --wait`, then `smoke.spec.ts` 3/3 passed from a scratch copy of `e2e/` (no lockfile until T-014).
+- [x] `./scripts/verify.sh` passes; Flyway migrations follow the naming rule.
 
 ## Plan
 
@@ -56,3 +56,9 @@ Architect review (2026-09-25) folded in: `DecisionRecord` carries the id and `cr
 Risks: Flyway ordering before the engine bean (Boot orders JDBC beans after Flyway); Hikari connection held by the listener (one of the pool); a month rollover beyond next month before T-030 schedules partitions; start-up seed on every boot bumps the version each time (acceptable for the skeleton; T-031 makes it idempotent).
 
 ## Follow-ups
+
+- T-036: `/actuator/info` is public in the default profile and shows the lexicon version and when it loaded; put actuator behind authentication or a management port (security review NIT 1).
+- T-030: extend the retention job to `normalised_text` if the inbox answer says so; partition scheduling (a DEFAULT partition as a safety net is an option, detached before attaching a month).
+- T-031: the start-up seed bumps the version on every boot; the importer should be idempotent. Empty-lexicon readiness follows the inbox answer.
+- T-032: the listener holds one pooled connection for life; size the pool with that in mind; add backoff and reload metrics (SKELETON comments point there).
+- T-033: app line coverage is 63% with the gate off; the uncovered code is almost all JDBC adapters proven by e2e. Decide there whether they are excluded from the gate or covered another way.
