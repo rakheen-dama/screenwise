@@ -92,6 +92,22 @@ class SkeletonMarkerScanTest {
     }
 
     @Test
+    void everyMarkerOnALineIsChecked() throws IOException {
+        write(
+                specs.resolve("flow.spec.ts"),
+                "  test.fixme(true, \"T-100: open\"); test.fixme(true, \"T-200: built already\");");
+
+        assertThat(scan()).singleElement().asString().contains("names T-200, which is done");
+    }
+
+    @Test
+    void aMalformedMarkerAfterAWellFormedOneOnTheSameLineFails() throws IOException {
+        write(sources.resolve("Thin.java"), "// SKELETON: completed by T-100 // SKELETON: done by T-100");
+
+        assertThat(scan()).singleElement().asString().startsWith("module/src/Thin.java:1 mentions SKELETON");
+    }
+
+    @Test
     void aTaskFileWithoutAStatusFails() throws IOException {
         Files.writeString(tasks.resolve("T-300-no-status.md"), "---\nid: T-300\n---\n", StandardCharsets.UTF_8);
         write(sources.resolve("Thin.java"), "// SKELETON: completed by T-300");

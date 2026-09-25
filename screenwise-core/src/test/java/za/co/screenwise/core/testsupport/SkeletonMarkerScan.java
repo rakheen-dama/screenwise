@@ -70,30 +70,58 @@ public final class SkeletonMarkerScan {
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
             String where = repository.relativize(file) + ":" + (i + 1);
-            if (line.contains("SKELETON")) {
-                check(
-                                MARKER.matcher(line),
-                                where,
-                                "mentions SKELETON but is not '// SKELETON: completed by T-xxx'",
-                                tasks)
-                        .ifPresent(problems::add);
-            }
-            if (line.contains("test.fixme(")) {
-                check(
-                                FIXME.matcher(line),
-                                where,
-                                "has a test.fixme that is not 'test.fixme(true, \"T-xxx: ...\")'",
-                                tasks)
-                        .ifPresent(problems::add);
-            }
+            check(
+                    line,
+                    "SKELETON",
+                    MARKER,
+                    where,
+                    "mentions SKELETON but is not '// SKELETON: completed by T-xxx'",
+                    tasks,
+                    problems);
+            check(
+                    line,
+                    "test.fixme(",
+                    FIXME,
+                    where,
+                    "has a test.fixme that is not 'test.fixme(true, \"T-xxx: ...\")'",
+                    tasks,
+                    problems);
         }
     }
 
-    private static Optional<String> check(Matcher form, String where, String malformed, Map<String, Path> tasks) {
-        if (!form.find()) {
-            return Optional.of(where + " " + malformed);
+    /** Checks every mention on the line: each must be in the agreed form and name an open task. */
+    private static void check(
+            String line,
+            String mention,
+            Pattern form,
+            String where,
+            String malformed,
+            Map<String, Path> tasks,
+            List<String> problems) {
+        int mentions = occurrences(line, mention);
+        if (mentions == 0) {
+            return;
         }
-        String id = form.group(1);
+        int wellFormed = 0;
+        Matcher marker = form.matcher(line);
+        while (marker.find()) {
+            wellFormed++;
+            checkTask(marker.group(1), where, tasks).ifPresent(problems::add);
+        }
+        if (wellFormed < mentions) {
+            problems.add(where + " " + malformed);
+        }
+    }
+
+    private static int occurrences(String line, String mention) {
+        int count = 0;
+        for (int at = line.indexOf(mention); at >= 0; at = line.indexOf(mention, at + mention.length())) {
+            count++;
+        }
+        return count;
+    }
+
+    private static Optional<String> checkTask(String id, String where, Map<String, Path> tasks) {
         Path task = tasks.get(id);
         if (task == null) {
             return Optional.of(where + " names " + id + ", which has no file in docs/plan/tasks");
