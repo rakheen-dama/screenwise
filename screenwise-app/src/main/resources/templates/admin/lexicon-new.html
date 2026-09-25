@@ -5,7 +5,7 @@
 <header th:replace="~{admin/fragments :: nav}"></header>
 <main class="narrow">
   <h1>Add a term</h1>
-  <p>The term is activated at once and takes effect within seconds. Two-person approval arrives in Phase 2.</p>
+  <p>Where one-step activation is switched on, the term goes live at once and takes effect within seconds. Two-person approval arrives with T-031.</p>
   <p th:if="${error}" th:text="${error}" class="error" data-testid="form-error">error</p>
   <form th:action="@{/admin/lexicon}" method="post">
     <label for="term">Term</label>

@@ -2,7 +2,7 @@
 id: T-013
 title: "Skeleton 4 of 6: admin console with login, review queue and lexicon add"
 phase: 1
-status: in_progress
+status: done
 owner: agent
 model: opus
 depends_on: [T-012]
@@ -24,10 +24,10 @@ The console exists, is reachable, and closes the feedback loop once: a reviewer 
 
 ## Acceptance criteria
 
-- [ ] Unit tests for the application services and for route authorisation (anonymous redirected, reviewer denied on lexicon add).
-- [ ] Playwright browser specs: login, clear a queue item, add a term, then the API blocks that term and reports a higher lexicon version within 10 seconds.
-- [ ] Every HTMX and form POST fails without a CSRF token (tested).
-- [ ] `./scripts/verify.sh` passes.
+- [x] Unit tests for the application services and for route authorisation (anonymous redirected, reviewer denied on lexicon add). The decisions are unit-tested (`ConsoleAccessTest`, `ReviewQueueServiceTest`, `LexiconEditorTest`); the redirect and the 403 themselves are proven by Playwright.
+- [x] Playwright browser specs: login, clear a queue item, add a term, then the API blocks that term and reports a higher lexicon version within 10 seconds.
+- [x] Every HTMX and form POST fails without a CSRF token (tested).
+- [x] `./scripts/verify.sh` passes.
 
 ## Plan
 
@@ -123,7 +123,7 @@ Where the code differs from the plan above:
 ## Follow-ups
 
 1. **Proposed task: console OIDC login and role mapping.** `docs/standards/security.md` asks for OIDC console login with roles. This task builds form login with configured users, and no task replaces it: T-036 covers only the API. That is why there is no `SKELETON` marker on the users; the standard is not met until that task exists.
-2. **Proposed, with the OIDC task:** an htmx-aware `AuthenticationEntryPoint` (answer `HX-Request` with 401 and `HX-Redirect: /admin/login`) and a request cache that ignores htmx requests. Without them, a session that expires during the 5-second queue refresh swaps the login page into the table, and after login the saved request is the bare fragment URL.
+2. **Proposed, with the OIDC task:** an htmx-aware `AuthenticationEntryPoint` (answer `HX-Request` with 401 and `HX-Redirect: /admin/login`). Without it, a session that expires during the 5-second queue refresh swaps the login page into the table. After login the saved request does not matter: sign-in always lands on `/admin`.
 3. **Human inbox:** operator-scoped console, and who allocates lexicon ids. T-031's importer must not run against a console-written database until the id question is answered.
 4. **T-031:** DRAFT, review and two-person activation as separate steps (the `SKELETON` marker on `LexiconEditor`). The version row already says "activated without second approval (skeleton)", and `approved_by` stays empty.
 5. **T-035:** the decision's current state shows the human outcome, and appeals join the queue (the `SKELETON` marker on `ReviewQueueService`).

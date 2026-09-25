@@ -2,6 +2,41 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-25: T-013 admin console with login, review queue and lexicon add
+
+- **The feedback loop closes once, end to end:**
+  - a reviewer allows or blocks an escalated item: `human_review`, `exemplar` and an audit row are written, and the item goes DONE;
+  - an editor adds a term: a DRAFT row, activation, a new `lexicon_version` and audit rows, and the API blocks the term under a higher version within 10 s, with no restart.
+- **Security:** Spring Security 7.1.1 and Thymeleaf 3.1.5, both from the Boot BOM. Two chains:
+  1. The API: Spring Security steps aside, it is stateless with CSRF off, and `BearerTokenFilter` still authenticates.
+  2. Everything else: form login at `/admin/login`, CSRF on, a strict CSP, and `security.ConsoleAccess` as a first-match route table that denies unknown paths. It is unit-tested by calling it directly; the redirects, 403s and CSRF are proven by Playwright.
+  - Error dispatches are permitted by dispatcher type.
+  - `ConsoleAccess` is hand-rolled; it uses `AuthenticationTrustResolverImpl`, so anonymous users never count as signed in.
+  - htmx sends the CSRF token from meta tags (`console.js`), and runs without eval, script tags or history cache.
+- **Console users:** configured, with bcrypt, argon2, pbkdf2 or scrypt passwords; `{noop}` only in `e2e`. None by default. Dev setup is in the runbook.
+- **htmx 2.0.11** is vendored under `static/vendor/`, with the npm sha512 checked and the file sha256 recorded in its README (0BSD).
+- **Queue:** resolve claims the item first (`update ... where status = 'OPEN' returning`), so two reviewers cannot both resolve it. It rolls back with 409 if the decision is not stored yet. Reads span clients (operator-scoped console); writes copy `client_id` from the claimed row. This is documented in `security.md` and the app `CLAUDE.md`, with an inbox question.
+- **Lexicon add:**
+  - one transaction under the `lexicon_version` lock;
+  - ids are `LEX-<lang>-<n>`, with the number the highest in the table plus one, and they pass core's curated-id rule;
+  - `approved_by` is left empty.
+  - It is refused unless `screenwise.console.lexicon.activate-immediately` is set; only `e2e` sets it, because it skips two-person approval until T-031 (security review).
+- **Templates** render in unit tests through a standalone Thymeleaf engine (`admin.ConsoleMvc`), with no Spring context. That caught nothing broken, but it proves SpEL reads record accessors, the testids and the blur class.
+- **Numbers:**
+  - `verify`: 993 core and 252 app tests; app coverage 83.2% line and 92.6% branch.
+  - e2e: 27 passed, 0 skipped (the console fixmes are gone).
+  - `POST /v1/screen` p99 through the new API chain: 6.4 and 8.0 ms (T-012: 8.6 and 9.9 ms).
+- **Reviews:** the architect's plan challenge was applied (two chains, claim-first, global id numbers). The code and security reviews ended in APPROVE after one round of fixes.
+- Trap: scoping `ProblemDetailsAdvice` to `@RestController` drops exceptions raised before a handler is chosen, and the 415 detail would echo the `Content-Type` again. It stays global.
+- Trap: `PathPattern` decodes segments, so `/admin/%71ueue` is the queue. The route table judges it as the page MVC will route to.
+- Trap: a scripted replace that runs before Spotless can silently miss code Spotless reformatted. A test caught one here; check that each edit landed.
+- **Inbox:** operator-scoped console, and who allocates lexicon ids (must be answered before T-031 imports into a console-written database).
+- **Follow-ups 1 to 10** are in the task file:
+  - a proposed console OIDC task, with login throttling and a session cap as preconditions for exposing `/admin`;
+  - T-030 exemplar retention;
+  - T-039 Secure cookie;
+  - T-031 two-person activation.
+
 ## 2026-09-25: T-012 screen, decision and deep-review endpoints with a fake provider
 
 - The three client calls exist:
