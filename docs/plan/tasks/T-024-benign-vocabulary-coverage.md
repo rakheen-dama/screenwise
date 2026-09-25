@@ -20,7 +20,7 @@ Measure how much of the input the system recognises as benign, so the policy lay
 
 **Remaining:**
 
-- Tokeniser rules for short names: apostrophes and hyphens inside words, digits, emoji tokens (after T-020's emoji-to-token step). `Words` is shared with both matchers' whole-word test, so a change here changes lexicon boundaries: run the matcher tests, and own `Words` (T-021 and T-023 do not edit it).
+- Tokeniser rules for short names: apostrophes and hyphens inside words, digits, emoji tokens (T-020 reduces an emoji sequence to its base code points; making each one a token is this task's). `Words` is shared with both matchers' whole-word test, so a change here changes lexicon boundaries: run the matcher tests, and own `Words` (T-021 and T-023 do not edit it).
 - Compact in-memory structure with per-token kinds (name, place, word from `BenignVocabulary.kind`). Measure before choosing (hash set of strings, sorted hashes, minimal perfect hash) for 2 million tokens.
 - `Coverage` gains the unknown-token count and the length of the longest unknown token (its length, never its text: it is screened content).
 - Lookup without allocation per token (today a `substring` per word).

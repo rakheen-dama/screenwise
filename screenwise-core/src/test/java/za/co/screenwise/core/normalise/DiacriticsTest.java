@@ -21,6 +21,8 @@ class DiacriticsTest {
                 "Tshivenda n with dot above         | ṅala | nala",
                 "Tshivenda n with circumflex below  | ṋala | nala",
                 "a lone mark after a Latin letter   | zzbad́word | zzbadword",
+                "an enclosing mark after a Latin letter | zzbad⃝word | zzbadword",
+                "a spacing mark after a Latin letter | zzbadःword | zzbadword",
                 "Turkish i with dot above           | i̇ | i",
             })
     void stripsLatinMarks(String description, String input, String expected) {

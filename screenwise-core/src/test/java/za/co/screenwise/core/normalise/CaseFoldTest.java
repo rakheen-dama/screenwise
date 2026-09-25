@@ -48,11 +48,14 @@ class CaseFoldTest {
     }
 
     @Test
-    void removedCharactersLeaveNoTraceInTheOffsets() {
+    void removedCharactersProduceNoCodePointAndJoinThePrecedingSpan() {
         // z(0) z(1) ZWSP(2) b(3)
         NormalisedText primary = CaseFold.ofRaw("zz\u200Bb");
 
         assertThat(primary.text()).isEqualTo("zzb");
+        // The removed code point belongs to the sequence of the letter before it.
+        assertThat(primary.originalStart(1)).isEqualTo(1);
+        assertThat(primary.originalEnd(1)).isEqualTo(3);
         assertThat(primary.originalStart(2)).isEqualTo(3);
         assertThat(primary.originalEnd(2)).isEqualTo(4);
     }

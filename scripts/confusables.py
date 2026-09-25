@@ -3,8 +3,10 @@
 
 Usage: python3 scripts/confusables.py path/to/confusables.txt > table.txt
 
-Input is Unicode's confusables.txt (https://www.unicode.org/Public/security/latest/confusables.txt).
-Output is the body of the two arrays in Confusables.java: one line per entry, sources sorted.
+Input is Unicode's confusables.txt from https://www.unicode.org/Public/security/latest/ (the
+versioned directories are not served); its "# Version:" header names the Unicode version.
+Output is the body of the two arrays in Confusables.java, one line per entry, sources sorted, headed
+by the SHA-256 of the input so a table can be traced to the file it came from.
 
 Rules, so that a reviewer can check the table against the file by hand:
 
@@ -20,6 +22,7 @@ Rules, so that a reviewer can check the table against the file by hand:
   (U+0131), script g (U+0261) and dotless j (U+0237).
 """
 
+import hashlib
 import sys
 import unicodedata
 
@@ -35,8 +38,8 @@ def entries(path):
             line = line.split("#")[0].strip()
             if not line:
                 continue
-            source, target, _ = (part.strip() for part in line.split(";"))
-            sources, targets = source.split(), target.split()
+            parts = [part.strip() for part in line.split(";")]
+            sources, targets = parts[0].split(), parts[1].split()
             if len(sources) != 1 or len(targets) != 1:
                 continue
             code_point, letter = int(sources[0], 16), chr(int(targets[0], 16))
@@ -54,6 +57,8 @@ def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     table = entries(sys.argv[1])
+    with open(sys.argv[1], "rb") as file:
+        print(f"// confusables.txt sha256 {hashlib.sha256(file.read()).hexdigest()}")
     print("// SOURCES")
     for code_point, letter in table:
         name = unicodedata.name(chr(code_point), "?")

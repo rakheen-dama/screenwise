@@ -6,8 +6,9 @@ import org.jspecify.annotations.Nullable;
 /**
  * Drops the combining marks of Latin letters: Tshivenda, Sepedi and Afrikaans marks are used and
  * dropped inconsistently, so {@code ṱ} also reads as {@code t}. Only Latin bases strip; a mark on
- * an Arabic or Indic letter carries meaning of its own and stays. Letters without a decomposition
- * ({@code ø đ æ}) stay as they are.
+ * an Arabic or Indic letter carries meaning of its own and stays; after a Latin letter, an enclosing
+ * or spacing mark is dropped as well. Letters without a decomposition ({@code ø đ æ}) stay as they
+ * are.
  */
 final class Diacritics {
 
@@ -26,7 +27,8 @@ final class Diacritics {
                 }
                 continue;
             }
-            if (Character.getType(codePoint) == Character.NON_SPACING_MARK) {
+            if (Words.isMark(codePoint)) {
+                // A lone mark of any kind after a Latin letter: an enclosing or spacing mark there is noise too.
                 if (latinBase) {
                     out = started(out, text, i);
                 } else if (out != null) {
@@ -34,9 +36,11 @@ final class Diacritics {
                 }
                 continue;
             }
-            String decomposed = Normalizer.normalize(new String(Character.toChars(codePoint)), Normalizer.Form.NFD);
-            int base = decomposed.codePointAt(0);
-            latinBase = isLatin(base);
+            // A composed letter decomposes to a base in the same block, so a non-Latin code point never strips.
+            latinBase = isLatin(codePoint);
+            String decomposed = latinBase
+                    ? Normalizer.normalize(new String(Character.toChars(codePoint)), Normalizer.Form.NFD)
+                    : "";
             if (!latinBase || decomposed.codePointCount(0, decomposed.length()) == 1) {
                 if (out != null) {
                     out.add(text, i);

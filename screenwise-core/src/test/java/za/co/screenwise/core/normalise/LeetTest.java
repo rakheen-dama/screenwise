@@ -37,13 +37,13 @@ class LeetTest {
     }
 
     @Test
-    void twoAmbiguousPositionsVaryInBinaryOrderAndLaterOnesTakeTheFirstReading() {
-        assertThat(readings("a1b1c1", 16)).containsExactly("aibici", "albici", "aiblci", "alblci");
+    void allFirstThenAllSecondThenTheFirstTwoPositionsFlipped() {
+        assertThat(readings("a1b1c1", 16)).containsExactly("aibici", "alblcl", "albici", "aiblci");
     }
 
     @Test
     void theLimitCutsTheReadingsInPriorityOrder() {
-        assertThat(readings("a1b1", 3)).containsExactly("aibi", "albi", "aibl");
+        assertThat(readings("a1b1", 3)).containsExactly("aibi", "albl", "albi");
         assertThat(readings("a1b1", 1)).containsExactly("aibi");
     }
 
@@ -54,12 +54,26 @@ class LeetTest {
                 "no digit or symbol   | zzbadword society",
                 "a year               | 2024",
                 "numbers only         | 3 5 7",
-                "symbols only         | $$$ @",
-                "digit next to punctuation only | 1-2",
+                "digits next to punctuation only | 1-2",
+                "digits with a space  | 20 24",
                 "empty                | ''",
             })
-    void theNumberOnlyRuleLeavesWordsWithoutALetterAlone(String description, String input) {
+    void theDigitOnlyRuleLeavesWordsMadeOfDigitsAlone(String description, String input) {
         assertThat(readings(input, 16)).as(description).isEmpty();
+    }
+
+    @Test
+    void symbolSpellingsWithoutALetterStillFold() {
+        assertThat(readings("$$$ @", 16)).containsExactly("sss a");
+        assertThat(readings("4$$", 16)).containsExactly("ass");
+    }
+
+    @Test
+    void everyWordGetsAllItsReadingsWhateverStandsBeforeIt() {
+        // Two throwaway ambiguous positions ahead of the term must not use up the term's l reading.
+        assertThat(readings("abc1 abc1 zzs1ur", 16)).contains("abcl abcl zzslur");
+        assertThat(readings("zz|zz| zzs|ur", 16)).contains("zzlzzl zzslur");
+        assertThat(readings("a1b1c1 d1", 16)).containsExactly("aibici di", "alblcl dl", "albici dl", "aiblci di");
     }
 
     @Test

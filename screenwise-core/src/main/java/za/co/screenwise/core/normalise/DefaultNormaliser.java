@@ -20,6 +20,7 @@ public final class DefaultNormaliser implements Normaliser {
 
     private final int maxCandidates;
 
+    /** With the {@linkplain #DEFAULT_MAX_CANDIDATES default cap}. */
     public DefaultNormaliser() {
         this(DEFAULT_MAX_CANDIDATES);
     }

@@ -19,10 +19,18 @@ final class Candidates {
         size = 1;
     }
 
-    /** Offers {@code derived}; returns true when it was new and there was room. */
+    /**
+     * Offers {@code derived}; returns true when it was new and there was room. A step that changed
+     * nothing hands back the candidate it was given, which is refused by identity before any work.
+     */
     boolean add(NormalisedText derived) {
         if (size == items.length || derived.length() == 0) {
             return false;
+        }
+        for (int i = 0; i < size; i++) {
+            if (items[i] == derived) {
+                return false;
+            }
         }
         NormalisedText canonical = CaseFold.canonical(derived);
         for (int i = 0; i < size; i++) {

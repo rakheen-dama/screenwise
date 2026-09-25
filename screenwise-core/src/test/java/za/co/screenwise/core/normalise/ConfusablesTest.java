@@ -61,17 +61,16 @@ class ConfusablesTest {
 
     @Test
     void theTableIsSortedWithNonAsciiSourcesAndAsciiLetterTargets() {
-        assertThat(Confusables.SOURCES).hasSameSizeAs(Confusables.TARGETS);
-        assertThat(Confusables.SOURCES).hasSizeGreaterThan(70);
-        for (int i = 0; i < Confusables.SOURCES.length; i++) {
-            int source = Confusables.SOURCES[i];
-            int target = Confusables.TARGETS[i];
+        assertThat(Confusables.size()).isGreaterThan(70);
+        for (int i = 0; i < Confusables.size(); i++) {
+            int source = Confusables.source(i);
+            int target = Confusables.target(i);
             assertThat(source).as("source %d", i).isGreaterThanOrEqualTo(0x80);
             assertThat(target)
                     .as("target of U+%04X", source)
                     .matches(t -> (t >= 'a' && t <= 'z') || (t >= 'A' && t <= 'Z'));
             if (i > 0) {
-                assertThat(source).as("sorted at %d", i).isGreaterThan(Confusables.SOURCES[i - 1]);
+                assertThat(source).as("sorted at %d", i).isGreaterThan(Confusables.source(i - 1));
             }
         }
     }

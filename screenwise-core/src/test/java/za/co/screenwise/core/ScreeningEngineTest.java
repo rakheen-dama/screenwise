@@ -193,6 +193,22 @@ class ScreeningEngineTest {
      * snapshots must have answered, or the test proved nothing.
      */
     @Test
+    void theBuilderCapsTheCandidatesTheSnapshotNormalises() {
+        ScreeningRequest obfuscated = request("zzb4dw0rd society");
+
+        assertThat(new ScreeningEngine(blocking(1)).screen(obfuscated).verdict())
+                .isEqualTo(Verdict.BLOCK);
+        EngineSnapshot primaryOnly = new SnapshotBuilder(1)
+                .maxCandidates(1)
+                .lexicon(List.of(SyntheticTokens.badword()))
+                .vocabularies(List.of(vocabulary("society")))
+                .build();
+        assertThat(new ScreeningEngine(primaryOnly).screen(obfuscated).verdict())
+                .isNotEqualTo(Verdict.BLOCK);
+        assertThatThrownBy(() -> new SnapshotBuilder(1).maxCandidates(0)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void everyResultComesWhollyFromOneSnapshotWhileSnapshotsSwap() throws Exception {
         EngineSnapshot blocking = blocking(1);
         EngineSnapshot allowing = allowing(2);
