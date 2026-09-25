@@ -21,7 +21,7 @@ Recheck each licence at download time; terms change. Each vocabulary file record
 | **Leipzig Corpora Collection**, downloadable corpora (wortschatz.uni-leipzig.de/en/download) | Web and news text per language, for deriving word lists | **CC BY** for downloadable corpora (usage page) | **Use** | Credit the Leipzig Corpora Collection. Download the corpus and count words ourselves. |
 | Leipzig query-service frequency data | Ready-made frequency lists from their web service | **CC BY-NC** (usage page) | **Excluded** | Non-commercial. Derive our own lists from the CC BY downloads instead. |
 | **OpenStreetMap**, South Africa extract (download.geofabrik.de/africa/south-africa.html) | Place, street and landmark names | **ODbL 1.0** | **Use** | Credit "© OpenStreetMap contributors". Share-alike applies only if we publish the adapted database; an internal vocabulary is not published. |
-| **Stats SA** census place names (main place / sub place, Census 2011) | Official census place names | Reuse allowed with acknowledgement; **the data may not be sold without permission** | **Owner decision** | Using names inside our own screening service is not selling the data, but the restriction is explicit, so rule 3 does not settle it. Recommendation: use it with acknowledgement, and never export or sell the list. |
+| **Stats SA** census place names (main place / sub place, Census 2011) | Official census place names | Reuse allowed with acknowledgement; **the data may not be sold without permission** | **Use** (owner, 2026-09-25) | Acknowledge Stats SA as the source, and say the lists are our own processing. The owner confirmed no data will be sold. The list is never exported or offered to anyone. |
 | **SA Geographical Names Council** / SAGNIS (sagns.gov.za) | Official geographical names | Not found; no bulk download found | **Use** (rule 3), if obtainable | Would need a request to the Department of Sport, Arts and Culture. GeoNames and OSM cover most of the same ground. |
 | **Afrikaans Hunspell dictionary** (LibreOffice `af_ZA`) | Afrikaans word list | **LGPL**, plus public-domain parts (its README) | **Use** | Used as data. Keep the licence file with the derived list. |
 | **Hunspell dictionaries for isiZulu, isiXhosa, Sesotho, Setswana, Sepedi** and others (Translate.org.za / LibreOffice) | Word lists | Not confirmed; usually GPL or LGPL, per each dictionary's licence file | **Use** (rule 1 if LGPL, rule 3 if unstated) | Read each dictionary's licence file at download. If one is GPL, using the words as data is generally fine, but confirm before copying files verbatim. |
@@ -44,5 +44,5 @@ No independently documented South African hate-speech dataset (Afrikaans, Sesoth
 
 ## Who does what
 
-- **The owner** approves this table by merging the PR, and decides on the Stats SA row.
+- **The owner** approves this table by merging the PR. The Stats SA row was approved on 2026-09-25.
 - **Agents** write the importers for approved rows (T-024 onwards): download, derive word lists, and write files with the source and licence in the header. They never scrape a source that is not approved here.
