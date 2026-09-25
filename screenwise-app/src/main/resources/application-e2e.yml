@@ -17,10 +17,10 @@ screenwise:
   console:
     users:
       - username: reviewer
-        password: reviewer
+        password: "{noop}reviewer"
         roles: [reviewer]
       - username: editor
-        password: editor
+        password: "{noop}editor"
         roles: [lexicon_editor, approver]
 
 management:

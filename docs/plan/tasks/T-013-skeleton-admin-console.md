@@ -53,7 +53,7 @@ The console exists, is reachable, and closes the feedback loop once: a reviewer 
   - `/admin` and `/admin/` need any authenticated user;
   - anything else under `/admin` is denied.
   It is a plain class, so unit tests call it directly (testing-strategy: custom security components are called directly). The filter chain behaviour (redirect to login, 403, CSRF) is proven by Playwright (ADR 0007).
-- `ProblemDetailsAdvice` becomes `@RestControllerAdvice(annotations = RestController.class)`, so console errors are not rendered as JSON.
+- `ProblemDetailsAdvice` stays global. Scoping it to `@RestController` drops errors raised before a handler is chosen (the 415 detail would echo the `Content-Type` again, caught by `ScreenControllerTest`). A console error therefore renders as problem JSON, which is safe, just plain.
 
 **`admin`**
 - `ConsoleController` serves home (`/admin`) and login.

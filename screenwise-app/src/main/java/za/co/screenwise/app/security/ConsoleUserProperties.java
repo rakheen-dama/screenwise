@@ -1,0 +1,71 @@
+package za.co.screenwise.app.security;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
+
+/**
+ * Admin console users with passwords from configuration. Empty by default, so nobody can sign in
+ * until a profile or the environment configures someone. The {@code e2e} profile does; a developer
+ * running prof-dev sets {@code SCREENWISE_CONSOLE_USERS_0_USERNAME} and friends.
+ *
+ * @param users the users; usernames unique
+ */
+// SKELETON: completed by T-036 (OIDC login replaces configured users)
+@ConfigurationProperties("screenwise.console")
+record ConsoleUserProperties(@DefaultValue List<User> users) {
+
+    /** The console roles of docs/standards/security.md. */
+    static final Set<String> ROLES = Set.of("reviewer", "lexicon_editor", "legal_editor", "approver", "auditor");
+
+    ConsoleUserProperties {
+        users = List.copyOf(users);
+        Set<String> names = new HashSet<>();
+        for (int i = 0; i < users.size(); i++) {
+            if (!names.add(users.get(i).username())) {
+                throw new IllegalArgumentException("screenwise.console.users[" + i + "].username is a duplicate");
+            }
+        }
+    }
+
+    /**
+     * One console user.
+     *
+     * @param username the login name, recorded as the actor in the audit log
+     * @param password in Spring Security's {@code {id}encoded} form: {@code {bcrypt}...} for real
+     *     users; {@code {noop}...} only in the e2e profile
+     * @param roles at least one of {@link #ROLES}
+     */
+    record User(String username, String password, List<String> roles) {
+
+        User {
+            Objects.requireNonNull(username, "username");
+            Objects.requireNonNull(password, "password");
+            roles = List.copyOf(roles);
+            if (username.isBlank()) {
+                throw new IllegalArgumentException("screenwise.console.users[].username must not be blank");
+            }
+            // Messages name the user, never the password.
+            if (!password.startsWith("{") || password.indexOf('}') < 2) {
+                throw new IllegalArgumentException("screenwise.console.users[] password for " + username
+                        + " must name its encoding, for example {bcrypt}");
+            }
+            if (roles.isEmpty()) {
+                throw new IllegalArgumentException("console user " + username + " has no roles");
+            }
+            for (String role : roles) {
+                if (!ROLES.contains(role)) {
+                    throw new IllegalArgumentException("console user " + username + " has an unknown role");
+                }
+            }
+        }
+
+        @Override
+        public String toString() {
+            return "User[username=" + username + ", password=<hidden>, roles=" + roles + "]";
+        }
+    }
+}
