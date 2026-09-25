@@ -82,6 +82,7 @@ Template:
 Still open:
 - the corpus: one can be sourced, and a specification of what to collect is being written;
 - restricted-names ownership: "the owner together with Claude" conflicts with ADR 0006;
-- the peak volume;
-- dataset licences.
+- the peak volume.
+
+Dataset licences: researched, and proposed in `data/benign-vocab/SOURCES.md` (H-004 PR).
 **Answer:**

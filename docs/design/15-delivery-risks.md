@@ -55,6 +55,8 @@ Answer these here, by PR. Task H-006 tracks them. Answers are the owner's words;
 - [ ] What is the expected request volume at launch and at peak? It sizes the deployment and the LLM budget.
   - **Answer (owner, 2026-09-25):** About 1,000 requests a day at launch. The peak is not stated yet.
   - *At this volume a single small instance is ample, and the LLM budget is small even if every REVIEW goes to deep review. The p99 budget is about user experience, not throughput.*
-- [ ] Which public datasets and word lists have licences that allow commercial use?
+- [x] Which public datasets and word lists have licences that allow commercial use?
+  - **Answer (owner, 2026-09-25):** Research the licences; a source with no stated licence may be treated as usable. The researched list is in `data/benign-vocab/SOURCES.md` (H-004), where merging approves it.
+  - *No public hate-speech data covers Afrikaans, Sesotho, Setswana, Sepedi or SA English. Those rely on the curated lexicon (H-002) and golden set (H-005).*
 - [x] How many reviewers, covering which languages, will be available from Phase 2?
   - **Answer (owner, 2026-09-25):** Four, covering all languages.
