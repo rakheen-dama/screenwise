@@ -1,4 +1,13 @@
-import { test, expect, screen, sql, uuid, FIXTURE, CLIENTS } from "../fixtures";
+import { test, expect, screen, sql, uuid, hasProfTestDb, FIXTURE, CLIENTS } from "../fixtures";
+
+/** Runs database checks only against prof-test; elsewhere records that they were skipped. */
+async function onProfTestDb(check: () => Promise<void> | void) {
+  if (hasProfTestDb) {
+    await check();
+  } else {
+    test.info().annotations.push({ type: "skipped-db-check", description: "no prof-test database" });
+  }
+}
 
 const asA = { Authorization: `Bearer ${CLIENTS.a.token}` };
 const asB = { Authorization: `Bearer ${CLIENTS.b.token}` };
@@ -85,10 +94,12 @@ test.describe("GET /v1/decisions/{id}", () => {
     const r = await screenText(FIXTURE.highTerm);
     const id = uuid(r.decisionId);
     // The writer commits asynchronously; once the row is there the pending copy is gone.
-    await expect
-      .poll(() => sql(`select count(*) from decision where id = '${id}' and client_id = '${CLIENTS.a.id}'`))
-      .toBe("1");
-    expect(sql(`select count(*) from decision_signal where decision_id = '${id}'`)).not.toBe("0");
+    await onProfTestDb(async () => {
+      await expect
+        .poll(() => sql(`select count(*) from decision where id = '${id}' and client_id = '${CLIENTS.a.id}'`))
+        .toBe("1");
+      expect(sql(`select count(*) from decision_signal where decision_id = '${id}'`)).not.toBe("0");
+    });
 
     const res = await request.get(`/v1/decisions/${id}`, { headers: asA });
     expect(res.status()).toBe(200);
@@ -121,19 +132,23 @@ test.describe("deep review", () => {
     expect(reviewed.rationale).toBeTruthy();
 
     const id = uuid(r.decisionId);
-    expect(
-      sql(
-        `select count(*) from review_queue_item where decision_id = '${id}' and client_id = '${CLIENTS.a.id}' and status = 'OPEN'`,
-      ),
-    ).toBe("1");
-    expect(sql(`select provider || '/' || verdict from deep_review where decision_id = '${id}'`)).toBe(
-      "fake/ESCALATED",
-    );
+    await onProfTestDb(() => {
+      expect(
+        sql(
+          `select count(*) from review_queue_item where decision_id = '${id}' and client_id = '${CLIENTS.a.id}' and status = 'OPEN'`,
+        ),
+      ).toBe("1");
+      expect(sql(`select provider || '/' || verdict from deep_review where decision_id = '${id}'`)).toBe(
+        "fake/ESCALATED",
+      );
+    });
 
     // A retry returns the stored outcome and queues nothing twice.
     const again = await request.post(`/v1/decisions/${r.decisionId}/deep-review`, { headers: asA });
     expect(await again.json()).toEqual(reviewed);
-    expect(sql(`select count(*) from review_queue_item where decision_id = '${id}'`)).toBe("1");
+    await onProfTestDb(() => {
+      expect(sql(`select count(*) from review_queue_item where decision_id = '${id}'`)).toBe("1");
+    });
   });
 
   test("a BLOCK is 409 and another client's decision is 404; neither is queued", async ({ request, screenText }) => {
@@ -145,7 +160,10 @@ test.describe("deep review", () => {
     const review = await screenText(FIXTURE.unknown);
     const asOther = await request.post(`/v1/decisions/${review.decisionId}/deep-review`, { headers: asB });
     expect(asOther.status()).toBe(404);
-    expect(sql(`select count(*) from review_queue_item where decision_id in ('${uuid(blocked.decisionId)}', '${uuid(review.decisionId)}')`)).toBe("0");
+    const ids = `'${uuid(blocked.decisionId)}', '${uuid(review.decisionId)}'`;
+    await onProfTestDb(() => {
+      expect(sql(`select count(*) from review_queue_item where decision_id in (${ids})`)).toBe("0");
+    });
   });
 });
 
@@ -160,6 +178,10 @@ test.describe("OpenAPI", () => {
       "/v1/screen",
     ]);
     expect(doc.components.securitySchemes.bearer.scheme).toBe("bearer");
+    // The client id comes from the token; it must never be documented as something a client sends.
+    const params = JSON.stringify(doc.paths["/v1/screen"].post.parameters ?? []);
+    expect(params).not.toContain("za.co.screenwise");
+    expect(params).not.toContain("ClientId");
     expect(JSON.stringify(doc)).not.toContain("zzbadword");
   });
 });

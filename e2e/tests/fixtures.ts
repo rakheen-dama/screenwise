@@ -51,6 +51,22 @@ export async function screen(
  * Only for proving that something was persisted; specs talk to the app through its API. Needs the
  * stack started by scripts/e2e.sh (the container name is fixed in docker-compose.test.yml).
  */
+/**
+ * True when the prof-test Postgres container is reachable, so persistence can be checked. False
+ * when the suite runs against another system (E2E_BASE_URL pointing at staging): the API
+ * assertions still run, the database ones are skipped and noted on the test.
+ */
+export const hasProfTestDb: boolean = (() => {
+  try {
+    execFileSync("docker", ["inspect", "--format", "{{.State.Running}}", "prof-test-postgres"], {
+      stdio: "pipe",
+    });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
 export function sql(query: string): string {
   return execFileSync(
     "docker",

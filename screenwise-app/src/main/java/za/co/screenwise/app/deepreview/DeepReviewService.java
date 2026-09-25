@@ -51,7 +51,12 @@ public class DeepReviewService {
             DeepReviewRepository reviews,
             ObjectProvider<DeepReviewProvider> provider,
             Clock clock) {
-        this(decisions, reviews, Optional.ofNullable(provider.getIfUnique()), clock);
+        // getIfAvailable, not getIfUnique: two providers is a configuration bug and must stop start-up
+        // rather than silently escalate everything.
+        this(decisions, reviews, Optional.ofNullable(provider.getIfAvailable()), clock);
+        log.info(
+                "Deep-review provider: {}",
+                this.provider.map(DeepReviewProvider::name).orElse("none (every deep review escalates)"));
     }
 
     DeepReviewService(

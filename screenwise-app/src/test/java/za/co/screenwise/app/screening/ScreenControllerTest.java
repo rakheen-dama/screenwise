@@ -152,11 +152,35 @@ class ScreenControllerTest {
         screen(body("😀".repeat(100))).andExpect(status().isOk());
     }
 
+    static Stream<Arguments> acceptedAsSent() {
+        return Stream.of(
+                Arguments.of("combining marks, NFC", "Vho\u1E71ho Ma\u0161obane Kl\u00EAin"),
+                Arguments.of("combining marks, NFD", "Vhot\u032Dho Mas\u030Cobane Kle\u0302in"),
+                Arguments.of("ZWJ emoji sequence", "Runners \uD83D\uDC69\u200D\uD83D\uDC67 Club"),
+                Arguments.of("zero-width space", "River\u200Bbank Club"),
+                Arguments.of("right-to-left mark", "\u200FRiverbank Club"),
+                Arguments.of("mixed scripts", "Riverbank \u0420\u0443\u043D Club \u05D0"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("acceptedAsSent")
+    void unicodeTheNormaliserHandlesIsAcceptedAndStoredExactlyAsSent(String name, String text) throws Exception {
+        String response = screen(body(text))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        UUID id = UUID.fromString(JSON.readTree(response).get("decisionId").asString());
+
+        assertThat(decisions.pending(id).orElseThrow().request().text()).isEqualTo(text);
+    }
+
     static Stream<Arguments> invalid() {
         return Stream.of(
                 Arguments.of("{\"textType\":\"GROUP_NAME\"}", "text is required."),
                 Arguments.of(body(""), "text must not be blank."),
                 Arguments.of(body(" \t "), "text must not be blank."),
+                Arguments.of(body("\u00A0\u2007\u202F"), "text must not be blank."),
                 Arguments.of(
                         body("zzbadword " + "a".repeat(91)), "text must be at most 100 code points for GROUP_NAME."),
                 Arguments.of(body("zzbad" + "😀".repeat(96)), "text must be at most 100 code points for GROUP_NAME."),
@@ -198,6 +222,14 @@ class ScreenControllerTest {
                 .andExpect(jsonPath("$.detail").value(detail))
                 .andExpect(content().string(not(containsString("zzbad"))));
         assertThat(decisions.queued()).as("nothing screened or written").isZero();
+    }
+
+    @Test
+    void clientRefIsCappedInCodePoints() throws Exception {
+        // 128 code points, 256 chars.
+        String ref = "\uD83D\uDE00".repeat(128);
+        screen("{\"text\":\"Riverbank Runners Club\",\"textType\":\"GROUP_NAME\",\"clientRef\":\"" + ref + "\"}")
+                .andExpect(status().isOk());
     }
 
     @Test

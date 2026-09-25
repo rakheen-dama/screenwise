@@ -71,7 +71,7 @@ public class ScreeningService {
         }
         Optional<Locale> localeHint = localeHint(body.localeHint());
         String clientRef = body.clientRef();
-        if (clientRef != null && clientRef.length() > CLIENT_REF_MAX_LENGTH) {
+        if (clientRef != null && clientRef.codePointCount(0, clientRef.length()) > CLIENT_REF_MAX_LENGTH) {
             throw ApiProblem.badRequest("clientRef must be at most " + CLIENT_REF_MAX_LENGTH + " characters.");
         }
         return new ScreeningRequest(text, textType, localeHint, profile);
@@ -94,7 +94,7 @@ public class ScreeningService {
             throw ApiProblem.badRequest("text is required.");
         }
         String text = value.reveal();
-        if (text.isBlank()) {
+        if (text.codePoints().allMatch(ScreeningService::isSpace)) {
             throw ApiProblem.badRequest("text must not be blank.");
         }
         int max = switch (textType) {
@@ -116,6 +116,11 @@ public class ScreeningService {
             i += Character.charCount(codePoint);
         }
         return text;
+    }
+
+    /** Whitespace, including the no-break spaces {@link String#isBlank()} does not count. */
+    private static boolean isSpace(int codePoint) {
+        return Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint);
     }
 
     private static Optional<Locale> localeHint(@Nullable String value) {

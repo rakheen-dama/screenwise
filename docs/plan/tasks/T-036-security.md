@@ -20,6 +20,7 @@ Replace the skeleton's static tokens with real authentication, prove isolation, 
 - Deny by default; actuator exposure locked down.
 - Per-client rate limiting (in-process token bucket first; note the multi-instance limitation) returning 429 with `Retry-After`.
 - Request size limits, security headers, no stack traces in responses.
+- Decide whether `/v3/api-docs` stays public, and keep the skeleton's 401 problem-details body (`BearerTokenFilter`) when Spring Security's entry point takes over (from T-012).
 - Identity provider and claim names need a human answer; raise in the inbox early and build against the test issuer meanwhile.
 
 ## Acceptance criteria
