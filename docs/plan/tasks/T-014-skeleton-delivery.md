@@ -2,7 +2,7 @@
 id: T-014
 title: "Skeleton 5 of 6: container image, prof-test stack, Playwright project and CI e2e job"
 phase: 1
-status: todo
+status: in_progress
 owner: agent
 model: opus
 depends_on: [T-006, T-011]
