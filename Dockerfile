@@ -1,17 +1,20 @@
 # syntax=docker/dockerfile:1
-# Multi-stage build for screenwise-app. Draft: T-014 proves it and fixes tags that do not exist.
+# Multi-stage build for screenwise-app: Maven on JDK 25 builds; a JRE 25 image runs it as a non-root user.
 FROM maven:3.9-eclipse-temurin-25 AS build
 WORKDIR /src
+# Dependencies get their own layer, keyed on the POMs only, so a source-only change reuses it. They
+# live in the layer rather than a BuildKit cache mount, so they are cached wherever the layer is.
+ENV MAVEN_OPTS="-Dmaven.repo.local=/m2"
 COPY pom.xml ./
 COPY screenwise-core/pom.xml screenwise-core/
 COPY screenwise-app/pom.xml screenwise-app/
-RUN --mount=type=cache,target=/root/.m2 mvn -B -q -pl screenwise-app -am dependency:go-offline || true
+RUN mvn -B -q -pl screenwise-app -am dependency:go-offline
 COPY screenwise-core screenwise-core
 COPY screenwise-app screenwise-app
-RUN --mount=type=cache,target=/root/.m2 mvn -B -q -pl screenwise-app -am -DskipTests package \
-    && cp screenwise-app/target/*.jar /app.jar
-# Tests are NOT skipped in general: this image is built by scripts/e2e.sh after ./scripts/verify.sh
-# has run the unit suite. The image build only packages.
+# The image build only packages. The unit suite and every check run in ./scripts/verify.sh (CI job
+# "build"); the e2e suite then runs against this image.
+RUN mvn -B -q -pl screenwise-app -am -DskipTests package \
+    && cp screenwise-app/target/screenwise-app-*.jar /app.jar
 
 FROM eclipse-temurin:25-jre
 RUN useradd --system --uid 10001 --no-create-home screenwise \
@@ -20,4 +23,6 @@ USER screenwise
 WORKDIR /app
 COPY --from=build /app.jar /app/app.jar
 EXPOSE 8080
+# Exec form: java is PID 1 and receives SIGTERM itself, so server.shutdown=graceful drains requests
+# and the decision writer flushes before the JVM exits.
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
