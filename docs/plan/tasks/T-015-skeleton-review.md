@@ -2,7 +2,7 @@
 id: T-015
 title: "Skeleton 6 of 6: skeleton review and thickening plan"
 phase: 1
-status: todo
+status: in_progress
 owner: agent
 model: fable
 depends_on: [T-013, T-014]
