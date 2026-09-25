@@ -2,7 +2,7 @@
 
 The single place to see what to build next and why. Task files are the source of truth for scope and dependencies: `depends_on` decides what *can* start (`python3 scripts/tasks.py next --all`), and this file recommends the order among the tasks that can. When they disagree, the task files win; fix this file in the same PR.
 
-`tasks.py next` picks the lowest ready id, not this order. To follow the order, start a task by id: `/next-task T-041`.
+See it live with `python3 scripts/tasks.py order`: every task in this order, with its wave, and whether it is ready or what it waits for. `tasks.py next`, `/next-task` with no id, and the unattended loop all pick ready tasks in this order.
 
 Last revised: 2026-09-25 (T-015 skeleton gate).
 
@@ -96,5 +96,5 @@ Tasks in the same wave can run in parallel, each on its own branch and worktree.
 
 ## Keeping this file true
 
-- A PR that changes a task's `depends_on`, adds a task or finishes one updates this file.
+- A PR that changes a task's `depends_on` or adds a task updates this file. `python3 scripts/tasks.py validate`, which runs first in `./scripts/verify.sh` and so in CI, fails when this file misses an open task, names an unknown one, or lists a task before its dependencies.
 - `/plan-phase` rewrites it for each new phase.
