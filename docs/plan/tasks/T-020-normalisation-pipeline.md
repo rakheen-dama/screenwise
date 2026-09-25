@@ -2,7 +2,7 @@
 id: T-020
 title: Normalisation pipeline with multiple candidates
 phase: 1
-status: todo
+status: in_progress
 owner: agent
 model: fable
 depends_on: [T-015]
