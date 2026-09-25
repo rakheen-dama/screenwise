@@ -1,6 +1,6 @@
 import { test, expect } from "../fixtures";
 
-// @smoke: the only spec expected to pass before the skeleton tasks land.
+// @smoke: a quick check that the stack is up, readiness included; `./scripts/e2e.sh --grep @smoke`.
 test.describe("smoke @smoke", () => {
   test("liveness and readiness are UP", async ({ request }) => {
     const live = await request.get("/actuator/health/liveness");
