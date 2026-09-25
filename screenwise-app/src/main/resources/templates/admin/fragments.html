@@ -6,6 +6,10 @@
   <!-- console.js copies these into every htmx request, so htmx POSTs carry the CSRF token. -->
   <meta name="_csrf" th:content="${_csrf.token}">
   <meta name="_csrf_header" th:content="${_csrf.headerName}">
+  <!-- No eval, no script tags from responses, no history cache (it would copy screened text into
+       localStorage), no injected indicator styles (the CSP allows only our own stylesheet). -->
+  <meta name="htmx-config"
+        content='{"allowEval":false,"allowScriptTags":false,"historyCacheSize":0,"includeIndicatorStyles":false}'>
   <title th:text="|${title} · Screenwise console|">Screenwise console</title>
   <link rel="stylesheet" th:href="@{/admin/assets/console.css}">
   <script th:src="@{/vendor/htmx/2.0.11/htmx.min.js}" defer></script>

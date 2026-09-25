@@ -112,8 +112,8 @@ class JdbcLexiconEditStore implements LexiconEditStore {
         return "LEX-" + language + "-" + String.format(Locale.ROOT, "%04d", number);
     }
 
-    // The audit log is the lexicon's history, so it carries the term (docs/standards/security.md
-    // restricts who reads it); decision audits carry ids only.
+    // The audit log is the lexicon's history, so it carries the term; reading it belongs to the
+    // auditor role (design 14, "Access control"). Decision audits carry ids only.
     private static Map<String, @Nullable Object> entry(NewTerm term, EntryStatus status) {
         Map<String, @Nullable Object> entry = new LinkedHashMap<>();
         entry.put("term", term.term());

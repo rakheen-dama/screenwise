@@ -45,7 +45,7 @@ final class ConsoleAccess implements AuthorizationManager<RequestAuthorizationCo
     private static final List<Rule> RULES = List.of(
             rule("/admin/login", new Requirement.Anyone()),
             rule("/admin/assets/**", new Requirement.Anyone()),
-            rule("/vendor/**", new Requirement.Anyone()),
+            rule("/vendor/htmx/**", new Requirement.Anyone()),
             rule("/admin", new Requirement.SignedIn()),
             rule("/admin/", new Requirement.SignedIn()),
             rule("/admin/logout", new Requirement.SignedIn()),

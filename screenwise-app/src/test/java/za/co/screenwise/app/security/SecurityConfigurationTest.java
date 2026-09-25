@@ -43,6 +43,29 @@ class SecurityConfigurationTest {
         assertThat(SecurityConfiguration.users(properties, environment("prod"))).hasSize(1);
     }
 
+    @Test
+    void weakEncodingsAreRefusedEverywhere() {
+        for (String weak :
+                List.of("{MD5}5f4dcc3b5aa765d61d8327deb882cf99", "{SHA-1}x", "{sha256}x", "{ldap}x", "{MD4}x")) {
+            var properties = new ConsoleUserProperties(
+                    List.of(new ConsoleUserProperties.User("editor", weak, List.of("lexicon_editor"))));
+
+            assertThatIllegalStateException()
+                    .as(weak)
+                    .isThrownBy(() -> SecurityConfiguration.users(properties, environment("e2e")))
+                    .withMessageNotContaining(weak);
+        }
+    }
+
+    @Test
+    void theConsolePolicyAllowsNoInlineScriptOrFraming() {
+        assertThat(SecurityConfiguration.CONSOLE_CSP)
+                .contains("script-src 'self';")
+                .contains("frame-ancestors 'none'")
+                .doesNotContain("unsafe-inline")
+                .doesNotContain("unsafe-eval");
+    }
+
     private static MockEnvironment environment(String... profiles) {
         MockEnvironment environment = new MockEnvironment();
         environment.setActiveProfiles(profiles);

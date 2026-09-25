@@ -80,7 +80,15 @@ class ConsoleAccessTest {
 
     @ParameterizedTest
     @ValueSource(
-            strings = {"/admin/users", "/admin/queuex", "/admin/lexicon-export", "/other", "/", "/admin/console.css"})
+            strings = {
+                "/admin/users",
+                "/admin/queuex",
+                "/admin/lexicon-export",
+                "/other",
+                "/",
+                "/admin/console.css",
+                "/vendor/README.md"
+            })
     void routesTheTableDoesNotNameAreDeniedEvenToEveryRole(String path) {
         Authentication everyone = user(
                 "root", "ROLE_reviewer", "ROLE_lexicon_editor", "ROLE_legal_editor", "ROLE_approver", "ROLE_auditor");

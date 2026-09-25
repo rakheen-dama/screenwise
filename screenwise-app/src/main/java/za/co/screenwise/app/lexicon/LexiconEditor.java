@@ -14,8 +14,9 @@ import za.co.screenwise.core.taxonomy.TargetGroup;
 
 /**
  * Adds a lexicon term from the admin console and makes it live. For the skeleton a term is
- * activated as soon as it is added, without the second approver Phase 2 requires; the version row
- * says so. The new version is picked up by every instance's snapshot reloader within seconds.
+ * activated as soon as it is added, without the second approver docs/standards/security.md
+ * requires, so this is refused unless {@link LexiconConsoleProperties} switches it on (only the
+ * {@code e2e} profile does); the version row records the missing approval. The new version is picked up by every instance's snapshot reloader within seconds.
  */
 // SKELETON: completed by T-031 (DRAFT, review and two-person activation as separate steps)
 @Service
@@ -23,10 +24,15 @@ public class LexiconEditor {
 
     static final int MAX_TERM_CODE_POINTS = 100;
 
-    private final LexiconEditStore store;
+    static final String SWITCHED_OFF =
+            "Adding and activating in one step is switched off here; two-person approval arrives with T-031.";
 
-    LexiconEditor(LexiconEditStore store) {
+    private final LexiconEditStore store;
+    private final boolean activateImmediately;
+
+    LexiconEditor(LexiconEditStore store, LexiconConsoleProperties properties) {
         this.store = store;
+        this.activateImmediately = properties.activateImmediately();
     }
 
     /** A term as the form sent it, unvalidated. */
@@ -73,10 +79,15 @@ public class LexiconEditor {
     /**
      * Validates, stores, activates.
      *
-     * @throws InvalidTerm if a field breaks a rule; nothing is stored
+     * @throws InvalidTerm if a field breaks a rule, or one-step activation is switched off; nothing
+     *     is stored
      */
     public Added addAndActivate(Form form, String editor) {
-        return store.addAndActivate(validate(form), editor);
+        NewTerm term = validate(form);
+        if (!activateImmediately) {
+            throw new InvalidTerm(SWITCHED_OFF);
+        }
+        return store.addAndActivate(term, editor);
     }
 
     /** Every entry, newest first. */
@@ -94,6 +105,10 @@ public class LexiconEditor {
         }
         if (term.codePoints().anyMatch(Character::isISOControl)) {
             throw new InvalidTerm("Term must not contain control characters.");
+        }
+        // Zero-width and bidi characters display deceptively in lists and audit rows.
+        if (term.codePoints().anyMatch(codePoint -> Character.getType(codePoint) == Character.FORMAT)) {
+            throw new InvalidTerm("Term must not contain invisible formatting characters.");
         }
         List<String> languages = languages(form.languages());
         Category category = constant(Category.class, form.category(), "Category");

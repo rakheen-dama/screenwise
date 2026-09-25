@@ -105,4 +105,9 @@ The console exists, is reachable, and closes the feedback loop once: a reviewer 
 3. **Human inbox:** operator-scoped console, and who allocates lexicon ids. T-031's importer must not run against a console-written database until the id question is answered.
 4. **T-031:** DRAFT, review and two-person activation as separate steps (the `SKELETON` marker on `LexiconEditor`). The version row already says "activated without second approval (skeleton)", and `approved_by` stays empty.
 5. **T-035:** the decision's current state shows the human outcome, and appeals join the queue (the `SKELETON` marker on `ReviewQueueService`).
-6. **T-030:** append-only enforcement on `audit_log` in the database (already in its scope), and an index on `review_queue_item (status, created_at)` once the queue grows.
+6. **Before `/admin` is exposed beyond prof-dev (with the OIDC task):**
+   - per-IP and per-username login throttling;
+   - an absolute session lifetime, because the 5-second queue refresh keeps an idle session alive forever and design 11 asks for capped sessions (security review).
+7. **T-030:** a retention rule for `exemplar.normalised_text`. It fills from Phase 1 now, for ALLOW verdicts too, and the owner's retention answer covered only `decision`.
+8. **T-039:** `server.servlet.session.cookie.secure: true` and `server.forward-headers-strategy` behind a TLS-terminating proxy. Without them the console cookie lacks `Secure` and there is no HSTS.
+9. **T-030:** append-only enforcement on `audit_log` in the database (already in its scope), and an index on `review_queue_item (status, created_at)` once the queue grows.

@@ -30,12 +30,15 @@ import org.springframework.security.web.SecurityFilterChain;
  *       Error dispatches are let through so a 403 or 404 page can render.
  * </ol>
  *
- * <p>Console users come from configuration. {@code {noop}} passwords are refused outside the
- * {@code e2e} profile, so anything real must be hashed. docs/standards/security.md asks for OIDC
+ * <p>Console users come from configuration, with bcrypt, argon2, pbkdf2 or scrypt hashes; {@code
+ * {noop}} is accepted only in the {@code e2e} profile. docs/standards/security.md asks for OIDC
  * console login; that has no task yet (T-013 follow-up).
  */
 @Configuration(proxyBeanMethods = false)
 class SecurityConfiguration {
+
+    static final String CONSOLE_CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self';"
+            + " object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
     @Bean
     FilterRegistrationBean<BearerTokenFilter> bearerTokenFilter(ApiClientProperties properties) {
@@ -65,6 +68,9 @@ class SecurityConfiguration {
                         .permitAll()
                         .anyRequest()
                         .access(new ConsoleAccess()))
+                // A second layer under Thymeleaf's escaping: the console shows end users' text to
+                // operators. Scripts and styles are files of our own; nothing inline, no framing.
+                .headers(headers -> headers.contentSecurityPolicy(csp -> csp.policyDirectives(CONSOLE_CSP)))
                 .formLogin(login -> login.loginPage("/admin/login").defaultSuccessUrl("/admin", true))
                 .logout(logout -> logout.logoutUrl("/admin/logout").logoutSuccessUrl("/admin/login?logout"))
                 .build();
@@ -80,13 +86,20 @@ class SecurityConfiguration {
         return new InMemoryUserDetailsManager(users(properties, environment));
     }
 
+    /** Slow, salted hashes only; the delegating encoder would also accept MD5 and SHA-1. */
+    static final List<String> STRONG_ENCODINGS = List.of(
+            "{bcrypt}", "{argon2@SpringSecurity_v5_8}", "{pbkdf2@SpringSecurity_v5_8}", "{scrypt@SpringSecurity_v5_8}");
+
     static List<UserDetails> users(ConsoleUserProperties properties, Environment environment) {
         boolean e2e = environment.matchesProfiles("e2e");
         return properties.users().stream()
                 .map(user -> {
-                    if (user.password().startsWith("{noop}") && !e2e) {
+                    boolean strong = STRONG_ENCODINGS.stream().anyMatch(user.password()::startsWith);
+                    boolean testOnly = e2e && user.password().startsWith("{noop}");
+                    if (!strong && !testOnly) {
                         throw new IllegalStateException("console user " + user.username()
-                                + " has an unhashed password outside the e2e profile");
+                                + " needs a password hashed with bcrypt, argon2, pbkdf2 or scrypt"
+                                + " ({noop} only in the e2e profile)");
                     }
                     return User.withUsername(user.username())
                             .password(user.password())

@@ -77,6 +77,17 @@ test.describe("admin console", () => {
     await expect(page.getByTestId("login-error")).toBeVisible();
   });
 
+  test("console pages carry a strict Content-Security-Policy and htmx runs without eval", async ({ page }) => {
+    const res = await page.goto("/admin/login");
+    const csp = res?.headers()["content-security-policy"] ?? "";
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).not.toContain("unsafe-inline");
+    await login(page, "reviewer");
+    await page.goto("/admin/queue");
+    expect(await page.evaluate(() => (window as unknown as { htmx: { config: { allowEval: boolean } } }).htmx.config.allowEval)).toBe(false);
+  });
+
   test("severe text is blurred until clicked", async ({ page }) => {
     await login(page, "editor");
     await page.goto("/admin/lexicon");

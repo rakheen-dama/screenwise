@@ -33,7 +33,8 @@ public class AuditLog {
      * @param actor who did it: a console username
      * @param action what, as {@code <area>.<verb>}, for example {@code lexicon.activate}
      * @param entity what it was done to, as {@code <table>:<id>}
-     * @param after the state after the action; ids and codes, never screened text
+     * @param after the state after the action: ids and codes, never screened text; {@code lexicon.*}
+     *     actions may carry the lexicon entry itself, since the audit log is the lexicon's history
      */
     public void record(String actor, String action, String entity, Map<String, ? extends @Nullable Object> after) {
         Objects.requireNonNull(actor, "actor");

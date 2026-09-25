@@ -19,7 +19,7 @@ import za.co.screenwise.core.taxonomy.TargetGroup;
 class LexiconEditorTest {
 
     private final RecordingStore store = new RecordingStore();
-    private final LexiconEditor editor = new LexiconEditor(store);
+    private final LexiconEditor editor = new LexiconEditor(store, new LexiconConsoleProperties(true));
 
     private static LexiconEditor.Form form(
             @Nullable String term,
@@ -58,6 +58,12 @@ class LexiconEditorTest {
                 Arguments.of(
                         form("zz\u0000bad", "en", "PROFANITY", null, "HIGH"),
                         "Term must not contain control characters."),
+                Arguments.of(
+                        form("zz\u200Bbad", "en", "PROFANITY", null, "HIGH"),
+                        "Term must not contain invisible formatting characters."),
+                Arguments.of(
+                        form("zz\u202Ebad", "en", "PROFANITY", null, "HIGH"),
+                        "Term must not contain invisible formatting characters."),
                 Arguments.of(form("zzbad", "", "PROFANITY", null, "HIGH"), "Languages are required."),
                 Arguments.of(form("zzbad", null, "PROFANITY", null, "HIGH"), "Languages are required."),
                 Arguments.of(
@@ -84,6 +90,16 @@ class LexiconEditorTest {
         assertThatThrownBy(() -> editor.addAndActivate(form, "editor"))
                 .isInstanceOf(LexiconEditor.InvalidTerm.class)
                 .hasMessage(message);
+        assertThat(store.added).isEmpty();
+    }
+
+    @Test
+    void oneStepActivationIsRefusedUnlessSwitchedOn() {
+        LexiconEditor off = new LexiconEditor(store, new LexiconConsoleProperties(false));
+
+        assertThatThrownBy(() -> off.addAndActivate(form("zznewterm", "en", "PROFANITY", null, "HIGH"), "editor"))
+                .isInstanceOf(LexiconEditor.InvalidTerm.class)
+                .hasMessage(LexiconEditor.SWITCHED_OFF);
         assertThat(store.added).isEmpty();
     }
 
