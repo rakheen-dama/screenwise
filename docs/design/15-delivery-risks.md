@@ -34,12 +34,20 @@ The largest risk is data, not engineering: without native-speaker lexicons and l
 
 Answer these here, by PR. Task H-006 tracks them.
 
-- [ ] Is there an existing corpus of real group names, even unlabelled? This decides whether a model can ship at launch.
+- [ ] Is there an existing corpus of real group names, even unlabelled? This decides whether a model can ship at launch.    
+Not yet but one can be sourced. Require examples of what I am required to find. Also Perplexity AI can be used to get a starting set.
 - [ ] May user text leave South Africa for deep review, or must the LLM run in-region?
+Yes
 - [ ] Is this one platform's internal service, or a multi-tenant product for several clients? It affects isolation, billing and whether exemplars are shared.
+Single service
 - [ ] Who owns the restricted-names list, and what is the approval chain?
+I own it, along with claude ai
 - [ ] Confirm the numeric targets in section 2, per severity tier.
 - [ ] What does the client do with REVIEW while waiting: hold the name, allow provisionally, or show a placeholder?
+allow provisionally
 - [ ] What is the expected request volume at launch and at peak? It sizes the deployment and the LLM budget.
+1000 per day
 - [ ] Which public datasets and word lists have licences that allow commercial use?
 - [ ] How many reviewers, covering which languages, will be available from Phase 2?
+4 covering all languages
+- 
