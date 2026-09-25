@@ -38,7 +38,7 @@ class DefaultNormaliserTest {
     void caseFoldingIgnoresTheDefaultLocale() {
         Locale saved = Locale.getDefault();
         try {
-            // Under a Turkish default, an unlocalised toLowerCase() turns I into dotless i and drops the dot of İ.
+            // Under a Turkish default, a locale-sensitive lower case drops the dot of İ; ASCII never reaches that code.
             Locale.setDefault(Locale.forLanguageTag("tr"));
             assertThat(candidates("TITLE")).containsExactly("title");
             assertThat(candidates("\u0130")).containsExactly("i\u0307");

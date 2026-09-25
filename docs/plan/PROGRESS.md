@@ -2,6 +2,25 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-25: T-010 skeleton core engine
+
+- The whole Tier 1 shape now runs in `screenwise-core`, each stage thin, and all four synthetic golden items pass through the real engine in `verify` (`SyntheticGoldenSetTest`, exact match).
+  - `normalise`: `Normaliser`, `NormalisedText` (code points with an offset map to the original), `DefaultNormaliser` (NFKC, `Locale.ROOT` lower case, fixed digit folding as a second candidate), `Words`.
+  - `match`: in-house code-point Aho-Corasick (no boxing when searching), `LexiconMatcher` (whole word only), `RestrictedNameMatcher` (all three rules, primary candidate).
+  - `vocab`: `VocabularyIndex` and `Coverage`, which travels beside the signals.
+  - `policy`: `PolicyProfile.decide(PolicyInput)` gives a `PolicyDecision`.
+  - Root package: `EngineSnapshot`, `SnapshotBuilder`, `ScreeningEngine` (atomic swap), and no-op `ModelScorer`/`ExemplarSimilarity`.
+- **Scope widened with the owner's approval:** two golden items needed leetspeak folding and the qualifier rule. The fix is fixed digit folding (no `1`) and all three restricted-name rules; ADR 0008 is amended and T-023's scope rewritten.
+- **Architect decisions:**
+  - Orchestration lives in the root package so that `engine` stays the contract package, with a new ArchUnit no-cycles rule.
+  - The builder takes parsed records, ready for T-011's database rows.
+  - `ScreeningResult.normalisedText` is added for T-011/T-012.
+  - HIGH hits block through a rule-4 stand-in with `CATEGORY_THRESHOLD`, since no `LEXICON_HIGH` code exists; the e2e spec was corrected.
+  - The in-house automaton is the decision (no core dependency).
+- Zero words means coverage 0, so text the engine cannot read goes to REVIEW. Confidence is 1.0 for deterministic blocks and the coverage ratio otherwise (T-025 defines it properly).
+- Trap: Error Prone rejects an unlocalised `toLowerCase()`, but only a test under a Turkish default locale proves ROOT at run time, and ASCII never reaches that code.
+- Follow-ups are in the task file: the T-025/T-026 confidence duplicate, the app marker scan (T-011), profile-name validation (T-012), number folding (T-020).
+
 ## 2026-09-24: T-005 golden-set format and metrics harness
 
 - New `core.testsupport.goldenset` (in the core test-jar):

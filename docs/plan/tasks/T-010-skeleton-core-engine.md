@@ -2,7 +2,7 @@
 id: T-010
 title: "Skeleton 1 of 6: core engine end to end on synthetic tokens"
 phase: 1
-status: in_progress
+status: done
 owner: agent
 model: fable
 depends_on: [T-003, T-004, T-005]
@@ -27,10 +27,10 @@ The whole Tier 1 shape in `screenwise-core`, each stage as thin as it can be whi
 
 ## Acceptance criteria
 
-- [ ] The four synthetic golden items produce their expected verdicts (ALLOW for known-benign, BLOCK for the HIGH term, BLOCK for the restricted name, REVIEW for unknown tokens).
-- [ ] Concurrency test: continuous screening while snapshots swap; every result carries exactly one snapshot's versions.
-- [ ] Core stays pure Java (ArchUnit) and meets its coverage gate.
-- [ ] Every `SKELETON` comment names an existing task id (a test greps for them and checks against `docs/plan/tasks`).
+- [x] The four synthetic golden items produce their expected verdicts (ALLOW for known-benign, BLOCK for the HIGH term, BLOCK for the restricted name, REVIEW for unknown tokens).
+- [x] Concurrency test: continuous screening while snapshots swap; every result carries exactly one snapshot's versions.
+- [x] Core stays pure Java (ArchUnit) and meets its coverage gate.
+- [x] Every `SKELETON` comment names an existing task id (a test greps for them and checks against `docs/plan/tasks`).
 
 ## Plan
 
