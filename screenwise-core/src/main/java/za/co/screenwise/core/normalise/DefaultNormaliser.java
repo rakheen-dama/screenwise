@@ -37,7 +37,7 @@ public final class DefaultNormaliser implements Normaliser {
         int start = 0;
         while (start < count) {
             int end = start + 1;
-            while (end < count && isMark(original[end])) {
+            while (end < count && Words.isMark(original[end])) {
                 end++;
             }
             int first = original[start];
@@ -87,13 +87,6 @@ public final class DefaultNormaliser implements Normaliser {
             case '7' -> 't';
             default -> 0;
         };
-    }
-
-    private static boolean isMark(int codePoint) {
-        int type = Character.getType(codePoint);
-        return type == Character.NON_SPACING_MARK
-                || type == Character.ENCLOSING_MARK
-                || type == Character.COMBINING_SPACING_MARK;
     }
 
     /** Parallel int arrays that grow; NFKC can expand a sequence (a ligature, a fraction). */
