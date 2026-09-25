@@ -2,6 +2,7 @@ package za.co.screenwise.core;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
@@ -75,6 +76,14 @@ final class ArchitectureRules {
             .orShould()
             .callConstructorWhere(OPENS_A_FILE_BY_NAME)
             .because("core does no I/O; loaders read from a Reader the caller opens");
+
+    static final ArchRule CORE_PACKAGES_ARE_FREE_OF_CYCLES = packagesFreeOfCycles("za.co.screenwise.core");
+
+    // Stages depend on the engine package's contract types; orchestration sits in the root package and depends on
+    // the stages. A cycle means a stage reached back into orchestration.
+    static ArchRule packagesFreeOfCycles(String root) {
+        return slices().matching(root + ".(*)..").should().beFreeOfCycles();
+    }
 
     static final ArchRule NO_STANDARD_STREAMS = GeneralCodingRules.NO_CLASSES_SHOULD_ACCESS_STANDARD_STREAMS;
 

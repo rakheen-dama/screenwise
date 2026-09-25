@@ -15,6 +15,9 @@ class CoreArchitectureTest {
     static final ArchRule coreDependsOnlyOnTheJdk = ArchitectureRules.CORE_DEPENDS_ONLY_ON_THE_JDK;
 
     @ArchTest
+    static final ArchRule corePackagesAreFreeOfCycles = ArchitectureRules.CORE_PACKAGES_ARE_FREE_OF_CYCLES;
+
+    @ArchTest
     static final ArchRule noFileSystem = ArchitectureRules.NO_FILE_SYSTEM;
 
     @ArchTest
