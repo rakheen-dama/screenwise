@@ -58,6 +58,17 @@ The whole Tier 1 shape in `screenwise-core`, each stage as thin as it can be whi
 - Engine: golden harness over `data/examples` with `assertNoMismatches`; builder from the example files; concurrency test (screening threads while another thread swaps between two snapshots with different lexicon versions; every result's versions equal one snapshot's, and the set seen is a subset of the two); unknown profile.
 - `SkeletonMarkersTest`: scans `screenwise-core/src/main` for `SKELETON: completed by T-xxx` and checks each id has a file in `docs/plan/tasks`.
 
+**Architect review (proceed with changes), all adopted**
+
+1. Orchestration (`ScreeningEngine`, `EngineSnapshot`, `SnapshotBuilder`, `ModelScorer`, `ExemplarSimilarity`) lives in the root package `za.co.screenwise.core`; `engine` stays the contract package, so there is no cycle. A new ArchUnit rule keeps core's packages free of cycles.
+2. `SnapshotBuilder` takes parsed records (T-011 reads rows from Postgres), not `Reader`s; terms and names go through the same `Normaliser` as input.
+3. `ScreeningResult` gains `normalisedText` (the primary candidate; T-011 stores it and T-012 keys the cache on it), left out of `toString`.
+4. HIGH blocking is a skeleton rule 4 in fourth position with `CATEGORY_THRESHOLD`; rule 2 is SEVERE only. Every rule whose outcome equals the final verdict adds its code. `e2e/tests/api/screen.spec.ts` asserts `LEXICON_HIGH`, which is not a code; fixed here. Confidence is marked for T-025.
+5. `PolicyProfile.decide(PolicyInput)`, so the verified-owner claim (T-023/T-025) is an added component.
+6. Spans stay out of `Signal` for now; T-021 adds them to evidence (noted on `toSignal()`).
+7. The in-house automaton is the decision: no core dependency, no ADR; T-021 need not revisit it.
+8. The concurrency test asserts both snapshots' versions were seen; `ScreeningEngine` takes its first snapshot in the constructor; `CONTAINS_WORD` matches multi-word names as a whole-word phrase.
+
 **Risks**
 
 - Package cycle: `engine` holds the value types (T-003) and the orchestration, so `engine` ↔ `match`/`policy` depend on each other. See the architect's review below.
