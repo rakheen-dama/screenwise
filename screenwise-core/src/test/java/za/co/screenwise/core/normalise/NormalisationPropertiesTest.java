@@ -99,21 +99,26 @@ class NormalisationPropertiesTest {
 
     @ParameterizedTest(name = "input {0}")
     @MethodSource("inputs")
-    void theFormWithEveryStepAppliedAndItsFirstReadingAlwaysSurviveTheCap(int index, String input) {
+    void theFormsWithEveryStepAppliedAndTheirFirstReadingsAlwaysSurviveTheCap(int index, String input) {
         List<String> candidates =
                 NORMALISER.normalise(input).stream().map(NormalisedText::text).toList();
-        NormalisedText stacked = Repeats.collapse(Separators.joined(Diacritics.strip(CaseFold.ofRaw(input))));
-        List<NormalisedText> readings = Leet.readings(stacked, 1);
+        NormalisedText stripped = Diacritics.strip(CaseFold.ofRaw(input));
         String where = "input " + index + " " + codePointsOf(input);
 
+        assertChainSurvives(candidates, Repeats.collapse(Separators.joined(stripped)), "joined chain: " + where);
+        assertChainSurvives(candidates, Repeats.collapse(Separators.flat(stripped)), "flat chain: " + where);
+    }
+
+    private static void assertChainSurvives(List<String> candidates, NormalisedText stacked, String where) {
         if (stacked.length() > 0) {
             assertThat(candidates)
-                    .as("stacked form: %s", where)
+                    .as(where)
                     .contains(CaseFold.canonical(stacked).text());
         }
+        List<NormalisedText> readings = Leet.readings(stacked, 1);
         if (!readings.isEmpty()) {
             assertThat(candidates)
-                    .as("first reading of the stacked form: %s", where)
+                    .as("first reading of the %s", where)
                     .contains(CaseFold.canonical(readings.getFirst()).text());
         }
     }
