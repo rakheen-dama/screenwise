@@ -19,7 +19,7 @@
 
 ### 2.1 SKELETON markers
 
-There are 28 markers: 14 in the app, 10 in core main (`LexiconMatcher` carries two) and 4 in core tests. All are in the agreed form, and all name a task that exists and is todo. Five pointed at tasks whose scope did not cover the work. This PR fixes them: three markers are retargeted to new tasks, and two tasks' scopes are extended to cover their markers. One more marker is reworded:
+There are 28 markers: 14 in the app, 10 in core main (`LexiconMatcher` carries two) and 4 in core tests. All are in the agreed form, and all name a task that exists and is todo. Six pointed at tasks whose scope did not cover the work. This PR fixes them: three markers are retargeted to new tasks, and two tasks' scopes are extended to cover their markers. One more marker is reworded:
 
 | Marker | Was | Now |
 | --- | --- | --- |

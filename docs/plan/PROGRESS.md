@@ -6,7 +6,7 @@ Newest entry first. One entry per task session. Keep entries short and factual: 
 
 - **Gate report** `docs/plan/gates/skeleton-gate.md`. Recommendation: pass. Merging it is the owner's sign-off (ADR 0008).
 - **Audit**, done by a read-only subagent:
-  - 28 SKELETON markers, all well-formed and naming todo tasks. Five pointed at tasks whose scope did not cover them: three were retargeted to new tasks, two tasks' scopes were extended, and one marker was reworded.
+  - 28 SKELETON markers, all well-formed and naming todo tasks. Six pointed at tasks whose scope did not cover them: three were retargeted to new tasks, two tasks' scopes were extended, and one marker was reworded.
   - The marker scan covers core only; T-041 fixes that.
   - Rule gaps now owned: signals versus verdicts (T-025), the database off the hot path (T-034), no edits to merged migrations (T-030), thin controllers (T-033), redaction in the logs (T-037).
   - e2e covers the whole skeleton flow, with no fixme left.
