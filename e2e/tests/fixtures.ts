@@ -47,26 +47,32 @@ export async function screen(
 }
 
 /**
- * Runs one query in a read-only transaction in the prof-test database and returns the first column of the first row.
- * Only for proving that something was persisted; specs talk to the app through its API. Needs the
- * stack started by scripts/e2e.sh (the container name is fixed in docker-compose.test.yml).
+ * True when the suite targets prof-test, so persistence can be checked. False when it runs against
+ * another system (E2E_BASE_URL pointing elsewhere): the API assertions still run, the database ones
+ * are skipped and noted on the test. Targeting prof-test without its database is an error, never
+ * a silent skip.
  */
-/**
- * True when the prof-test Postgres container is reachable, so persistence can be checked. False
- * when the suite runs against another system (E2E_BASE_URL pointing at staging): the API
- * assertions still run, the database ones are skipped and noted on the test.
- */
+export const PROF_TEST_URL = "http://localhost:8081";
+
 export const hasProfTestDb: boolean = (() => {
+  if ((process.env.E2E_BASE_URL ?? PROF_TEST_URL) !== PROF_TEST_URL) {
+    return false;
+  }
   try {
     execFileSync("docker", ["inspect", "--format", "{{.State.Running}}", "prof-test-postgres"], {
       stdio: "pipe",
     });
     return true;
   } catch {
-    return false;
+    throw new Error("e2e targets prof-test but the prof-test-postgres container is not reachable through docker");
   }
 })();
 
+/**
+ * Runs one query in a read-only transaction in the prof-test database and returns the first column of the first row.
+ * Only for proving that something was persisted; specs talk to the app through its API. Needs the
+ * stack started by scripts/e2e.sh (the container name is fixed in docker-compose.test.yml).
+ */
 export function sql(query: string): string {
   return execFileSync(
     "docker",

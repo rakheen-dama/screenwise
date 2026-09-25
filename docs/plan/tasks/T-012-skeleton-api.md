@@ -2,7 +2,7 @@
 id: T-012
 title: "Skeleton 3 of 6: screen, decision and deep-review endpoints with a fake provider"
 phase: 1
-status: in_progress
+status: done
 owner: agent
 model: opus
 depends_on: [T-011]
@@ -27,9 +27,9 @@ The three calls a client makes, wired to the real engine and store, with the dee
 
 ## Acceptance criteria
 
-- [ ] Unit tests (MockMvc or `RestTestClient` with the engine and repositories faked) for success, each validation error, unknown decision, wrong client, and that no response contains matched terms or the input text.
-- [ ] A Playwright API spec `e2e/tests/api/screen.spec.ts` covers the four golden items and a deep-review escalation against `prof-test` (lands with T-014's project; write it here, it runs there).
-- [ ] App coverage gate on and met; `./scripts/verify.sh` passes.
+- [x] Unit tests (MockMvc or `RestTestClient` with the engine and repositories faked) for success, each validation error, unknown decision, wrong client, and that no response contains matched terms or the input text.
+- [x] A Playwright API spec `e2e/tests/api/screen.spec.ts` covers the four golden items and a deep-review escalation against `prof-test` (lands with T-014's project; write it here, it runs there).
+- [x] App coverage gate on and met; `./scripts/verify.sh` passes.
 
 ## Plan
 

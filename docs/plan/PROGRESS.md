@@ -2,6 +2,36 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-25: T-012 screen, decision and deep-review endpoints with a fake provider
+
+- The three client calls exist:
+  - `POST /v1/screen` validates, screens against one snapshot read and answers. The decision goes to the async writer; the hot path touches no database.
+  - `GET /v1/decisions/{id}` reads from the writer's pending map (put before queueing, removed after commit or drop), then from the table.
+  - `POST /v1/decisions/{id}/deep-review?mode=sync` runs deep review.
+  - Every lookup binds `client_id`, so another client's id is 404, never 403.
+- **Validation** runs before any work. It checks for text that is:
+  - present, not blank (no-break spaces count as blank) and at most 100 code points;
+  - free of C0/C1 control characters and lone surrogates;
+  - of a known text type, with a profile present in the snapshot that screens;
+  - with a BCP 47 locale and a `clientRef` of at most 128 code points.
+  Errors are RFC 9457 problem details whose `detail` names the rule, never the value; Spring's own messages that quote input are replaced.
+- **Deep review:**
+  - `DeepReviewProvider` sits behind an interface. `FakeDeepReviewProvider` is registered only with `screenwise.deep-review.provider=fake`.
+  - Only a REVIEW decision is reviewed; anything else is 409, so a restricted-name hit never reaches a provider, and there is an explicit guard on restricted signals too.
+  - No provider, or a failing one, gives ESCALATED.
+  - ESCALATED writes `deep_review` plus an OPEN `review_queue_item` in one transaction. The service decides this, not the fake.
+  - A retry returns the stored outcome. `recommendedAction` gains `HUMAN_REVIEW`, recorded in `03-api.md`.
+- **Auth skeleton:** `BearerTokenFilter` on `/v1/*` compares SHA-256 digests with `MessageDigest.isEqual` against every configured client; the default profile has none. **Security review BLOCKER fixed:** the committed e2e tokens would have worked anywhere the `e2e` profile was switched on. `TestProfileGuard` now stops start-up unless `SCREENWISE_STACK=prof-test` (set only by `docker-compose.test.yml`) and `e2e` is the only profile.
+- **`Redacted`** wraps screened text: `toString` gives only the code-point count, and it refuses JSON serialisation. Console logs are ECS JSON. The prof-test app log from a full e2e run (DEBUG level) contains none of the synthetic inputs.
+- **New dependency:** springdoc-openapi-starter-webmvc-api 3.1.1 (Apache-2.0, API only, no UI) serves `/v3/api-docs` for `/v1/**`. It brings Jackson 2.21 and swagger-core 2.2 alongside Boot's Jackson 3.
+- **Scope decision:** no Caffeine decision cache and no `clientRef` idempotency; both are T-034's. "Cache" here is the pending map.
+- **Coverage gate** on for the app with no exclusions: 81.2% line, 91.5% branch (baseline 64.6% line). New JDBC repositories are tested against a Mockito `JdbcClient` for tenant scoping; `SnapshotRefresh` got its first tests.
+- **p99 of `POST /v1/screen`** against prof-test, 1,000 sequential requests after 200 warm-up: **p50 3.64 ms, p95 5.82 ms, p99 8.62 ms, max 22.60 ms**. A second run gave p99 9.87 ms. The HTTP floor measured in T-014 was p99 5.51 ms.
+- e2e: `screen.spec.ts` fixmes removed. It adds unknown and malformed ids, the row landing then being read from the table, the queue item landing, a retry not queueing twice, the 409, and the OpenAPI document. Database checks use `docker exec prof-test-postgres psql` in a read-only transaction and are skipped when that container is absent.
+- Trap: the repo's Bash guard rejects any command containing Maven's skip-tests property, even set to false. To run one app test, install core first, then `-pl screenwise-app test -Dtest=...`.
+- Trap: a stale installed parent POM makes `-pl screenwise-app` fail with "archunit-junit5 version is missing"; `./mvnw -N install` fixes it.
+- Follow-ups 1 to 10 are in the task file: T-020, T-030/T-034, T-033, T-034, T-035, T-036, T-037, and Phase 2.
+
 ## 2026-09-25: T-014 container image, prof-test stack, Playwright project and CI e2e job
 
 - The CI `e2e` job passes for the first time (2m56s). It had failed on every run because `e2e/package-lock.json` was missing; it is committed now (Playwright 1.63.0).
