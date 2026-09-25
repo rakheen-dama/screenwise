@@ -2,11 +2,14 @@
 """Task tool for the Screenwise build. State lives in docs/plan/tasks/*.md front matter.
 
 Commands:
-  status              summary by phase and status, plus what is ready next
-  next [--all]        first ready agent task as 'ID MODEL' (exit 3 when none); --all lists every ready task
+  status              summary by phase and status, plus what is ready next (in recommended order)
+  order               every task in the recommended order of docs/plan/ORDER.md, with wave and state
+  next [--all]        first ready agent task as 'ID MODEL' (exit 3 when none); --all lists every ready task.
+                      Ready tasks come in the order docs/plan/ORDER.md recommends, then by id.
   show ID             print the task file
   set ID STATUS       change status: todo | in_progress | review | done | blocked
-  validate            check ids, fields, dependencies and cycles (exit 1 on error)
+  validate            check ids, fields, dependencies, cycles, and that ORDER.md lists every open
+                      agent task after its dependencies (exit 1 on error)
   report              plain-language state for a human: done, waiting for merge, blocked, what needs you
 
 A task is READY when status is todo, owner is agent, every dependency is done,
@@ -102,6 +105,59 @@ def validate(tasks: dict[str, dict]) -> list[str]:
 
     for tid in tasks:
         visit(tid, [])
+    return errors + validate_order(tasks)
+
+
+ORDER_FILE = ROOT / "docs" / "plan" / "ORDER.md"
+
+
+def recommended_order() -> list[tuple[str, str]]:
+    """(task id, wave label) in the order docs/plan/ORDER.md lists them; the first bold mention counts."""
+    if not ORDER_FILE.exists():
+        return []
+    order: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    wave = ""
+    for line in ORDER_FILE.read_text(encoding="utf-8").splitlines():
+        heading = re.match(r"^#{2,3} (Wave \d+)", line)
+        if heading:
+            wave = heading.group(1)
+            continue
+        if line.startswith("## ") and not heading:
+            wave = ""
+        if not line.lstrip().startswith("|") or not wave:
+            continue
+        # One task per table row: the first bold id; later ones are dependencies in the "After" column.
+        first = re.search(r"\*\*(T-\d{3})\*\*", line)
+        if first and first.group(1) not in seen:
+            seen.add(first.group(1))
+            order.append((first.group(1), wave))
+    return order
+
+
+def order_key(tasks: dict[str, dict]):
+    """Sort key: position in ORDER.md first, then id for anything it does not list."""
+    position = {tid: i for i, (tid, _) in enumerate(recommended_order())}
+    return lambda tid: (position.get(tid, len(position)), tid)
+
+
+def validate_order(tasks: dict[str, dict]) -> list[str]:
+    """ORDER.md must list every open agent task, only real tasks, and never a task before its dependencies."""
+    if not ORDER_FILE.exists():
+        return []
+    errors: list[str] = []
+    listed = [tid for tid, _ in recommended_order()]
+    position = {tid: i for i, tid in enumerate(listed)}
+    for tid in listed:
+        if tid not in tasks:
+            errors.append(f"ORDER.md: lists unknown task {tid}")
+    for tid, t in tasks.items():
+        if t.get("owner") == "agent" and t.get("status") != "done" and tid not in position:
+            errors.append(f"ORDER.md: open task {tid} is not listed")
+    for tid in listed:
+        for dep in tasks.get(tid, {}).get("depends_on", []) or []:
+            if dep in position and position[dep] > position[tid]:
+                errors.append(f"ORDER.md: {tid} is listed before its dependency {dep}")
     return errors
 
 
@@ -119,7 +175,7 @@ def in_flight_ids() -> set[str]:
 def ready(tasks: dict[str, dict]) -> list[dict]:
     flying = in_flight_ids()
     result = []
-    for tid in sorted(tasks):
+    for tid in sorted(tasks, key=order_key(tasks)):
         t = tasks[tid]
         if t.get("status") != "todo" or t.get("owner") != "agent" or tid in flying:
             continue
@@ -152,6 +208,41 @@ def cmd_status(tasks: dict[str, dict]) -> int:
     print("\nReady for agents:" if rdy else "\nReady for agents: none")
     for t in rdy:
         print(f"  {t['id']}  ({t.get('model')})  {t['title']}")
+    if recommended_order():
+        print("\nThe full recommended order: python3 scripts/tasks.py order  (docs/plan/ORDER.md)")
+    return 0
+
+
+def cmd_order(tasks: dict[str, dict]) -> int:
+    order = recommended_order()
+    if not order:
+        print("No docs/plan/ORDER.md; tasks run in dependency order, lowest id first.")
+        return 0
+    flying = in_flight_ids()
+    ready_ids = {t["id"] for t in ready(tasks)}
+    print("Recommended order (docs/plan/ORDER.md). Work down the list; NEXT is the one to do now.\n")
+    last_wave = None
+    next_id = next((tid for tid, _ in order if tid in ready_ids), None)
+    for n, (tid, wave) in enumerate(order, 1):
+        t = tasks.get(tid, {})
+        if wave != last_wave:
+            print(wave)
+            last_wave = wave
+        status = t.get("status", "?")
+        if status == "todo":
+            if tid == next_id:
+                state = "NEXT  (/next-task " + tid + ")"
+            elif tid in ready_ids:
+                state = "READY"
+            elif tid in flying:
+                state = "in flight"
+            else:
+                waiting = [d for d in t.get("depends_on", []) or [] if tasks.get(d, {}).get("status") != "done"]
+                state = "waits for " + ", ".join(waiting) if waiting else "todo"
+        else:
+            state = status
+        gate = "  [human gate]" if t.get("human_gate") == "true" else ""
+        print(f"  {n:>2}. {tid}  {state:<26} ({t.get('model', '-')})  {t.get('title', '')}{gate}")
     return 0
 
 
@@ -303,6 +394,8 @@ def main(argv: list[str]) -> int:
         return cmd_status(tasks)
     if cmd == "report":
         return cmd_report(tasks)
+    if cmd == "order":
+        return cmd_order(tasks)
     if cmd == "next":
         rdy = ready(tasks)
         if not rdy:

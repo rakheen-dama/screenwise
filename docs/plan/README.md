@@ -21,7 +21,7 @@ todo -> in_progress -> done        (normal path; 'done' reaches main when the PR
 review                              (optional: PR open and waiting on a human)
 ```
 
-A task is **ready** when it is `todo`, owned by `agent`, all `depends_on` are `done` on `main`, and no `task/<ID>-*` branch exists. `python3 scripts/tasks.py next` applies exactly that rule, which is what lets the autonomous loop run without a database or a tracker.
+A task is **ready** when it is `todo`, owned by `agent`, all `depends_on` are `done` on `main`, and no `task/<ID>-*` branch exists. `python3 scripts/tasks.py next` applies exactly that rule, which is what lets the autonomous loop run without a database or a tracker. Among ready tasks it picks the first in `ORDER.md`'s recommended order; `python3 scripts/tasks.py order` shows the whole order with each task's state.
 
 ## Id ranges
 
