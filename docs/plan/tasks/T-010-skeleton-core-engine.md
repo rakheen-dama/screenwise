@@ -2,7 +2,7 @@
 id: T-010
 title: "Skeleton 1 of 6: core engine end to end on synthetic tokens"
 phase: 1
-status: todo
+status: in_progress
 owner: agent
 model: fable
 depends_on: [T-003, T-004, T-005]
