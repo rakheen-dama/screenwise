@@ -2,7 +2,7 @@
 
 - Date: 2026-09-25
 - Scope: the walking skeleton, T-010 to T-014 (ADR 0008), and the thickening backlog T-020 to T-043
-- Prepared by: Claude (T-015). The audit and the backlog revision were done by subagents, and the report was reviewed for accuracy by `code-reviewer`.
+- Prepared by: Claude (T-015). The audit and the backlog revision were done by subagents. `code-reviewer` checked the report for accuracy against the repository; its corrections (marker counts, which markers moved, one unowned follow-up, a test-helper dependency) are applied.
 - **Recommendation: pass.** The skeleton stands. Every deployable unit and seam exists in thin form and is covered end to end. The backlog below is revised against the code and ready to start. Merging this report is the sign-off (ADR 0008, ROADMAP Phase 1 milestone). Please review the decisions in section 6; each has a recommendation that applies unless you change it here.
 
 ## 1. What the skeleton is
@@ -19,7 +19,7 @@
 
 ### 2.1 SKELETON markers
 
-There are 29 markers: 14 in the app, 11 in core main and 4 in core tests. All are in the agreed form, and all name a task that exists and is todo. Five pointed at tasks whose scope did not cover the work. This PR fixes all five:
+There are 28 markers: 14 in the app, 10 in core main (`LexiconMatcher` carries two) and 4 in core tests. All are in the agreed form, and all name a task that exists and is todo. Five pointed at tasks whose scope did not cover the work. This PR fixes them: three markers are retargeted to new tasks, and two tasks' scopes are extended to cover their markers. One more marker is reworded:
 
 | Marker | Was | Now |
 | --- | --- | --- |
@@ -27,6 +27,7 @@ There are 29 markers: 14 in the app, 11 in core main and 4 in core tests. All ar
 | `screening/SnapshotReloader.java` (loading policy profiles) | T-025 (core only) | **T-043**, policy profiles as data (new) |
 | `admin/ReviewQueueService.java`, `decision/DecisionController.java` | T-035 (had no Scope) | T-035, which now has a Scope covering the current state and appeals |
 | `decision/CategoryScore.java` | T-033 (implicit) | T-033, now explicit: every category the profile checks |
+| `lexicon/SeedImport.java` (reworded, not retargeted) | T-031, "importer as a command and console action" | T-031, "importer as a command": the console import action is Phase 2 |
 
 **Gap:** the automated marker check (`SkeletonMarkersTest`) scans core only, and it does not fail when a marker names a task that is already done. New task **T-041** fixes both and also covers `e2e/tests`. It is recommended as the first task after this gate.
 
@@ -102,6 +103,7 @@ Order once this gate merges, in waves that can run in parallel:
 
 **Phase 2 notes:**
 - console OIDC login with login throttling, a session cap and htmx-aware session expiry;
+- console queue polish (T-013 follow-up 10): the 5-second refresh re-blurs text a reviewer has revealed, and a 404 or 409 from Allow or Block needs an `htmx:responseError` handler to show a message;
 - replay and diff;
 - restricted-name editing;
 - async deep review with webhooks, timeouts, a circuit breaker and rationale validation;
@@ -111,7 +113,11 @@ Order once this gate merges, in waves that can run in parallel:
 
 ## 4. Changes made in this PR
 
-- Five markers retargeted (section 2.1); `security.md`, the runbook, `application.yml` and the add-term page now say two-person activation arrives with T-042.
+- Markers (section 2.1):
+  - three retargeted: two to T-042, one to T-043;
+  - one reworded (`SeedImport`);
+  - T-035's and T-033's scopes extended so their markers are covered.
+  - `security.md`, the runbook, `application.yml` and the add-term page now say two-person activation arrives with T-042.
 - ROADMAP: Phase 2 notes that two-person activation of new lexicon terms comes earlier (T-042).
 - e2e: the shared `onProfTestDb` helper, and the stale comment.
 - The backlog task files, and the three new tasks.

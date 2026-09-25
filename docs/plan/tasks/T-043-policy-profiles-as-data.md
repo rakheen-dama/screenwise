@@ -30,6 +30,8 @@ The engine's policy profiles (T-025, core) come from the `policy_profile` table,
 
 - The profile model and rules (T-025), threshold tuning (Phase 3), a console page for profiles (Phase 2).
 
+Note: `sqlWrite` (a write-capable `e2e/tests/fixtures.ts` helper) is created by T-030. If T-030 has not merged yet, add it here in the same form and let T-030 reuse it.
+
 ## Acceptance criteria
 
 - [ ] Unit tests: JSON to core model for every field; the three seeded profiles equal the core constants; invalid JSON fails naming row and field only; the reloader detects a policy version change.

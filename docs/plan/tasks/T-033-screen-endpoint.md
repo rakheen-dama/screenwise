@@ -16,7 +16,7 @@ The skeleton endpoint (T-012) becomes the documented contract in `docs/design/03
 
 ## Scope
 
-**Delivered by the skeleton (T-012):** validation before any work with fixed problem-details messages (RFC 9457) that never echo a value; `DecisionResponse` as the one shape for the three calls, with `ESCALATED` and `HUMAN_REVIEW` (T-003 follow-up 6); `Redacted`; `localeHint` validated and passed to the engine; OpenAPI served at `/v3/api-docs` by springdoc with synthetic examples; the 401 body from `BearerTokenFilter`; the app coverage gate on with no exclusions (closes T-011 follow-up 5); ECS logging.
+**Delivered by the skeleton (T-012):** validation before any work with fixed problem-details messages (RFC 9457) that never echo a value; `DecisionResponse` as the one shape for the three calls, with `ESCALATED` and `HUMAN_REVIEW` (T-003 follow-up 6); `Redacted`; `localeHint` validated and passed to the engine; OpenAPI served at `/v3/api-docs` by springdoc with synthetic examples; the 401 body from `BearerTokenFilter`; the app coverage gate on with no new exclusions (only the standard `*Application` class) (closes T-011 follow-up 5); ECS logging.
 
 **Remaining:**
 

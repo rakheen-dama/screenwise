@@ -2,6 +2,21 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-25: T-015 skeleton review and thickening plan
+
+- **Gate report** `docs/plan/gates/skeleton-gate.md`. Recommendation: pass. Merging it is the owner's sign-off (ADR 0008).
+- **Audit**, done by a read-only subagent:
+  - 28 SKELETON markers, all well-formed and naming todo tasks. Five pointed at tasks whose scope did not cover them: three were retargeted to new tasks, two tasks' scopes were extended, and one marker was reworded.
+  - The marker scan covers core only; T-041 fixes that.
+  - Rule gaps now owned: signals versus verdicts (T-025), the database off the hot path (T-034), no edits to merged migrations (T-030), thin controllers (T-033), redaction in the logs (T-037).
+  - e2e covers the whole skeleton flow, with no fixme left.
+  - API p99 is 6 to 10 ms against 50 ms, with sequential requests only.
+- **Backlog**, revised by the architect: T-020 to T-040 against the code. Delivered scope is removed, every T-010 to T-014 follow-up is placed, e2e specs are named, and dependencies and models are fixed; T-035 gained a Scope. New tasks: T-041 (the marker scan for both modules and e2e, failing on done tasks), T-042 (two-person lexicon activation, in Phase 1 so the security-standard exception retires early) and T-043 (policy profiles as data). Console OIDC is Phase 2, on the assumption that shadow mode leaves the console unexposed (decision 1 in the report).
+- **Fixed here:** the console e2e spec no longer skips its database checks silently (a shared `onProfTestDb` helper), and a stale smoke-spec comment is corrected.
+- **Review:** `code-reviewer` corrected the report's marker counts and its account of which markers moved, found T-013 follow-up 10 unowned (now in the Phase 2 notes), and a test-helper dependency between T-032, T-043 and T-030 (now noted in both tasks).
+- **Verify:** 993 core and 252 app tests. e2e: 27 passed.
+- **Next:** T-041 first, then the engine chain from T-020. Seven owner decisions are in the report, each with a recommendation.
+
 ## 2026-09-25: T-013 admin console with login, review queue and lexicon add
 
 - **The feedback loop closes once, end to end:**

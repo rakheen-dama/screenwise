@@ -32,6 +32,8 @@ The skeleton reload (T-011) works on the happy path and survives a lost listener
 
 - Durability of decisions (T-034), policy-profile loading (T-043).
 
+Note: `sqlWrite` (a write-capable `e2e/tests/fixtures.ts` helper) is created by T-030. If T-030 has not merged yet, add it here in the same form and let T-030 reuse it.
+
 ## Acceptance criteria
 
 - [ ] Unit tests for the reload state machine and listener: notify, poll, failure, retry, reconnect with backoff, metrics recorded.
