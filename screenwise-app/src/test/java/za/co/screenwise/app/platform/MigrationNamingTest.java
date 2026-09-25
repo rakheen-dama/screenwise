@@ -35,8 +35,9 @@ class MigrationNamingTest {
 
     @Test
     void noTwoMigrationsShareAVersion() throws IOException {
-        List<String> versions =
-                names().stream().map(name -> name.substring(0, name.indexOf("__"))).toList();
+        List<String> versions = names().stream()
+                .map(name -> name.substring(0, name.indexOf("__")))
+                .toList();
 
         assertThat(versions).doesNotHaveDuplicates();
     }

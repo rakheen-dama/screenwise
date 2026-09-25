@@ -51,6 +51,8 @@ Feature packages (package-private internals, ArchUnit rule unchanged):
 
 Tests (unit, fakes behind interfaces): `SnapshotRowsTest`, `SnapshotReloaderTest` (unchanged version, newer version swaps, build failure keeps old + DEGRADED, recovery, version-check failure), `DecisionWriterTest` (batching, full queue, failed write, metrics, background drain with Awaitility, stop drains), `DecisionRowsTest` (client_id passed), `SeedImportTest` (@TempDir: classification, invalid data writes nothing, one version bump), health/info tests, `MigrationNamingTest`. E2E: un-fixme the `/actuator/info` smoke test (runs from T-014). Manual check against `prof-dev`: start, migrate, seed, info shows versions, a version insert reloads.
 
+Architect review (2026-09-25) folded in: `DecisionRecord` carries the id and `created_at` the caller chose (the API returns the id before the row exists; `created_at` is the partition key); the reloader records the version `load()` returned, not the one the check saw; `drainOnce()` is the synchronous unit under test; the listener polls `getNotifications` with a short timeout and closes its connection on any error; `snapshot` joins the readiness group; `submit` stays the one entry point so T-012 can add its pending map there. Inbox note: should an empty lexicon fail readiness in production?
+
 Risks: Flyway ordering before the engine bean (Boot orders JDBC beans after Flyway); Hikari connection held by the listener (one of the pool); a month rollover beyond next month before T-030 schedules partitions; start-up seed on every boot bumps the version each time (acceptable for the skeleton; T-031 makes it idempotent).
 
 ## Follow-ups
