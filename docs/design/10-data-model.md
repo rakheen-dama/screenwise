@@ -21,6 +21,8 @@ Postgres holds all state: lexicons, vocabulary, decisions, reviews, exemplars an
 
 **Notes**
 
+- Skeleton schema (T-011, migrations under `screenwise-app/src/main/resources/db/migration`): list-valued columns (variants, languages, aliases, qualifiers, exceptions) are `text[]`; allow-phrases stay in `lexicon_exception`. `benign_vocab` also stores each source's `licence`. `decision` stores the policy profile name, the reason codes and the three versions as separate columns, and its primary key is `(id, created_at)` because Postgres requires the partition key in it; for the same reason `decision_signal` and the review tables carry `decision_id` without a foreign key until T-030. `lexicon_version` starts at 1, the empty data set, and an insert into it sends `NOTIFY screenwise_versions`. `model_version` is not created until Phase 3.
+
 - Lexicon, restricted-name and policy changes publish a Postgres `NOTIFY`; each service instance reloads and swaps its in-memory structures atomically.
 - `decision.original_text` is the field with privacy weight. Retention, and a hashing option after the retention period, are covered in section 14.
 - Decisions are append-only. A later human review never rewrites the original verdict; it adds a row, and the current outcome is derived.
