@@ -52,8 +52,8 @@ Answer these here, by PR. Task H-006 tracks them. Answers are the owner's words;
 - [x] What does the client do with REVIEW while waiting: hold the name, allow provisionally, or show a placeholder?
   - **Answer (owner, 2026-09-25):** Allow provisionally.
   - *So a false allow at REVIEW is visible until deep or human review ends. Deep-review and queue latency matter to users, and the client needs a way to learn the final outcome: polling `GET /v1/decisions/{id}` (T-035) or a webhook (Phase 2).*
-- [ ] What is the expected request volume at launch and at peak? It sizes the deployment and the LLM budget.
-  - **Answer (owner, 2026-09-25):** About 1,000 requests a day at launch. The peak is not stated yet.
+- [x] What is the expected request volume at launch and at peak? It sizes the deployment and the LLM budget.
+  - **Answer (owner, 2026-09-25):** About 1,000 requests a day at launch. For the peak: "assume a reasonable peak volume". The assumed figures are recorded as capacity targets in section 2 (`01-scope-requirements.md`).
   - *At this volume a single small instance is ample, and the LLM budget is small even if every REVIEW goes to deep review. The p99 budget is about user experience, not throughput.*
 - [x] Which public datasets and word lists have licences that allow commercial use?
   - **Answer (owner, 2026-09-25):** Research the licences; a source with no stated licence may be treated as usable. The researched list is in `data/benign-vocab/SOURCES.md` (H-004), where merging approves it.

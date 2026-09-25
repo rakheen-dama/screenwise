@@ -30,6 +30,7 @@ The headline target is that at least 90% of inputs get a final verdict from the 
 | Escalated items | Resolved by a human within 24 hours | The client has allowed the name provisionally meanwhile |
 | First-call latency | p99 under 50 ms, p50 under 10 ms | All processing in-process, no network hops |
 | Deep-review latency | p95 under 3 s synchronous | Async with webhook also offered |
+| Capacity | 10 requests/s sustained and 50 requests/s for a minute on the first call, with the latency targets above still met; about 1,000 deep reviews a day | Assumptions, below |
 | Languages | All 11 written official languages, plus code-switching and slang | Quality will vary by language at launch |
 | Reproducibility | Any past decision can be explained and replayed | Every decision stores its versions and signals |
 | Adaptation | Admin lexicon edits live within 5 minutes | Model retraining is periodic |
@@ -44,6 +45,15 @@ The error limits are set per severity tier, because missing a severe racial slur
 | LOW | No limit (allowed by design) | Under 0.5% | Blocking mild slang would make the service unusable |
 
 **Status (2026-09-25):** these are assumptions, not measured commitments. The owner asked for reasonable values (H-006), and Claude set them. Revisit after four weeks of live audit data, or earlier if H-005's golden-set baseline shows a limit cannot be met at 90% resolution. That would trade resolution against a limit, and the owner decides which gives.
+
+**Volume (assumption, 2026-09-25).** The owner expects about 1,000 requests a day at launch and asked for a reasonable peak. On average that is about 0.01 requests a second. Group names are created in bursts: evenings, month-end and campaign days, and a client may backfill existing names in bulk. So the assumptions are:
+
+- **Busiest hour:** about 10 times the hourly average, roughly 400 requests in an hour.
+- **Growth:** ten times the launch volume within the first year, about 10,000 requests a day.
+- **Capacity target:** 10 requests a second sustained, and 50 a second for a minute (a client's bulk backfill). This is several hundred times the expected peak hour. One small instance should meet it: the first call measured under 10 ms p99 with sequential requests on prof-test (T-012, T-013). The concurrent load test belongs to T-038.
+- **Deep review:** at most 10% of calls reach REVIEW, so about 100 deep reviews a day at launch and 1,000 a day at the first-year volume. That sizes the LLM budget, and it caps the human queue at about 25 escalations a day for each of the four reviewers, even if every review escalates.
+
+Revisit when real traffic shows a different shape, or before any client runs a bulk backfill.
 
 How the numbers are read:
 

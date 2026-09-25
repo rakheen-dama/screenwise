@@ -17,6 +17,6 @@ Turn the proposals in `docs/design/01-scope-requirements.md` and the open questi
 - [ ] Existing corpus of group names, or cold start? Not yet; can be sourced (specification pending).
 - [x] May text leave South Africa for deep review? Yes (2026-09-25).
 - [x] Internal service or multi-tenant product? Single service (2026-09-25).
-- [ ] Expected request volume at launch and peak. Launch: about 1,000 a day; peak still open.
+- [x] Expected request volume at launch and peak. Launch: about 1,000 a day (owner). Peak and capacity set as assumptions at the owner's request (2026-09-25): `01-scope-requirements.md`, section 2.
 - [x] What clients do with REVIEW while waiting. Allow provisionally (2026-09-25).
 - [ ] Answer the matching item in `docs/plan/HUMAN-INBOX.md`.

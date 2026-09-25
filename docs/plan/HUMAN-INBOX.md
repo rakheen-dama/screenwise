@@ -90,8 +90,9 @@ Template:
 
 Still open:
 - the corpus: one can be sourced, and a specification of what to collect is being written;
-- restricted-names ownership: "the owner together with Claude" conflicts with ADR 0006;
-- the peak volume.
+- restricted-names ownership: "the owner together with Claude" conflicts with ADR 0006.
 
-Dataset licences: researched, and proposed in `data/benign-vocab/SOURCES.md` (H-004 PR).
+Peak volume: assumed at the owner's request (section 2 of `01-scope-requirements.md`): 10 requests/s sustained and 50/s bursts as the capacity target, and ten times the launch volume within a year.
+
+Dataset licences: researched in `data/benign-vocab/SOURCES.md` (H-004, PR #26), with the owner's rule and the Stats SA decision. Merging approves it.
 **Answer:**
