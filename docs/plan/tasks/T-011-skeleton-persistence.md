@@ -2,7 +2,7 @@
 id: T-011
 title: "Skeleton 2 of 6: schema, snapshot loading, hot reload and async decision writer"
 phase: 1
-status: todo
+status: in_progress
 owner: agent
 model: fable
 depends_on: [T-006, T-010]
