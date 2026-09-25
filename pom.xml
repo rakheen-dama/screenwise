@@ -49,9 +49,11 @@
     <!-- 3.x is the line built for Spring Boot 4; the API-only starter (no Swagger UI). -->
     <springdoc.version>3.1.1</springdoc.version>
     <!--
-      The version pgjdbc declares (runtime scope) for the annotations on its package-info. Only
-      needed at compile time, by javac reading those class files; keep equal to pgjdbc's when Boot
-      moves the driver.
+      Annotations on pgjdbc's package-info, needed only at compile time so javac can read those
+      class files. Any version that still has the annotation types pgjdbc uses will do; it need not
+      match pgjdbc's own (the owner accepted Dependabot's move past it, #22). If a bump fails the
+      compile with a bare "warnings found and -Werror", run with -X: a removed annotation type is the
+      likely cause.
     -->
     <checker-qual.version>4.2.3</checker-qual.version>
 
