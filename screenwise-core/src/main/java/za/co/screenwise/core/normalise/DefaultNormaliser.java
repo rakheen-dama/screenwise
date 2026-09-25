@@ -16,6 +16,8 @@ import java.util.Locale;
 // SKELETON: completed by T-020 (confusables, invisibles, diacritics, ambiguous leetspeak, repeats, separators, emoji)
 public final class DefaultNormaliser implements Normaliser {
 
+    private static final int[] UNCHANGED = new int[0];
+
     @Override
     public List<NormalisedText> normalise(String text) {
         NormalisedText primary = foldCase(text);
@@ -61,7 +63,7 @@ public final class DefaultNormaliser implements Normaliser {
 
     /** Returns the folded code points, or an empty array when no digit needed folding. */
     private static int[] foldDigits(NormalisedText primary) {
-        int[] folded = new int[0];
+        int[] folded = UNCHANGED;
         for (int i = 0; i < primary.length(); i++) {
             int letter = letterFor(primary.codePointAt(i));
             if (letter != 0) {

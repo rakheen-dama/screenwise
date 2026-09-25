@@ -21,7 +21,8 @@ import za.co.screenwise.core.testsupport.DataDirectory;
 class SkeletonMarkersTest {
 
     private static final Path REPOSITORY = DataDirectory.find().resolve("..").normalize();
-    private static final Path SOURCES = REPOSITORY.resolve("screenwise-core/src/main/java");
+    private static final List<Path> SOURCES = List.of(
+            REPOSITORY.resolve("screenwise-core/src/main/java"), REPOSITORY.resolve("screenwise-core/src/test/java"));
     private static final Path TASKS = REPOSITORY.resolve("docs/plan/tasks");
     private static final Pattern MARKER = Pattern.compile("// SKELETON: completed by (T-\\d{3})\\b");
 
@@ -67,10 +68,16 @@ class SkeletonMarkersTest {
     }
 
     private static List<Path> javaFiles() throws IOException {
-        try (Stream<Path> files = Files.walk(SOURCES)) {
-            return files.filter(file -> file.toString().endsWith(".java"))
-                    .sorted()
-                    .toList();
+        List<Path> found = new ArrayList<>();
+        for (Path root : SOURCES) {
+            try (Stream<Path> files = Files.walk(root)) {
+                files.filter(file -> file.toString().endsWith(".java"))
+                        // This test's own sources mention SKELETON in its pattern and examples.
+                        .filter(file -> !file.getFileName().toString().equals("SkeletonMarkersTest.java"))
+                        .sorted()
+                        .forEach(found::add);
+            }
         }
+        return found;
     }
 }

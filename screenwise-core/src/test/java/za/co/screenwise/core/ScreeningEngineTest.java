@@ -239,10 +239,14 @@ class ScreeningEngineTest {
                 }));
             }
             start.countDown();
-            for (Future<List<String>> worker : workers) {
-                problems.addAll(worker.get(30, TimeUnit.SECONDS));
+            try {
+                for (Future<List<String>> worker : workers) {
+                    problems.addAll(worker.get(30, TimeUnit.SECONDS));
+                }
+            } finally {
+                // Stop the swapper even when a worker fails, or closing the pool would wait forever.
+                done.set(true);
             }
-            done.set(true);
             assertThat(swapper.get(30, TimeUnit.SECONDS)).isPositive();
         }
 

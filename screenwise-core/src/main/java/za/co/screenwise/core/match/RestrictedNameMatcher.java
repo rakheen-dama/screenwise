@@ -1,8 +1,9 @@
 package za.co.screenwise.core.match;
 
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import za.co.screenwise.core.data.EntryStatus;
 import za.co.screenwise.core.data.RestrictedName;
 import za.co.screenwise.core.normalise.NormalisedText;
@@ -69,27 +70,28 @@ public final class RestrictedNameMatcher {
 
     /** The entries whose rule {@code text} satisfies, at most once each, at the first qualifying name. */
     public List<RestrictedNameMatch> match(NormalisedText text) {
-        int[] nameStart = new int[entries.length];
-        int[] nameEnd = new int[entries.length];
-        boolean[] qualified = new boolean[entries.length];
-        Arrays.fill(nameStart, -1);
+        // Work is proportional to the hits in this text, not to the size of the list.
+        List<RestrictedNameMatch> names = new ArrayList<>();
+        Set<String> qualified = new HashSet<>();
         automaton.search(text, (pattern, start, end) -> {
             int entry = entryOfPattern[pattern];
             if (!Words.isWholeWord(text, start, end)) {
                 return;
             }
             if (isQualifier[pattern]) {
-                qualified[entry] = true;
-            } else if (nameStart[entry] < 0 && satisfiesPosition(entries[entry], text, start, end)) {
-                nameStart[entry] = start;
-                nameEnd[entry] = end;
+                qualified.add(entries[entry].id());
+            } else if (satisfiesPosition(entries[entry], text, start, end)) {
+                names.add(
+                        new RestrictedNameMatch(entries[entry], text.originalStart(start), text.originalEnd(end - 1)));
             }
         });
         List<RestrictedNameMatch> matches = new ArrayList<>();
-        for (int entry = 0; entry < entries.length; entry++) {
-            if (nameStart[entry] >= 0 && (!entries[entry].matchRule().needsQualifiers() || qualified[entry])) {
-                matches.add(new RestrictedNameMatch(
-                        entries[entry], text.originalStart(nameStart[entry]), text.originalEnd(nameEnd[entry] - 1)));
+        Set<String> reported = new HashSet<>();
+        for (RestrictedNameMatch name : names) {
+            RestrictedName entry = name.entry();
+            boolean qualifies = !entry.matchRule().needsQualifiers() || qualified.contains(entry.id());
+            if (qualifies && reported.add(entry.id())) {
+                matches.add(name);
             }
         }
         return matches;

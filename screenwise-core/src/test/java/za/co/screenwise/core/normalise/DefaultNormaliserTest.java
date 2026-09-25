@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+import java.util.Locale;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -25,13 +26,25 @@ class DefaultNormaliserTest {
                 "upper case                | ZZBADWORD | zzbadword",
                 "full-width letters        | ｚｚｂａｄｗｏｒｄ | zzbadword",
                 "ligature                  | ﬁne | fine",
-                "root locale, dotless i    | TITLE | title",
                 "composed combining mark   | é | é",
                 "mathematical bold, non-BMP | 𝐳𝐳 | zz",
                 "emoji left alone          | 😀 | 😀",
             })
     void theFirstCandidateIsNfkcFoldedToLowerCase(String description, String input, String expected) {
         assertThat(candidates(input)).as(description).first().isEqualTo(expected);
+    }
+
+    @Test
+    void caseFoldingIgnoresTheDefaultLocale() {
+        Locale saved = Locale.getDefault();
+        try {
+            // Under a Turkish default, an unlocalised toLowerCase() turns I into dotless i and drops the dot of İ.
+            Locale.setDefault(Locale.forLanguageTag("tr"));
+            assertThat(candidates("TITLE")).containsExactly("title");
+            assertThat(candidates("\u0130")).containsExactly("i\u0307");
+        } finally {
+            Locale.setDefault(saved);
+        }
     }
 
     @Test

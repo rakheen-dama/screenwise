@@ -16,9 +16,9 @@ public record LexiconMatch(LexiconEntry entry, int start, int end) {
 
     /**
      * The hit as evidence for the policy: category, target group and severity from the entry, score
-     * 1.0 because an exact match is certain.
+     * 1.0. A hit on a substituted candidate (digits read as letters) scores the same for now.
      */
-    // SKELETON: completed by T-021 (the span joins the evidence, and deduplication keys on entry and span)
+    // SKELETON: completed by T-021 (the span joins the evidence; dedupe on entry and span; score per candidate)
     public Signal toSignal() {
         return new Signal(
                 SignalSource.LEXICON,
