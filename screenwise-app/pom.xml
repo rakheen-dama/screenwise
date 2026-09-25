@@ -14,11 +14,6 @@
   <name>Screenwise App</name>
   <description>Spring Boot application: REST API, persistence, deep review, admin console.</description>
 
-  <properties>
-    <!-- Flip to false in T-033, when the first real endpoint and its tests land. -->
-    <jacoco.check.skip>true</jacoco.check.skip>
-  </properties>
-
   <dependencies>
     <dependency>
       <groupId>za.co.screenwise</groupId>

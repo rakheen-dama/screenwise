@@ -11,6 +11,17 @@ spring:
 server:
   shutdown: graceful
 
+logging:
+  structured:
+    format:
+      # One JSON object per line (Elastic Common Schema). Screened text never goes in a log line at
+      # INFO or above; it is wrapped in Redacted, which prints only its length.
+      console: ecs
+
+springdoc:
+  # Only the client API; actuator and error endpoints stay out of the document.
+  paths-to-match: /v1/**
+
 screenwise:
   # Start-up seed: a data root laid out like data/. Unset here; the e2e profile sets it, and a path
   # set under any other profile stops start-up (the seed bypasses approval and audit).
@@ -20,6 +31,14 @@ screenwise:
     poll-interval: 60s
     # Wait before the LISTEN connection is re-established after an error.
     reconnect-delay: 5s
+  # API clients with static bearer tokens (T-012 skeleton; OAuth2 in T-036). None by default, so
+  # every /v1 call is 401 until a profile configures some; the e2e profile does.
+  # clients:
+  #   - id: <client id>
+  #     token: <at least 16 characters, from the environment>
+  # Deep-review provider. Unset: every deep review escalates to the human queue. Only the e2e
+  # profile sets "fake"; the Anthropic provider arrives in Phase 2.
+  # deep-review.provider:
   decisions:
     # Decisions held in memory awaiting a write; beyond this new ones are dropped and counted
     # (screenwise.decisions.dropped). Durability is decided in T-034.
