@@ -2,6 +2,8 @@ package za.co.screenwise.app.decision;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 /** Stores decisions. Implementations are thread-safe. */
 interface DecisionRepository {
@@ -11,4 +13,7 @@ interface DecisionRepository {
 
     /** Inserts every record and its signals in one transaction; throws if any fails. */
     void insert(List<DecisionRecord> batch);
+
+    /** The stored decision with this id, if it belongs to {@code clientId}. */
+    Optional<StoredDecision> find(UUID id, String clientId);
 }

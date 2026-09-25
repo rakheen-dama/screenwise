@@ -54,6 +54,15 @@
       <artifactId>postgresql</artifactId>
     </dependency>
     <!--
+      Serves the OpenAPI document at /v3/api-docs, generated from the controllers so it cannot drift
+      from them (T-012; T-033 checks a committed copy against it). Not in the Boot BOM. API only: no
+      Swagger UI, which would add static web assets to the attack surface.
+    -->
+    <dependency>
+      <groupId>org.springdoc</groupId>
+      <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
+    </dependency>
+    <!--
       pgjdbc's package-info carries Checker Framework annotations; without their classes javac warns
       on reading it, and -Werror fails the build. Compile-time only: missing annotation classes are
       ignored at run time. Not for use in our code, which uses JSpecify.
