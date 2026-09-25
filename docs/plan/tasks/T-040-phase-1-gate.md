@@ -5,7 +5,7 @@ phase: 1
 status: todo
 owner: agent
 model: fable
-depends_on: [T-026, T-030, T-031, T-032, T-033, T-034, T-035, T-036, T-037, T-038, T-039, T-041, T-042, T-043]
+depends_on: [T-026, T-030, T-031, T-032, T-033, T-034, T-035, T-036, T-037, T-038, T-039, T-041, T-042, T-043, T-044]
 human_gate: true
 design_refs: [docs/plan/ROADMAP.md, docs/adr/0008-walking-skeleton-first.md]
 ---

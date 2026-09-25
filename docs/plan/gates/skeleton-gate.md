@@ -89,13 +89,14 @@ Each task file cites the follow-up each addition came from. In summary:
   - **T-041** marker scan for both modules and e2e;
   - **T-042** two-person lexicon activation, which retires the one-step exception in `security.md`;
   - **T-043** policy profiles loaded from the database, with reload on activation.
+  - **T-044** benign vocabulary importers for the sources approved in `data/benign-vocab/SOURCES.md`. No task produced the vocabulary itself, and coverage is the biggest lever on the 90% target. It depends on T-024 and on H-004 being marked done.
 - **Dependencies:** everything starts after T-015. T-034 now carries a human gate, because its durability ADR needs your acceptance.
 
-Order once this gate merges, in waves that can run in parallel:
+Order once this gate merges, in waves that can run in parallel. `docs/plan/ORDER.md` holds the same order with the reason for each position and when each human input is needed:
 
 1. T-041 (first), T-020, T-025, T-030, T-031, T-032, T-036, T-037, T-042
 2. T-021, T-023, T-024, T-034, T-043
-3. T-022
+3. T-022, T-044
 4. T-026
 5. T-033, T-038
 6. T-035, T-039
