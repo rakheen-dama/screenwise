@@ -2,7 +2,7 @@
 
 The four human tasks supply the data the engine screens with and the test set that gates every change. This guide shows, for each one, what is delivered, in which file and format, who fills what, and a hypothetical example in that exact format.
 
-Every offensive term below is a synthetic placeholder (`zz…`), never a real one: agents may not author lexicon content (`data/CLAUDE.md`, `docs/standards/sensitive-content.md`), so the examples show the shape of a delivery, not its content. Consultants replace the placeholders with real terms in the private repository. Benign words, names and places are real, because they are not sensitive.
+Every offensive term below is a synthetic placeholder (`zz…`), never a real one, because this guide is documentation and real terms stay inside `data/` (`docs/standards/sensitive-content.md`). The real starter files that T-045 drafted under ADR 0006's amendment live in `data/`, marked as unreviewed LLM drafts for the owner and the consultants to correct. Benign words, names and places are real, because they are not sensitive.
 
 Every file is checked by the same command, and CI runs it on every PR:
 
