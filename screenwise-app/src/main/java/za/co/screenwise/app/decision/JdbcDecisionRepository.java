@@ -30,8 +30,9 @@ class JdbcDecisionRepository implements DecisionRepository {
             """;
 
     private static final String INSERT_SIGNAL = """
-            insert into decision_signal (decision_id, client_id, source, category, target_group, severity, score, evidence)
-            values (:decisionId, :clientId, :source, :category, :targetGroup, :severity, :score,
+            insert into decision_signal (decision_id, decision_created_at, client_id, source, category, target_group,
+                                         severity, score, evidence)
+            values (:decisionId, :decisionCreatedAt, :clientId, :source, :category, :targetGroup, :severity, :score,
                     jsonb_build_object('ref', cast(:evidenceRef as text)))
             """;
 

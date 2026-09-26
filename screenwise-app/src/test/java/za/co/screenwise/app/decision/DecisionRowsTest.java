@@ -54,7 +54,7 @@ class DecisionRowsTest {
     }
 
     @Test
-    void oneSignalRowPerSignalKeyedByTheDecisionId() {
+    void oneSignalRowPerSignalKeyedByTheDecisionIdAndItsCreationTime() {
         DecisionRecord decision = Decisions.blocked("client-a");
 
         List<Map<String, @Nullable Object>> rows = DecisionRows.signals(decision);
@@ -63,6 +63,7 @@ class DecisionRowsTest {
                 .singleElement()
                 .satisfies(row -> assertThat(row)
                         .containsEntry("decisionId", decision.id())
+                        .containsEntry("decisionCreatedAt", OffsetDateTime.ofInstant(Decisions.AT, ZoneOffset.UTC))
                         .containsEntry("source", "LEXICON")
                         .containsEntry("category", "PROFANITY")
                         .containsEntry("targetGroup", null)

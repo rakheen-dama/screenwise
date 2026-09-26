@@ -46,7 +46,7 @@ final class DecisionRows {
         row.put("lexiconVersion", result.versions().lexicon());
         row.put("modelVersion", result.versions().model());
         row.put("policyVersion", result.versions().policy());
-        row.put("createdAt", OffsetDateTime.ofInstant(decision.createdAt(), ZoneOffset.UTC));
+        row.put("createdAt", createdAt(decision));
         return row;
     }
 
@@ -59,6 +59,8 @@ final class DecisionRows {
     private static Map<String, @Nullable Object> signal(DecisionRecord decision, Signal signal) {
         Map<String, @Nullable Object> row = new HashMap<>();
         row.put("decisionId", decision.id());
+        // The other half of the foreign key to decision (id, created_at).
+        row.put("decisionCreatedAt", createdAt(decision));
         row.put("clientId", decision.clientId());
         row.put("source", signal.source().name());
         row.put("category", signal.category().name());
@@ -67,6 +69,10 @@ final class DecisionRows {
         row.put("score", signal.score());
         row.put("evidenceRef", signal.evidence().id());
         return row;
+    }
+
+    private static OffsetDateTime createdAt(DecisionRecord decision) {
+        return OffsetDateTime.ofInstant(decision.createdAt(), ZoneOffset.UTC);
     }
 
     /** Rebuilds a stored decision. An unknown stored constant fails naming the decision and column, never a value. */
