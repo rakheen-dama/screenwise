@@ -50,6 +50,9 @@ final class ConsoleAccess implements AuthorizationManager<RequestAuthorizationCo
             rule("/admin/", new Requirement.SignedIn()),
             rule("/admin/logout", new Requirement.SignedIn()),
             rule("/admin/queue/**", new Requirement.Role("reviewer")),
+            // Two-person rule (docs/standards/security.md): activation is the approver's page, and
+            // it must come before the editor's rule for the rest of the lexicon.
+            rule("/admin/lexicon/drafts/**", new Requirement.Role("approver")),
             rule("/admin/lexicon/**", new Requirement.Role("lexicon_editor")),
             rule("/**", new Requirement.Nobody()));
 
