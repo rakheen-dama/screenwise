@@ -2,7 +2,6 @@ package za.co.screenwise.core.normalise;
 
 import java.text.Normalizer;
 import java.util.Locale;
-import org.jspecify.annotations.Nullable;
 
 /**
  * The canonical form every candidate has: presentation characters removed, then per combining
@@ -93,29 +92,7 @@ final class CaseFold {
             }
         }
         String decomposed = Normalizer.normalize(sequence, Normalizer.Form.NFKD);
-        String lowered = foldConfusables(decomposed, false).toLowerCase(Locale.ROOT);
-        return Normalizer.normalize(foldConfusables(lowered, true), Normalizer.Form.NFC);
-    }
-
-    /** Folds every confusable in {@code text}; returns {@code text} itself when there is none. */
-    private static String foldConfusables(String text, boolean lowerCaseTargets) {
-        @Nullable StringBuilder folded = null;
-        for (int at = 0; at < text.length(); ) {
-            int codePoint = text.codePointAt(at);
-            int target = Confusables.fold(codePoint);
-            if (target != codePoint) {
-                if (folded == null) {
-                    folded = new StringBuilder(text.length()).append(text, 0, at);
-                }
-                if (lowerCaseTargets && target >= 'A' && target <= 'Z') {
-                    target += 'a' - 'A';
-                }
-                folded.appendCodePoint(target);
-            } else if (folded != null) {
-                folded.appendCodePoint(codePoint);
-            }
-            at += Character.charCount(codePoint);
-        }
-        return folded == null ? text : folded.toString();
+        String lowered = Confusables.fold(decomposed, false).toLowerCase(Locale.ROOT);
+        return Normalizer.normalize(Confusables.fold(lowered, true), Normalizer.Form.NFC);
     }
 }

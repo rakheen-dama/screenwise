@@ -20,58 +20,75 @@ class ConfusablesTest {
                 "Cyrillic small es           | 0441 | c",
                 "Cyrillic capital ve         | 0412 | B",
                 "Cyrillic capital en         | 041D | H",
-                "Ukrainian capital I         | 0406 | I",
-                "Cyrillic palochka           | 04C0 | I",
-                "Cyrillic small palochka     | 04CF | l",
+                "Ukrainian capital I reads as l | 0406 | l",
+                "Cyrillic small palochka     | 04CF | i",
                 "Greek small alpha           | 03B1 | a",
                 "Greek small omicron         | 03BF | o",
                 "Greek small nu              | 03BD | v",
                 "Greek capital nu            | 039D | N",
-                "Greek capital iota          | 0399 | I",
                 "Greek capital rho           | 03A1 | P",
+                "Greek small sigma           | 03C3 | o",
+                "Armenian small oh           | 0585 | o",
+                "Armenian small ayb          | 0561 | w",
+                "Cherokee letter A           | 13AA | A",
+                "Latin small capital O       | 1D0F | o",
+                "IPA alpha                   | 0251 | a",
                 "Latin dotless i             | 0131 | i",
-                "Latin dotless j             | 0237 | j",
                 "Latin script g              | 0261 | g",
+                "Latin small ligature oe     | 0153 | oe",
                 "negative squared A          | 1F170 | a",
                 "negative squared Z          | 1F189 | z",
             })
-    void foldsLookAlikesToTheAsciiLetter(String description, String hex, String letter) {
-        assertThat(Confusables.fold(Integer.parseInt(hex, 16))).as(description).isEqualTo(letter.codePointAt(0));
+    void aLetterWhoseSkeletonIsAsciiLettersFoldsToThem(String description, String hex, String letters) {
+        assertThat(Confusables.asciiLetters(Integer.parseInt(hex, 16)))
+                .as(description)
+                .isEqualTo(letters);
     }
 
     @ParameterizedTest(name = "{0}")
     @CsvSource(
             delimiter = '|',
             value = {
-                "ASCII letter          | 0061",
-                "ASCII digit           | 0031",
-                "vertical bar          | 007C",
-                "e acute               | 00E9",
-                "Cyrillic small ve     | 0432",
-                "Cyrillic small zhe    | 0436",
-                "Greek small beta      | 03B2",
-                "regional indicator Z  | 1F1FF",
-                "squared A (NFKC folds it) | 1F130",
-                "emoji                 | 1F44D",
+                "ASCII letter                 | 0061",
+                "ASCII digit 1 (skeleton l)   | 0031",
+                "ASCII capital I (skeleton l) | 0049",
+                "vertical bar                 | 007C",
+                "s caron: skeleton rewrites the mark | 0161",
+                "l with stroke                | 0142",
+                "capital I with dot above     | 0130",
+                "e acute                      | 00E9",
+                "Cyrillic small ve: skeleton is a small capital | 0432",
+                "Cyrillic small zhe           | 0436",
+                "Greek small beta             | 03B2",
+                "Greek small final sigma      | 03C2",
+                "Cherokee small letter a: skeleton is a small capital | AB7A",
+                "regional indicator Z         | 1F1FF",
+                "squared A (NFKD folds it)    | 1F130",
+                "emoji                        | 1F44D",
+                "CJK                          | 4E2D",
+                "Arabic letter                | 0628",
+                "Devanagari digit             | 0967",
+                "combining acute              | 0301",
             })
-    void leavesEverythingElseAlone(String description, String hex) {
-        int codePoint = Integer.parseInt(hex, 16);
-        assertThat(Confusables.fold(codePoint)).as(description).isEqualTo(codePoint);
+    void everythingElseIsLeftAlone(String description, String hex) {
+        assertThat(Confusables.asciiLetters(Integer.parseInt(hex, 16)))
+                .as(description)
+                .isNull();
     }
 
     @Test
-    void theTableIsSortedWithNonAsciiSourcesAndAsciiLetterTargets() {
-        assertThat(Confusables.size()).isGreaterThan(70);
-        for (int i = 0; i < Confusables.size(); i++) {
-            int source = Confusables.source(i);
-            int target = Confusables.target(i);
-            assertThat(source).as("source %d", i).isGreaterThanOrEqualTo(0x80);
-            assertThat(target)
-                    .as("target of U+%04X", source)
-                    .matches(t -> (t >= 'a' && t <= 'z') || (t >= 'A' && t <= 'Z'));
-            if (i > 0) {
-                assertThat(source).as("sorted at %d", i).isGreaterThan(Confusables.source(i - 1));
-            }
-        }
+    void foldReplacesEveryLookAlikeAndKeepsTheRest() {
+        assertThat(Confusables.fold("zzbаdwоrd", false)).isEqualTo("zzbadword");
+        assertThat(Confusables.fold("ВАD", false)).isEqualTo("BAD");
+        assertThat(Confusables.fold("ВАd", true)).isEqualTo("bad");
+        assertThat(Confusables.fold("œuvre", false)).isEqualTo("oeuvre");
+    }
+
+    @Test
+    void foldReturnsTheSameInstanceWhenNothingFolds() {
+        String plain = "zzbadword society šé 中";
+
+        assertThat(Confusables.fold(plain, false)).isSameAs(plain);
+        assertThat(Confusables.fold("", true)).isEmpty();
     }
 }

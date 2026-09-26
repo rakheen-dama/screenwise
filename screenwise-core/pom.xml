@@ -33,6 +33,14 @@
       <artifactId>jspecify</artifactId>
       <scope>provided</scope>
     </dependency>
+    <!--
+      Unicode data the JDK does not expose (ADR 0009, T-020): confusable skeletons for look-alike letters and the
+      Default_Ignorable_Code_Point property for invisible characters. Named in ArchitectureRules' allowlist.
+    -->
+    <dependency>
+      <groupId>com.ibm.icu</groupId>
+      <artifactId>icu4j</artifactId>
+    </dependency>
 
     <dependency>
       <groupId>org.junit.jupiter</groupId>
