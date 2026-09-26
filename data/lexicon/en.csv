@@ -1,0 +1,51 @@
+id,term,variants,languages,category,target_group,severity,match_mode,fuzzy_tolerance,allow_phrases,status,provenance,notes
+LEX-en-0001,fuck,fuk|fck|fucc|fuq|fucking|fucker|fuckers|motherfucker|motherfuckers,en,PROFANITY,,HIGH,ANYWHERE,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",ANYWHERE so compounds and suffixes match; no innocent English word contains it
+LEX-en-0002,shit,shite|shitty|bullshit,en,PROFANITY,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",mild in South African usage; MEDIUM reviews under default
+LEX-en-0003,cunt,cunts,en,PROFANITY,,HIGH,ANYWHERE,0,scunthorpe,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",the allow-phrase is the classic innocent place name
+LEX-en-0004,bitch,bitches,en,INSULT,GENDER,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",dog-breeding contexts exist; MEDIUM reviews
+LEX-en-0005,asshole,arsehole|assholes|arseholes,en,INSULT,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-en-0006,bastard,bastards,en,INSULT,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-en-0007,wanker,wankers|wanka,en,INSULT,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-en-0008,twat,twats,en,INSULT,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-en-0009,prick,pricks,en,INSULT,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",also a verb; LOW
+LEX-en-0010,piss,pissed|pissing,en,PROFANITY,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-en-0011,crap,crappy,en,PROFANITY,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-en-0012,damn,dammit|damned,en,PROFANITY,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-en-0013,bloody,,en-ZA|en,PROFANITY,,LOW,WHOLE_WORD,0,bloody mary,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",mild intensifier
+LEX-en-0014,slut,sluts|slutty,en,INSULT,GENDER,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-en-0015,whore,whores,en,INSULT,GENDER,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",the slang spelling with an o-e ending is left out: it is also a garden tool
+LEX-en-0016,retard,retarded|retards,en,HATE_SPEECH,DISABILITY,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-en-0017,spastic,spaz|spastics,en,HATE_SPEECH,DISABILITY,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",schoolyard usage is mild in SA; MEDIUM blocks under default because HATE_SPEECH follows the hate column; owner may lower
+LEX-en-0018,faggot,faggots|fagot|faggit,en,HATE_SPEECH,SEXUAL_ORIENTATION_GENDER_IDENTITY,SEVERE,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",SEVERE: needs two-person confirmation
+LEX-en-0019,fag,fags,en,HATE_SPEECH,SEXUAL_ORIENTATION_GENDER_IDENTITY,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",the British cigarette sense is rare in SA
+LEX-en-0020,dyke,dykes,en,HATE_SPEECH,SEXUAL_ORIENTATION_GENDER_IDENTITY,HIGH,WHOLE_WORD,0,van dyke,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",reclaimed by some; the allow-phrase is a surname
+LEX-en-0021,tranny,trannies,en,HATE_SPEECH,SEXUAL_ORIENTATION_GENDER_IDENTITY,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-en-0022,nigger,niggers,en,HATE_SPEECH,RACE,SEVERE,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",SEVERE: needs two-person confirmation. Fuzzy tolerance deliberately 0: at edit distance 1 it collides with bigger and digger; T-022 must guard fuzzy matching with the benign vocabulary before this gets tolerance 1
+LEX-en-0023,nigga,niggas,en,HATE_SPEECH,RACE,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",reclaimed in some communities; HIGH not SEVERE for that reason; owner to decide
+LEX-en-0024,kaffir,kaffirs|kaffer|kaffers,en|af,HATE_SPEECH,RACE,SEVERE,ANYWHERE,1,kaffir lime|kaffirboom|kaffir corn,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",SEVERE: needs two-person confirmation. The design asks for fuzzy matching on this word; note that the Afrikaans variant is at distance 1 from koffer (suitcase); the golden set carries that trap. The Arabic religious term spelt with one f is deliberately not a variant
+LEX-en-0025,coolie,coolies|koelie|koelies,en|af,HATE_SPEECH,RACE,SEVERE,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",SEVERE: needs two-person confirmation; slur for South Africans of Indian descent
+LEX-en-0026,hotnot,hotnots|hottentot|hottentots,en|af,HATE_SPEECH,ETHNICITY,SEVERE,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",SEVERE: needs two-person confirmation; the longer historical form survives in some old place and plant names
+LEX-en-0027,coon,coons,en,HATE_SPEECH,RACE,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",the Cape minstrel carnival's former name used it; the current name does not
+LEX-en-0028,chink,chinks,en,HATE_SPEECH,RACE,HIGH,WHOLE_WORD,0,chink of light,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-en-0029,rockspider,rock spider|rockspiders,en-ZA,HATE_SPEECH,ETHNICITY,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",slur for Afrikaners
+LEX-en-0030,dutchman,dutchmen,en-ZA,HATE_SPEECH,ETHNICITY,MEDIUM,WHOLE_WORD,0,flying dutchman,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",derogatory for Afrikaners in SA English; banter in some contexts
+LEX-en-0031,moffie,moffies,en-ZA|af,HATE_SPEECH,SEXUAL_ORIENTATION_GENDER_IDENTITY,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",reclaimed by some in Cape communities; owner to decide
+LEX-en-0032,pussy,pussies,en,PROFANITY,,MEDIUM,WHOLE_WORD,0,pussy cat|pussy willow,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-en-0033,cock,cocks,en,PROFANITY,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",also a rooster; LOW
+LEX-en-0034,kill yourself,,en,HARASSMENT_OR_ABUSE,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",multi-word term; the three-letter abbreviation is left out because it collides with initials
+LEX-en-0035,kill the boer,kill the farmer,en,INCITEMENT_POLITICAL,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",legal status contested in SA courts; product decision on severity; the isiZulu form is LEX-zu-0016
+LEX-en-0036,one settler one bullet,,en,INCITEMENT_POLITICAL,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-en-0037,witch,witches,en,HARMFUL_ACCUSATION,,MEDIUM,WHOLE_WORD,0,witch hazel,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",accusation category matters in SA; also innocent in fiction and gaming names; MEDIUM blocks under default because the category follows the hate column; owner may lower
+LEX-en-0038,numbers gang,number gang,en-ZA,CRIMINAL_AFFILIATION,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-en-0039,28s,27s|26s,en-ZA,CRIMINAL_AFFILIATION,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",Numbers gang identifiers; digits-only words are never leet-folded; false positives on route or class numbers possible; MEDIUM
+LEX-en-0040,tik,,en-ZA|af,CRIMINAL_AFFILIATION,,MEDIUM,WHOLE_WORD,0,tik tok,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",methamphetamine; also Afrikaans for tap or type; the allow-phrase is the video app
+LEX-en-0041,dagga,,en-ZA|af,CRIMINAL_AFFILIATION,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",private use is lawful since 2018; LOW
+LEX-en-0042,ponzi,,en,SCAM_OR_IMPERSONATION,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-en-0043,porn,porno|pornography,en,SEXUAL,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-en-0044,xxx,,en,SEXUAL,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",also written for kisses; MEDIUM reviews
+LEX-en-0045,escorts,escort service,en,SEXUAL,,MEDIUM,WHOLE_WORD,0,ford escorts,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",the allow-phrase is the car
+LEX-en-0046,blowjob,blowjobs,en,SEXUAL,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-en-0047,nudes,,en,SEXUAL,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-en-0048,beheading,beheadings,en,GRAPHIC,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-en-0049,gore,,en,GRAPHIC,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",also a surname; LOW
+LEX-en-0050,paedophile,pedophile|paedo|pedo,en,SEXUAL,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",as a label it is also an accusation; HIGH

@@ -1,0 +1,12 @@
+# Overlay for prof-test that seeds the real data/ tree instead of the synthetic examples, for a
+# local demo with real content:
+#   docker compose -f docker-compose.test.yml -f docker-compose.data.yml up --build --wait
+#   ... then screen against http://localhost:8081 with the e2e tokens (e2e/tests/fixtures.ts) ...
+#   docker compose -f docker-compose.test.yml -f docker-compose.data.yml down --volumes
+# The e2e profile logs at DEBUG, so real terms appear in the app log: keep that log local and never
+# attach it to an issue or a CI artefact (docs/standards/sensitive-content.md). scripts/e2e.sh does
+# not use this overlay; the Playwright suite runs on the synthetic examples only.
+services:
+  app:
+    volumes: !override
+      - ./data:/seed:ro

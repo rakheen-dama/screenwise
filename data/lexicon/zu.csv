@@ -1,0 +1,21 @@
+id,term,variants,languages,category,target_group,severity,match_mode,fuzzy_tolerance,allow_phrases,status,provenance,notes
+LEX-zu-0001,msunu,umsunu|msunery,zu|xh,PROFANITY,,HIGH,ANYWHERE,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",the strongest common vulgarity; confidence medium: a native speaker should confirm severity and match mode
+LEX-zu-0002,nyoko,unyoko|nyoko wakho|msunu ka nyoko,zu|xh,INSULT,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",your-mother insult; confidence medium
+LEX-zu-0003,golo,igolo,zu|xh,PROFANITY,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",confidence medium
+LEX-zu-0004,umthondo,mthondo,zu|xh,PROFANITY,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",anatomical; vulgar in most contexts; confidence medium
+LEX-zu-0005,isifebe,sfebe|isfebe|febe|izifebe,zu|xh,INSULT,GENDER,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",confidence high
+LEX-zu-0006,isilima,silima|izilima,zu|xh,INSULT,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",fool; confidence high
+LEX-zu-0007,isidomu,sdomu,zu,INSULT,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",confidence low
+LEX-zu-0008,isitabane,stabane|istabane|izitabane|sitabane,zu|xh,HATE_SPEECH,SEXUAL_ORIENTATION_GENDER_IDENTITY,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",SEVERE candidate; reclaimed by some; owner and consultant to decide; needs two-person confirmation
+LEX-zu-0009,inkonkoni,nkonkoni,zu,HATE_SPEECH,SEXUAL_ORIENTATION_GENDER_IDENTITY,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",literally wildebeest; slang; confidence low
+LEX-zu-0010,kwerekwere,amakwerekwere|makwerekwere|ikwerekwere,zu|xh|st|nso|en-ZA,HATE_SPEECH,NATIONALITY,SEVERE,ANYWHERE,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",SEVERE: needs two-person confirmation; xenophobic slur for other African nationals; ANYWHERE catches the class prefixes
+LEX-zu-0011,umthakathi,mthakathi|abathakathi|bathakathi,zu,HARMFUL_ACCUSATION,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",witch accusation; innocent in folklore and fiction names; confidence medium
+LEX-zu-0012,amasimba,masimba,zu|xh,PROFANITY,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",confidence medium
+LEX-zu-0013,inja,izinja,zu|xh,INSULT,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",dog; innocent about pets; LOW
+LEX-zu-0014,igwala,gwala|amagwala,zu|xh,INSULT,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",coward
+LEX-zu-0015,nyaope,,zu|en-ZA,CRIMINAL_AFFILIATION,,HIGH,WHOLE_WORD,0,nyaope rehab|nyaope support,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",street drug; support and rehab groups are innocent
+LEX-zu-0016,dubula ibhunu,dubul ibhunu|dubula ibunu,zu,INCITEMENT_POLITICAL,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",legal status contested in SA courts; product decision; the English form is LEX-en-0035
+LEX-zu-0017,ibhunu,amabhunu|bhunu,zu|xh,HATE_SPEECH,ETHNICITY,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",derogatory for Afrikaners; contested; MEDIUM
+LEX-zu-0018,isigebengu,sgebengu|izigebengu,zu,INSULT,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",thug or criminal; LOW
+LEX-zu-0019,impimpi,mpimpi|izimpimpi,zu|xh,HARASSMENT_OR_ABUSE,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",informer; the label has led to violence; MEDIUM blocks under default because the category follows the hate column
+LEX-zu-0020,isidwedwe,sdwedwe,zu,INSULT,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",rag; confidence low
