@@ -1,0 +1,44 @@
+# Operations
+
+What an operator sees while the service runs, and what to do about it. T-039 adds deployment, import and rollback.
+
+## Snapshot reload
+
+Every instance serves screening from an in-memory snapshot of the lexicon, restricted names and vocabulary (ADR 0003). The snapshot is rebuilt, never edited: when a new `lexicon_version` row is committed, Postgres notifies every instance (`LISTEN screenwise_versions`), the instance reads the data in one repeatable-read transaction, builds a new snapshot on a background thread and swaps it in atomically. A 60-second poll (`screenwise.snapshot.poll-interval`) catches a notification missed while the listener was disconnected. Screening never waits on any of this.
+
+### States
+
+`/actuator/health` (details shown on prof-test only until T-036 authenticates the endpoint) and `/actuator/info` report the reload state under `snapshot`.
+
+| State | Meaning | Action |
+| --- | --- | --- |
+| `CURRENT` | The served lexicon version is the one the database holds, as of `lastCheckedAt` | None |
+| `DEGRADED` | A version check, a load or a build failed. The previous snapshot keeps serving, so answers are still valid but may be stale. `lastFailure` in health names the exception class; every poll and every notification retries | See below |
+
+DEGRADED is not DOWN on purpose: every instance fails the same bad data at once, and taking the whole service out of traffic over a problem that does not change its answers would be worse than serving the last good version.
+
+### When an instance is DEGRADED
+
+1. **`lastFailure` is a connection or JDBC exception** (for example `CannotGetJdbcConnectionException`): the database is away or unreachable. Check the database and the network first. The instance recovers on its own: the next poll finds the version, or the listener reconnects and checks. Nothing to do on the instance.
+2. **`lastFailure` is `SnapshotLoadException`**: a stored row cannot be mapped (an unknown category or severity, a blank term). The exception message names the row id and the field, never the text; it is logged at DEBUG only, so set `logging.level.za.co.screenwise.app.screening=DEBUG` to read it. Fix the row, or roll the data back by re-importing the previous files; the next activation's notification reloads at once.
+3. **`lastFailure` is `IllegalArgumentException`**: the core engine rejected the data set (a version below 1, duplicate policy names). Same remedy as 2.
+4. **The state stays DEGRADED after the database is back**: look at `screenwise.snapshot.check.age`. If it keeps growing, the poll thread is stuck or the instance cannot reach the database while other clients can; restart the instance.
+
+Retries take no backoff of their own. A check against a dead database costs the reload thread up to the pool's connection timeout (30 seconds by default), bounded to one poll plus one post-reconnect check per listener backoff period, so the cost is a WARN line a minute while the database is away. That line is the alertable condition; it is not deduplicated.
+
+### The listener
+
+The listener holds one connection outside the pool. On any error it reconnects after a wait that doubles from `screenwise.snapshot.reconnect-delay` (5 s) up to `reconnect-max-delay` (60 s, never longer than the poll) with jitter, and checks the version once after every reconnect. Every `poll-interval` it sends `SELECT 1` on that connection with a socket timeout of half the poll interval, so a half-open socket fails within about a minute and a half instead of when the kernel stops retransmitting (about 15 minutes on Linux). `screenwise.snapshot.listener.reconnects` counts failed and lost connections; a steady rise while the database is healthy means the network between the instance and the database is dropping idle connections.
+
+### What to watch
+
+- `screenwise.snapshot.check.age` above about three poll intervals: the instance has not read the version for minutes; treat like DEGRADED.
+- `snapshot.state = DEGRADED` for longer than a poll interval after the database is back.
+- `screenwise.snapshot.age` alone means nothing: a lexicon nobody changed for a month gives an age of a month on a healthy instance. Compare it across instances instead: one instance far behind the others has missed a reload.
+- `screenwise.snapshot.reload.duration` growing with the lexicon: ADR 0003 says a rebuild longer than the five-minute freshness target is the sign the in-process design is wrong.
+
+Every metric is listed in `metrics.md`.
+
+## Connection pool
+
+`spring.datasource.hikari.maximum-pool-size` is 10 and is logged at start-up (`Connection pool: 10 connections at most ...`). The decision writer takes one connection per batch, the health checks one, the console and decision lookups a few, and a snapshot reload one repeatable-read transaction. The version listener is not counted: it connects outside the pool with the same URL and credentials, so anything set under `spring.datasource.hikari.*` (for example `data-source-properties.sslmode`) never reaches it. Connection options such as `sslmode` go in the JDBC URL, where both see them. Raise the pool only if `HikariPool` logs connection timeouts under the console's load; the screening path never uses it.

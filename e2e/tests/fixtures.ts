@@ -1,4 +1,6 @@
 import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
 import { test as base, expect, type APIRequestContext } from "@playwright/test";
 
 /** Credentials for the e2e profile (application-e2e.yml). Never real. */
@@ -90,6 +92,36 @@ export function sql(query: string): string {
     ["exec", "-e", "PGOPTIONS=-c default_transaction_read_only=on", "prof-test-postgres", "psql", "-U", "screenwise", "-d", "screenwise", "-tAc", query],
     { encoding: "utf8" },
   ).trim();
+}
+
+/**
+ * Runs one statement in the prof-test database with write access and returns the first column of the
+ * first row. Only for setting up state a spec cannot create through the API (a lexicon version, a
+ * decision dated in the past); specs still prove behaviour through the API. Needs the stack started
+ * by scripts/e2e.sh.
+ */
+export function sqlWrite(statement: string): string {
+  if (!hasProfTestDb) {
+    throw new Error("sqlWrite needs the prof-test stack");
+  }
+  return execFileSync(
+    "docker",
+    ["exec", "prof-test-postgres", "psql", "-U", "screenwise", "-d", "screenwise", "-v", "ON_ERROR_STOP=1", "-tAc", statement],
+    { encoding: "utf8" },
+  ).trim();
+}
+
+/**
+ * Runs a docker compose command against the prof-test stack (restart, pause, unpause...). Specs use it
+ * to disturb the database on purpose; they must leave the stack healthy before they end, because
+ * later specs share it. Only meaningful on prof-test; elsewhere it throws.
+ */
+export function composeTest(...args: string[]): string {
+  if (!hasProfTestDb) {
+    throw new Error("composeTest needs the prof-test stack");
+  }
+  const composeFile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../docker-compose.test.yml");
+  return execFileSync("docker", ["compose", "-f", composeFile, ...args], { encoding: "utf8" }).trim();
 }
 
 /** A decision id as the API returns it; checked before it goes into SQL. */

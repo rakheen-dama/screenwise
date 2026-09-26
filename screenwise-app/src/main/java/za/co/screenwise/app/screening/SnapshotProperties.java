@@ -7,13 +7,17 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 /**
  * Snapshot freshness.
  *
- * @param pollInterval how often the lexicon version is checked, as a fallback for missed notifications
- * @param reconnectDelay wait before the notification listener reconnects after losing its connection
+ * @param pollInterval how often the lexicon version is checked, as a fallback for missed
+ *     notifications; also how often the listener's connection is kept alive
+ * @param reconnectDelay the first wait before the notification listener reconnects after losing its
+ *     connection; each further failure doubles it
+ * @param reconnectMaxDelay the longest wait between reconnect attempts
  */
 @ConfigurationProperties("screenwise.snapshot")
 record SnapshotProperties(
         @DefaultValue("60s") Duration pollInterval,
-        @DefaultValue("5s") Duration reconnectDelay) {
+        @DefaultValue("5s") Duration reconnectDelay,
+        @DefaultValue("60s") Duration reconnectMaxDelay) {
 
     SnapshotProperties {
         if (pollInterval.isNegative() || pollInterval.isZero()) {
@@ -21,6 +25,10 @@ record SnapshotProperties(
         }
         if (reconnectDelay.isNegative() || reconnectDelay.isZero()) {
             throw new IllegalArgumentException("screenwise.snapshot.reconnect-delay must be positive");
+        }
+        if (reconnectMaxDelay.compareTo(reconnectDelay) < 0) {
+            throw new IllegalArgumentException(
+                    "screenwise.snapshot.reconnect-max-delay must not be below reconnect-delay");
         }
     }
 }

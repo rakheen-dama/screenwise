@@ -7,6 +7,17 @@ spring:
   threads:
     virtual:
       enabled: true
+  datasource:
+    hikari:
+      # Hikari's default, set on purpose so the accounting is visible: the decision writer holds one
+      # connection per batch, the health checks (db-extensions, readiness) one, the console and
+      # decision lookups a few, and a snapshot reload one repeatable-read transaction. The version
+      # listener is not in this number: it connects outside the pool (SnapshotRefresh), because a
+      # pooled connection held for life would escape max-lifetime and wait connection-timeout
+      # (30 s by default; T-034 decides it for the writer) on every reconnect. Logged at start-up
+      # by PoolSizeLogger. Because the listener is outside Hikari, connection options such as
+      # sslmode go in the JDBC URL, not in data-source-properties, so that both see them.
+      maximum-pool-size: 10
 
 server:
   shutdown: graceful
@@ -32,10 +43,13 @@ screenwise:
   # set under any other profile stops start-up (the seed bypasses approval and audit).
   # seed.path:
   snapshot:
-    # Fallback check of the lexicon version, for notifications missed while the listener was down.
+    # Fallback check of the lexicon version, for notifications missed while the listener was down;
+    # also how often the listener proves its connection with a round trip.
     poll-interval: 60s
-    # Wait before the LISTEN connection is re-established after an error.
+    # First wait before the LISTEN connection is re-established after an error; each further
+    # failure doubles it (with jitter) up to reconnect-max-delay, never longer than the poll.
     reconnect-delay: 5s
+    reconnect-max-delay: 60s
   # API clients with static bearer tokens (T-012 skeleton; OAuth2 in T-036). None by default, so
   # every /v1 call is 401 until a profile configures some; the e2e profile does.
   # clients:

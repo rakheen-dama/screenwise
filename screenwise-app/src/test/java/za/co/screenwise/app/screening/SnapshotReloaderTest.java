@@ -3,7 +3,10 @@ package za.co.screenwise.app.screening;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -27,9 +30,23 @@ import za.co.screenwise.core.taxonomy.Severity;
 class SnapshotReloaderTest {
 
     private static final Instant T0 = Instant.parse("2026-09-25T10:00:00Z");
-    private static final Clock CLOCK = Clock.fixed(T0, ZoneOffset.UTC);
 
     private final FakeSource source = new FakeSource();
+    private final MeterRegistry meters = new SimpleMeterRegistry();
+    private final TickingClock clock = source.clock;
+
+    private SnapshotReloader load() {
+        return SnapshotReloader.loadInitial(source, clock, meters);
+    }
+
+    private double failures(String stage) {
+        return meters.counter("screenwise.snapshot.reload.failures", "stage", stage)
+                .count();
+    }
+
+    private double gauge(String name) {
+        return meters.get(name).gauge().value();
+    }
 
     private static SnapshotData data(long version, LexiconEntry... entries) {
         return new SnapshotData(version, List.of(entries), List.of(), List.of());
@@ -61,18 +78,19 @@ class SnapshotReloaderTest {
     void theInitialLoadServesTheSourcesDataAtItsVersion() {
         source.data = data(2, badword());
 
-        SnapshotReloader reloader = SnapshotReloader.loadInitial(source, CLOCK);
+        SnapshotReloader reloader = load();
 
         assertThat(reloader.engine().current().lexiconVersion()).isEqualTo(2);
         assertThat(screen(reloader.engine(), "zzbadword club")).isEqualTo(Verdict.BLOCK);
-        assertThat(reloader.status()).isEqualTo(new SnapshotReloader.Status(2, State.CURRENT, T0, Optional.empty()));
+        assertThat(reloader.status())
+                .isEqualTo(new SnapshotReloader.Status(2, State.CURRENT, T0, T0, Duration.ZERO, Optional.empty()));
     }
 
     @Test
     void aFailedInitialLoadFailsStartUp() {
         source.failLoad = true;
 
-        assertThatThrownBy(() -> SnapshotReloader.loadInitial(source, CLOCK))
+        assertThatThrownBy(() -> load())
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("database unavailable");
     }
@@ -80,7 +98,7 @@ class SnapshotReloaderTest {
     @Test
     void anUnchangedVersionDoesNotRebuild() {
         source.data = data(2);
-        SnapshotReloader reloader = SnapshotReloader.loadInitial(source, CLOCK);
+        SnapshotReloader reloader = load();
         EngineSnapshot before = reloader.engine().current();
 
         reloader.reloadIfChanged();
@@ -92,7 +110,7 @@ class SnapshotReloaderTest {
     @Test
     void aNewerVersionIsBuiltAndSwappedIn() {
         source.data = data(2);
-        SnapshotReloader reloader = SnapshotReloader.loadInitial(source, CLOCK);
+        SnapshotReloader reloader = load();
         assertThat(screen(reloader.engine(), "zzbadword club")).isNotEqualTo(Verdict.BLOCK);
 
         source.data = data(3, badword());
@@ -106,7 +124,7 @@ class SnapshotReloaderTest {
     @Test
     void theLoadedVersionIsTheOneTheLoadReturnedNotTheOneTheCheckSaw() {
         source.data = data(2);
-        SnapshotReloader reloader = SnapshotReloader.loadInitial(source, CLOCK);
+        SnapshotReloader reloader = load();
 
         // Version 3 was current at the check; 4 landed before the load read its rows.
         source.data = data(4);
@@ -120,7 +138,7 @@ class SnapshotReloaderTest {
     @Test
     void aFailedRebuildKeepsTheOldSnapshotAndDegrades() {
         source.data = data(2, badword());
-        SnapshotReloader reloader = SnapshotReloader.loadInitial(source, CLOCK);
+        SnapshotReloader reloader = load();
         EngineSnapshot before = reloader.engine().current();
 
         source.data = data(3);
@@ -131,13 +149,15 @@ class SnapshotReloaderTest {
         assertThat(screen(reloader.engine(), "zzbadword club")).isEqualTo(Verdict.BLOCK);
         assertThat(reloader.status())
                 .isEqualTo(new SnapshotReloader.Status(
-                        2, State.DEGRADED, T0, Optional.of(IllegalStateException.class.getName())));
+                        2, State.DEGRADED, T0, T0, Duration.ZERO, Optional.of(IllegalStateException.class.getName())));
+        assertThat(failures("load")).isEqualTo(1.0);
+        assertThat(failures("check")).isZero();
     }
 
     @Test
     void aFailedVersionCheckDegradesToo() {
         source.data = data(2);
-        SnapshotReloader reloader = SnapshotReloader.loadInitial(source, CLOCK);
+        SnapshotReloader reloader = load();
 
         source.failVersion = true;
         reloader.reloadIfChanged();
@@ -149,7 +169,7 @@ class SnapshotReloaderTest {
     @Test
     void aFailedVersionIsRetriedAndSuccessClearsTheDegradedState() {
         source.data = data(2);
-        SnapshotReloader reloader = SnapshotReloader.loadInitial(source, CLOCK);
+        SnapshotReloader reloader = load();
         source.data = data(3, badword());
         source.failLoad = true;
         reloader.reloadIfChanged();
@@ -157,14 +177,16 @@ class SnapshotReloaderTest {
         source.failLoad = false;
         reloader.reloadIfChanged();
 
-        assertThat(reloader.status()).isEqualTo(new SnapshotReloader.Status(3, State.CURRENT, T0, Optional.empty()));
+        assertThat(reloader.status().lexiconVersion()).isEqualTo(3);
+        assertThat(reloader.status().state()).isEqualTo(State.CURRENT);
+        assertThat(reloader.status().lastFailure()).isEmpty();
         assertThat(screen(reloader.engine(), "zzbadword club")).isEqualTo(Verdict.BLOCK);
     }
 
     @Test
     void theDatabaseComingBackAtTheLoadedVersionClearsTheDegradedState() {
         source.data = data(2);
-        SnapshotReloader reloader = SnapshotReloader.loadInitial(source, CLOCK);
+        SnapshotReloader reloader = load();
         source.failVersion = true;
         reloader.reloadIfChanged();
 
@@ -175,16 +197,132 @@ class SnapshotReloaderTest {
         assertThat(source.loads).isEqualTo(1);
     }
 
+    @Test
+    void aSuccessfulReloadIsCountedAndTimedAndTheStatusSaysWhenAndHowLong() {
+        source.data = data(2);
+        SnapshotReloader reloader = load();
+        source.data = data(3);
+        source.loadTakes = TickingClock.TICK;
+        clock.advance(Duration.ofSeconds(10));
+
+        reloader.reloadIfChanged();
+
+        Instant loaded = T0.plusSeconds(10).plus(TickingClock.TICK);
+        assertThat(reloader.status())
+                .isEqualTo(new SnapshotReloader.Status(
+                        3, State.CURRENT, loaded, loaded, TickingClock.TICK, Optional.empty()));
+        assertThat(meters.counter("screenwise.snapshot.reloads").count()).isEqualTo(1.0);
+        assertThat(meters.timer("screenwise.snapshot.reload.duration").count()).isEqualTo(1);
+        assertThat(meters.timer("screenwise.snapshot.reload.duration")
+                        .totalTime(java.util.concurrent.TimeUnit.MILLISECONDS))
+                .isEqualTo((double) TickingClock.TICK.toMillis());
+    }
+
+    @Test
+    void aNoOpCheckRefreshesTheCheckTimeButNotTheLoadTimeOrTheTimer() {
+        source.data = data(2);
+        SnapshotReloader reloader = load();
+        clock.advance(Duration.ofSeconds(30));
+
+        reloader.reloadIfChanged();
+
+        assertThat(reloader.status().loadedAt()).isEqualTo(T0);
+        assertThat(reloader.status().lastCheckedAt()).isEqualTo(T0.plusSeconds(30));
+        assertThat(meters.counter("screenwise.snapshot.reloads").count()).isZero();
+        assertThat(meters.timer("screenwise.snapshot.reload.duration").count()).isZero();
+    }
+
+    @Test
+    void eachFailureStageHasItsOwnCounterAndKeepsTheLastSuccessfulCheckTime() {
+        source.data = data(2);
+        SnapshotReloader reloader = load();
+
+        source.failVersion = true;
+        clock.advance(Duration.ofSeconds(5));
+        reloader.reloadIfChanged();
+        assertThat(failures("check")).isEqualTo(1.0);
+        assertThat(reloader.status().lastCheckedAt()).isEqualTo(T0);
+
+        source.failVersion = false;
+        source.data = data(3);
+        source.failLoad = true;
+        clock.advance(Duration.ofSeconds(5));
+        reloader.reloadIfChanged();
+        assertThat(failures("load")).isEqualTo(1.0);
+        // The check succeeded before the load failed, so check age says the database is reachable.
+        assertThat(reloader.status().lastCheckedAt()).isEqualTo(T0.plusSeconds(10));
+
+        source.failLoad = false;
+        source.badBuild = true;
+        clock.advance(Duration.ofSeconds(5));
+        reloader.reloadIfChanged();
+        assertThat(failures("build")).isEqualTo(1.0);
+        assertThat(reloader.status().lastCheckedAt()).isEqualTo(T0.plusSeconds(15));
+        assertThat(reloader.status().lastFailure()).contains(IllegalArgumentException.class.getName());
+        assertThat(reloader.status().lexiconVersion()).isEqualTo(2);
+        assertThat(meters.counter("screenwise.snapshot.reloads").count()).isZero();
+    }
+
+    @Test
+    void theGaugesReportAgeCheckAgeAndVersion() {
+        source.data = data(2);
+        SnapshotReloader reloader = load();
+        clock.advance(Duration.ofSeconds(90));
+
+        assertThat(gauge("screenwise.snapshot.lexicon.version")).isEqualTo(2.0);
+        assertThat(gauge("screenwise.snapshot.age")).isEqualTo(90.0);
+        assertThat(gauge("screenwise.snapshot.check.age")).isEqualTo(90.0);
+
+        reloader.reloadIfChanged();
+
+        assertThat(gauge("screenwise.snapshot.age")).isEqualTo(90.0);
+        assertThat(gauge("screenwise.snapshot.check.age")).isZero();
+    }
+
+    /** A clock that moves only when told. */
+    private static final class TickingClock extends Clock {
+
+        static final Duration TICK = Duration.ofMillis(7);
+
+        private Instant now;
+
+        TickingClock(Instant start) {
+            this.now = start;
+        }
+
+        void advance(Duration by) {
+            now = now.plus(by);
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+
+        @Override
+        public ZoneOffset getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(java.time.ZoneId zone) {
+            return this;
+        }
+    }
+
     /** Serves {@code data}; can fail the version check or the load. */
     private static final class FakeSource implements SnapshotSource {
 
         SnapshotData data = data(1);
+        TickingClock clock = new TickingClock(T0);
 
         @Nullable
         Long versionOverride;
 
         boolean failVersion;
         boolean failLoad;
+        boolean badBuild;
+        Duration loadTakes = Duration.ZERO;
         int loads;
 
         @Override
@@ -201,6 +339,11 @@ class SnapshotReloaderTest {
                 throw new IllegalStateException("database unavailable");
             }
             loads++;
+            clock.advance(loadTakes);
+            if (badBuild) {
+                // Version 0 passes the row mapping but the core builder rejects it.
+                return new SnapshotData(0, data.lexicon(), data.restrictedNames(), data.vocabularies());
+            }
             return data;
         }
     }
