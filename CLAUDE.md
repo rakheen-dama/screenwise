@@ -65,7 +65,7 @@ python3 scripts/tasks.py status | next | show T-020 | set T-020 in_progress | va
 - Never write real offensive terms into Java sources, tests, logs, commit messages or PR text. Use the synthetic fixture tokens. Real lexicon content is human-curated under `data/` and you do not author it. Read `docs/standards/sensitive-content.md` before touching lexicon, vocabulary or golden-set code.
 - Never log screened text at INFO or above. Never make the `e2e` profile or its credentials a default. Never put secrets in the repo; `.env` is off limits.
 - Never edit a merged Flyway migration, push to `main`, force-push, or merge a PR unless the task run says `autonomy=2` and both CI and review are clean.
-- Do not add a dependency casually, but prefer a library over rewriting what it provides. New runtime dependencies need a line in the PR explaining why; in `screenwise-core` also a line in the ArchUnit allowlist. Use versions managed by the Spring Boot BOM where they exist.
+- Do not add a dependency casually, but prefer a library over rewriting what it provides. New runtime dependencies need a line in the PR explaining why; in `screenwise-core` also an ADR and a line in the ArchUnit allowlist. Use versions managed by the Spring Boot BOM where they exist.
 - Keep the design docs true. If the code must differ from `docs/design/`, update the doc in the same PR and explain why, or raise an ADR.
 
 ## Working style

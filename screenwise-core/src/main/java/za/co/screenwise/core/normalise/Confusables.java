@@ -12,11 +12,13 @@ import org.jspecify.annotations.Nullable;
  * small capital) stay as they are. ASCII is never passed to the skeleton, so its identifier rules
  * ({@code 1}, {@code l} and {@code I} to one letter, {@code rn} to {@code m}) never apply.
  *
- * <p>Applied to decomposed text before case folding and again after it: before, so an uppercase
- * look-alike maps to the uppercase letter and case folding finishes the job; after, so a letter
- * that only has a lowercase look-alike still folds. A capital {@code І} folds to {@code l}, as
- * ICU's data says a capital I in running text reads. Negative-squared letters fold by arithmetic,
- * since neither NFKD nor the skeleton covers them.
+ * <p>Applied to NFKD-decomposed text (so compatibility letters such as mathematical alphanumerics
+ * are already plain) before case folding and again after it: before, so an uppercase look-alike
+ * maps to the uppercase letter and case folding finishes the job; after, so a letter that only has
+ * a lowercase look-alike still folds. Two identifier prototypes are undone: a capital look-alike of
+ * {@code I} gives {@code I} rather than {@code l}, and a look-alike of {@code m} gives {@code m}
+ * rather than {@code rn}. Negative-squared letters fold by arithmetic, since neither NFKD nor the
+ * skeleton covers them.
  */
 final class Confusables {
 
@@ -98,6 +100,22 @@ final class Confusables {
             if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))) {
                 return null;
             }
+        }
+        return undoIdentifierPrototypes(codePoint, skeleton);
+    }
+
+    /**
+     * UTS #39 picks one prototype per class of look-alikes: ASCII {@code I} has the skeleton
+     * {@code l} and ASCII {@code m} the skeleton {@code rn}. In text those prototypes are wrong: a
+     * capital look-alike of I is a capital I (so it lower-cases to {@code i}, which is what a term
+     * with an {@code i} needs), and a letter that reads as {@code m} is {@code m}, not two letters.
+     */
+    private static String undoIdentifierPrototypes(int codePoint, String skeleton) {
+        if (skeleton.equals("l") && Character.isUpperCase(codePoint)) {
+            return "I";
+        }
+        if (skeleton.equals("rn")) {
+            return "m";
         }
         return skeleton;
     }

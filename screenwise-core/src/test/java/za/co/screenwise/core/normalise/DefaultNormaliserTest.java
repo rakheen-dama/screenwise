@@ -79,6 +79,14 @@ class DefaultNormaliserTest {
     }
 
     @Test
+    void capitalLookAlikesOfIReadAsIAndNotAsL() {
+        // A Cyrillic, palochka or Greek capital I inside a term keeps the term's i; the primary itself folds.
+        assertThat(candidates("zzm\u0406ld")).first().isEqualTo(SyntheticTokens.MILD);
+        assertThat(candidates("ZZM\u04C0LD")).first().isEqualTo(SyntheticTokens.MILD);
+        assertThat(candidates("zzm\u0399ld")).first().isEqualTo(SyntheticTokens.MILD);
+    }
+
+    @Test
     void ambiguousLeetYieldsBothReadings() {
         assertThat(candidates("zzs1ur")).containsExactly("zzs1ur", "zzsiur", "zzslur");
     }
