@@ -15,6 +15,20 @@ Template:
 
 ---
 
+### [OPEN] Reclaimed and contested terms in the starter lexicon (from T-045, 2026-09-26)
+**Context:** the drafted lexicon holds several terms that communities use for themselves and that others use as slurs: an isiZulu term for gay people (LEX-zu-0008, drafted HIGH with a SEVERE note), the Cape term for gay men (LEX-en-0031, HIGH), the n-word's reclaimed spelling (LEX-en-0023, HIGH), an Afrikaans term for the Khoisan (LEX-af-0021, MEDIUM), the isiZulu word for Afrikaners (LEX-zu-0017, MEDIUM). The design says such terms sit at MEDIUM or lower and lean on context. The golden set labels the self-identifying cases REVIEW (GS-ZU-0013, GS-AF-0011, GS-ZU-0011) as the human truth, which the current severities and the default profile's grouping do not give.
+**Options:** A) Keep the drafted severities; accept that self-chosen names with these words go to a human or are blocked. B) Lower them to MEDIUM under the profanity-like grouping, so they review under `default` and pass under `lenient`. C) Per-term: a consultant sets each one.
+**Recommendation:** C, with B as the interim. A native speaker knows which of these are reclaimed where; the model does not.
+**Blocks:** nothing; H-002's review.
+**Answer:**
+
+### [OPEN] How broad may an impersonation qualifier be? (from T-045, 2026-09-26)
+**Context:** the drafted restricted names use qualifier lists such as `official|grants|support|helpdesk`. GS-RN-0003 shows the cost: a genuine beneficiaries' support group named after the grants agency is blocked by `support`. Narrow lists let impersonators through; broad ones block real groups, and a restricted-name block never reaches a human.
+**Options:** A) Keep broad lists and rely on the verified-owner mechanism (T-025's inbox item) for genuine groups. B) Drop `support`, `helpdesk` and `register` from the lists and keep the money words (`grants`, `payments`, `refund`, `loans`, `otp`, `prizes`). C) Route CONTAINS_WITH_QUALIFIER hits to REVIEW instead of BLOCK when the qualifier is one of a soft set.
+**Recommendation:** B for the seed; C is a design change that needs an ADR.
+**Blocks:** nothing; H-003's review.
+**Answer:**
+
 ### [OPEN] Built-in profiles: which column do the unnamed categories follow? (from T-025, 2026-09-26)
 **Context:** Section 10's example table names PROFANITY and HATE_SPEECH only. T-025 needs thresholds for all eleven non-restricted categories in `default`, `strict` and `lenient`, and T-043 seeds those as live version 1. The built-ins now put INSULT, SEXUAL and GRAPHIC on the PROFANITY column and HARASSMENT_OR_ABUSE, VIOLENCE_OR_THREAT, INCITEMENT_POLITICAL, HARMFUL_ACCUSATION, CRIMINAL_AFFILIATION and SCAM_OR_IMPERSONATION on the HATE_SPEECH column, so under `default` a MEDIUM accusation or scam blocks and a MEDIUM insult reviews. The full table is in `docs/design/09-policy-profiles.md`; every number is a placeholder to tune in Phase 3.
 **Options:** A) Confirm the two groups as the version 1 seed. B) Name a different column for any category. C) Everything unnamed reviews at MEDIUM and blocks at HIGH until real data says otherwise.

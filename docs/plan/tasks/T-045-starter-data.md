@@ -40,3 +40,10 @@ Give the human data tasks a starting point instead of a blank page, under the su
 Author per file, validate, seed on prof-test, screen a handful of items by hand, open the PR for the owner.
 
 ## Follow-ups
+
+- **H-002:** the consultants' job is now review, not authoring: every row in `data/lexicon/*.csv` says `LLM draft (Claude), 2026-09-26, unreviewed`. Confidence by language: high for English and Afrikaans, medium for the shared Nguni rows in `zu.csv`, low for the rows whose notes say so and for `xh.csv` as a whole. The ProfanityBench candidates remain the checklist for the other nine languages.
+- **H-003:** every legal basis in `restricted-names.csv` ends with `legal to confirm`; two PROTECTED_MARK rows are DRAFT examples for legal to decide. The `support` qualifier on RN-0101 blocks a genuine beneficiaries' support group (GS-RN-0003); legal should narrow it or accept the false positive.
+- **H-004 / T-044:** `names-za.txt` and `places-za.txt` are hand-written stand-ins for the Wikidata and GeoNames imports; `staples-groups.txt` is the file the sources list leaves to humans and should keep growing.
+- **H-005:** 96 items across nine themed files. Several items are labelled with the human truth rather than what the current thresholds give (GS-EN-0014, GS-AF-0011, GS-ZU-0011, GS-ZU-0013, GS-ZU-0014, GS-EV-0006): they are the tuning questions, and each note says so. `baseline.json` still has no limits; T-026 sets them.
+- **T-021 / T-022:** the traps in `traps.jsonl` and `af-core.jsonl` depend on allow-phrases, STEM and ANYWHERE matching, and on fuzzy matching being guarded by the benign vocabulary (LEX-en-0022 keeps tolerance 0 until then; LEX-en-0024 keeps tolerance 1 and the koffer trap shows the cost).
+- **T-024:** the tokeniser decides what stop words such as `and`, `the`, `van`, `se` do to coverage; today they count as unknown, which is why the ALLOW items here stay at four words or fewer with at most one unknown.
