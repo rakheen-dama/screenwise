@@ -2,6 +2,18 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-26: T-025 policy engine: profiles, ordered rules, two thresholds, confidence
+
+- **Model** in `core.policy`: `PolicyProfile(name, version, rules, uncertainty, verifiedOwners)` built with `PolicyProfile.builder`, validated in the constructor; `Thresholds(review, block)` per category and severity (`SeverityThresholds`, all four severities required, none for NONE); `Uncertainty(minimumCoverage, modelConfidence)`. Thresholds are exclusive at the boundary, so 1.0 means never and `(1.0, 1.0)` is "allow". `PolicyInput` carries verified-owner claims; `PolicyDecision` records skipped restricted names. Three built-ins (`default`, `strict`, `lenient`) from the section 10 table, every number a placeholder.
+- **Rules:** one pass over the signals on locals. Rule 1 skips a restricted-name hit only when the claim is in both the request and the profile's allow-list (section 8). Rule 3 runs over a new `SignalSource.PAST_DECISION` (severity NONE = the human allowed) and outranks rules 4 and 5, not 1 and 2. Rule 4 compares each signal with its own thresholds, which equals a maximum per category and severity until T-026 changes the combination. Rule 5 counts a model as confident when `max(score, 1 - score)` reaches the threshold, so a confidently clean model suppresses it. Any RESTRICTED_NAME-category signal from another source is ignored by every rule.
+- **Confidence**, defined once in section 10: for a BLOCK or a past-decision ALLOW, the highest score among the signals that produced it; otherwise the larger of coverage and confident-model certainty.
+- **ArchUnit:** `STAGES_NEVER_DEPEND_ON_VERDICTS` over `data`, `match`, `normalise`, `vocab`, with two fixtures.
+- **Architect challenge** changed five things before coding: exclusive thresholds on plain doubles instead of `OptionalDouble`; a `PAST_DECISION` source instead of "score exactly 1.0"; model certainty instead of raw score; all severities required; the allow-list on the profile. Target-group overrides dropped (Follow-ups).
+- **Reviews:** `security-reviewer` APPROVE on round one, asking for a test that an honoured claim weakens no other rule (added). `code-reviewer` requested changes on round one and found a real bug: a MODEL signal in the RESTRICTED_NAME category was ignored by rule 4 but still counted as a confident model for rule 5; fixed with a regression test, plus the doc's boundary wording and two rule 3 cases. Round two APPROVE.
+- **Inbox:** three non-blocking questions: the category grouping of the built-ins, what a verified-owner claim is (T-003 follow-up 3, never filed), and whether a past ALLOW is profile-independent (Phase 3, with the security review's stale and poisoned exemplar risks).
+- **Verify:** 7,339 core and 252 app tests, coverage met. e2e: 28 passed.
+- **Follow-ups** in the task file: `claimedRestrictedNames` into `ScreeningResult` (T-023/T-033), T-043's JSON shape and equality with the built-ins, target-group overrides, Phase 3 exemplar conventions.
+
 ## 2026-09-26: T-020 normalisation pipeline with multiple candidates
 
 - **Pipeline** in `core.normalise`: the primary candidate is the canonical form (`CaseFold`: presentation characters and the other default-ignorables stripped first, then per combining sequence NFKD, confusable folding, `Locale.ROOT` lower case, folding again, NFC). Derived candidates come from `Diacritics`, `Separators` (joined, then flat), `Repeats` and `Leet`, applied cumulatively under a cap of 16 (`SnapshotBuilder.maxCandidates`), each canonicalised again so every candidate is its own primary. `NormalisedText` records the `Step`s that derived it.

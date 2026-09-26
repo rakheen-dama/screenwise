@@ -2,7 +2,7 @@
 id: T-025
 title: "Policy engine: profiles, ordered rules, two thresholds, confidence"
 phase: 1
-status: in_progress
+status: done
 owner: agent
 model: fable
 depends_on: [T-015]
