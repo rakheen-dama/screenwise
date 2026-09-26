@@ -203,7 +203,7 @@ class ApiTokensTest {
 
     @Test
     void anotherTokenTypeIsRefused() {
-        String idToken = token(
+        String dpop = token(
                 KEY,
                 new JWSHeader.Builder(JWSAlgorithm.RS256)
                         .type(new JOSEObjectType("dpop+jwt"))
