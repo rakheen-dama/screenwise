@@ -20,7 +20,9 @@ import org.slf4j.LoggerFactory;
  * so the pool's lifetime rules and connection timeout do not apply to it. On any error it releases
  * the connection and reconnects after a {@link Backoff} wait, reset once {@code LISTEN} succeeds; the
  * fallback poll covers the gap. A {@code SELECT 1} every {@code keepalive} proves the connection is
- * still open, because a half-open socket never delivers a notification and never errors on its own.
+ * still open, because a half-open socket never delivers a notification and never errors on its own;
+ * the caller's data source sets a socket timeout, so that round trip fails within it rather than
+ * when the kernel stops retransmitting.
  *
  * <p>Metric: {@code screenwise.snapshot.listener.reconnects}, one per failed or lost connection.
  */
@@ -116,7 +118,7 @@ final class VersionListener {
         }
     }
 
-    /** A round trip on the listening connection; a dead socket fails here instead of never. */
+    /** A round trip on the listening connection; a dead socket fails here, within the socket timeout. */
     private static void keepalive(Connection connection) throws SQLException {
         try (Statement statement = connection.createStatement()) {
             statement.execute("SELECT 1");

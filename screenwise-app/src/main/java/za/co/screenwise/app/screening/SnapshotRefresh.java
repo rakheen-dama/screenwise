@@ -2,6 +2,8 @@ package za.co.screenwise.app.screening;
 
 import io.micrometer.core.instrument.MeterRegistry;
 import java.security.SecureRandom;
+import java.time.Duration;
+import java.util.Properties;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -43,7 +45,7 @@ class SnapshotRefresh implements SmartLifecycle {
             SnapshotProperties properties,
             DataSourceProperties dataSourceProperties,
             MeterRegistry meters) {
-        this(reloader, properties, unpooled(dataSourceProperties), meters);
+        this(reloader, properties, listenerDataSource(dataSourceProperties, properties.pollInterval()), meters);
     }
 
     SnapshotRefresh(
@@ -57,11 +59,23 @@ class SnapshotRefresh implements SmartLifecycle {
         this.meters = meters;
     }
 
-    private static DataSource unpooled(DataSourceProperties properties) {
-        return properties
+    /**
+     * The listener's own connection: same URL and credentials as the pool, no pooling, and a socket
+     * timeout of half the poll interval (at least two seconds) so a read on a half-open socket fails
+     * instead of blocking until the kernel gives up on retransmits. Options set under
+     * {@code spring.datasource.hikari.*} do not reach it; connection options belong in the URL.
+     */
+    static SimpleDriverDataSource listenerDataSource(DataSourceProperties properties, Duration pollInterval) {
+        SimpleDriverDataSource dataSource = properties
                 .initializeDataSourceBuilder()
                 .type(SimpleDriverDataSource.class)
                 .build();
+        long socketTimeoutSeconds = Math.max(2, pollInterval.toSeconds() / 2);
+        Properties options = new Properties();
+        options.setProperty("socketTimeout", Long.toString(socketTimeoutSeconds));
+        options.setProperty("tcpKeepAlive", "true");
+        dataSource.setConnectionProperties(options);
+        return dataSource;
     }
 
     @Override

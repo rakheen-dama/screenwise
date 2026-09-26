@@ -16,6 +16,8 @@ import java.util.List;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceProperties;
+import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 import za.co.screenwise.app.lexicon.SnapshotData;
 import za.co.screenwise.app.lexicon.SnapshotSource;
 
@@ -62,6 +64,26 @@ class SnapshotRefreshTest {
                 .untilAsserted(() -> assertThat(meters.counter("screenwise.snapshot.listener.reconnects")
                                 .count())
                         .isGreaterThanOrEqualTo(3.0));
+    }
+
+    @Test
+    void theListenersOwnDataSourceCopiesTheUrlAndCredentialsAndSetsASocketTimeout() {
+        DataSourceProperties properties = new DataSourceProperties();
+        properties.setUrl("jdbc:postgresql://db:5432/screenwise");
+        properties.setUsername("screenwise");
+        properties.setPassword("secret");
+
+        SimpleDriverDataSource listener = SnapshotRefresh.listenerDataSource(properties, Duration.ofSeconds(60));
+
+        assertThat(listener.getUrl()).isEqualTo("jdbc:postgresql://db:5432/screenwise");
+        assertThat(listener.getUsername()).isEqualTo("screenwise");
+        assertThat(listener.getPassword()).isEqualTo("secret");
+        assertThat(listener.getConnectionProperties())
+                .containsEntry("socketTimeout", "30")
+                .containsEntry("tcpKeepAlive", "true");
+        assertThat(SnapshotRefresh.listenerDataSource(properties, Duration.ofSeconds(1))
+                        .getConnectionProperties())
+                .containsEntry("socketTimeout", "2");
     }
 
     @Test

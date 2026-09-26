@@ -15,7 +15,8 @@ spring:
       # listener is not in this number: it connects outside the pool (SnapshotRefresh), because a
       # pooled connection held for life would escape max-lifetime and wait connection-timeout
       # (30 s by default; T-034 decides it for the writer) on every reconnect. Logged at start-up
-      # by PoolSizeLogger.
+      # by PoolSizeLogger. Because the listener is outside Hikari, connection options such as
+      # sslmode go in the JDBC URL, not in data-source-properties, so that both see them.
       maximum-pool-size: 10
 
 server:

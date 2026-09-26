@@ -8,6 +8,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.sql.Connection;
@@ -117,6 +120,35 @@ class VersionListenerTest {
             assertThat(reconnects()).isGreaterThanOrEqualTo(1.0);
         } finally {
             quick.stop();
+        }
+    }
+
+    @Test
+    void aLostConnectionIsLoggedByExceptionClassOnlyNeverItsMessage() throws SQLException {
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(VersionListener.class);
+        ListAppender<ILoggingEvent> captured = new ListAppender<>();
+        captured.start();
+        logger.addAppender(captured);
+        try {
+            when(dataSource.getConnection())
+                    .thenThrow(new SQLException("FATAL: password authentication failed for user zzsecret"))
+                    .thenReturn(connection);
+            connectionListens();
+            when(postgres.getNotifications(anyInt())).thenReturn(new PGNotification[0]);
+
+            listener.start();
+            await().atMost(Duration.ofSeconds(5)).until(() -> changes.get() == 1);
+
+            assertThat(captured.list)
+                    .filteredOn(event -> event.getLevel().isGreaterOrEqual(Level.WARN))
+                    .singleElement()
+                    .satisfies(event -> assertThat(event.getFormattedMessage())
+                            .contains("java.sql.SQLException")
+                            .doesNotContain("zzsecret")
+                            .doesNotContain("password"));
+        } finally {
+            logger.detachAppender(captured);
         }
     }
 

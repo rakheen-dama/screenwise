@@ -101,6 +101,9 @@ export function sql(query: string): string {
  * by scripts/e2e.sh.
  */
 export function sqlWrite(statement: string): string {
+  if (!hasProfTestDb) {
+    throw new Error("sqlWrite needs the prof-test stack");
+  }
   return execFileSync(
     "docker",
     ["exec", "prof-test-postgres", "psql", "-U", "screenwise", "-d", "screenwise", "-v", "ON_ERROR_STOP=1", "-tAc", statement],

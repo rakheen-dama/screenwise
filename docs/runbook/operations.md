@@ -20,7 +20,7 @@ DEGRADED is not DOWN on purpose: every instance fails the same bad data at once,
 ### When an instance is DEGRADED
 
 1. **`lastFailure` is a connection or JDBC exception** (for example `CannotGetJdbcConnectionException`): the database is away or unreachable. Check the database and the network first. The instance recovers on its own: the next poll finds the version, or the listener reconnects and checks. Nothing to do on the instance.
-2. **`lastFailure` is `SnapshotLoadException`**: a stored row cannot be mapped (an unknown category or severity, a blank term). The message names the row and the field. Fix the row, or roll the data back by re-importing the previous files; the next activation's notification reloads at once.
+2. **`lastFailure` is `SnapshotLoadException`**: a stored row cannot be mapped (an unknown category or severity, a blank term). The exception message names the row id and the field, never the text; it is logged at DEBUG only, so set `logging.level.za.co.screenwise.app.screening=DEBUG` to read it. Fix the row, or roll the data back by re-importing the previous files; the next activation's notification reloads at once.
 3. **`lastFailure` is `IllegalArgumentException`**: the core engine rejected the data set (a version below 1, duplicate policy names). Same remedy as 2.
 4. **The state stays DEGRADED after the database is back**: look at `screenwise.snapshot.check.age`. If it keeps growing, the poll thread is stuck or the instance cannot reach the database while other clients can; restart the instance.
 
@@ -28,7 +28,7 @@ Retries take no backoff of their own. A check against a dead database costs the 
 
 ### The listener
 
-The listener holds one connection outside the pool. On any error it reconnects after a wait that doubles from `screenwise.snapshot.reconnect-delay` (5 s) up to `reconnect-max-delay` (60 s, never longer than the poll) with jitter, and checks the version once after every reconnect. Every `poll-interval` it sends `SELECT 1` on that connection, so a half-open socket fails within a minute instead of never. `screenwise.snapshot.listener.reconnects` counts failed and lost connections; a steady rise while the database is healthy means the network between the instance and the database is dropping idle connections.
+The listener holds one connection outside the pool. On any error it reconnects after a wait that doubles from `screenwise.snapshot.reconnect-delay` (5 s) up to `reconnect-max-delay` (60 s, never longer than the poll) with jitter, and checks the version once after every reconnect. Every `poll-interval` it sends `SELECT 1` on that connection with a socket timeout of half the poll interval, so a half-open socket fails within about a minute and a half instead of when the kernel stops retransmitting (about 15 minutes on Linux). `screenwise.snapshot.listener.reconnects` counts failed and lost connections; a steady rise while the database is healthy means the network between the instance and the database is dropping idle connections.
 
 ### What to watch
 
@@ -41,4 +41,4 @@ Every metric is listed in `metrics.md`.
 
 ## Connection pool
 
-`spring.datasource.hikari.maximum-pool-size` is 10 and is logged at start-up (`Connection pool: 10 connections at most ...`). The decision writer takes one connection per batch, the health checks one, the console and decision lookups a few, and a snapshot reload one repeatable-read transaction. The version listener is not counted: it connects outside the pool. Raise the pool only if `HikariPool` logs connection timeouts under the console's load; the screening path never uses it.
+`spring.datasource.hikari.maximum-pool-size` is 10 and is logged at start-up (`Connection pool: 10 connections at most ...`). The decision writer takes one connection per batch, the health checks one, the console and decision lookups a few, and a snapshot reload one repeatable-read transaction. The version listener is not counted: it connects outside the pool with the same URL and credentials, so anything set under `spring.datasource.hikari.*` (for example `data-source-properties.sslmode`) never reaches it. Connection options such as `sslmode` go in the JDBC URL, where both see them. Raise the pool only if `HikariPool` logs connection timeouts under the console's load; the screening path never uses it.
