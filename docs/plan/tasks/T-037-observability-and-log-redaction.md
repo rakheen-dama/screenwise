@@ -41,4 +41,24 @@ See what the service is doing per tier without ever leaking screened text, and p
 
 ## Plan
 
+**Decision: time the whole engine call, not each stage.** A stage observer in core would thread a callback through `EngineSnapshot.screen` (which T-026 is about to rewrite) for timings measured in microseconds, and T-038's JMH benchmarks already break the engine down by stage on a fixed corpus, where the numbers can be compared. In production the question is "is the engine or everything around it slow?", and one timer around `snapshot.screen` next to Boot's `http.server.requests` answers it. If the engine timer ever shows a problem that JMH does not reproduce, a stage observer can be proposed then.
+
+1. **Dependencies** (Boot BOM): `micrometer-registry-prometheus`; `spring-boot-micrometer-tracing-opentelemetry` (Boot 4's tracing auto-configuration) with `micrometer-tracing-bridge-otel`. No OTLP exporter on the classpath, so nothing leaves the process (T-039 decides).
+2. **`screening.ScreeningMetrics`** (package-private bean): all meters registered at construction, tag values from enums only:
+   - `screenwise.screen.engine` timer (`text_type`), percentile histogram bounded 10 µs to 1 s.
+   - `screenwise.screen.decisions` counter (`verdict`, `text_type`).
+   - `screenwise.screen.reasons` counter (`reason`): one per reason code in a result.
+   - `screenwise.screen.categories` counter (`category`) and `screenwise.screen.target_groups` counter (`target_group`): once per decision per distinct value among signals above `NONE`. Two counters, not a cross product, to keep series few (13 + 10, not 130+).
+   - Snapshot gauges already exist (`screenwise.snapshot.age`, `.check.age`, `.lexicon.version`); the spec asserts them.
+3. **`ScreeningService`** times `snapshot.screen`, records the result, and puts the decision id on the current observation as the high-cardinality key `screenwise.decision.id` (spans only, never a metric tag). Nothing else is added to spans.
+4. **Tracing config:** trace and span ids in ECS log lines (verified in the spec); sampling left at Boot's default because nothing is exported.
+5. **Tests (unit):**
+   - `ScreeningMetricsTest`: counts per verdict, reason, category, target group; NONE-severity signals are not counted; duplicate categories count once.
+   - `ScreeningServiceTest` (or extend the controller test): the decision id lands on the current observation, as high cardinality; the engine timer records.
+   - `MetricsCatalogTest`: builds every metric-registering component against one `SimpleMeterRegistry` (test helpers `decision.DecisionMeters`, `screening.ScreeningMeters`); an ArchUnit check that the set of main classes depending on `MeterRegistry` is the covered set, so a new one fails until added; every tag key is on the allow-list and every tag value looks like an identifier; a fixture meter tagged `text` makes the check fail; the `screenwise.*` names equal the names in `docs/runbook/metrics.md`.
+6. **e2e `tests/api/redaction.spec.ts`** (skipped outside prof-test): a unique marker (`zzmark` + random letters) is screened (REVIEW), deep-reviewed (ESCALATED), shown in and resolved from the console queue; then `docker logs prof-test-app` has no INFO/WARN/ERROR line containing it, `/actuator/prometheus` contains it nowhere, and shows the engine timer, verdict and reason counters and snapshot gauges; request log lines carry a trace id.
+7. **Docs:** `docs/runbook/metrics.md` rows, labels and bad values; the engine-timer decision; tracing note in `operations.md` if it has a logging section.
+
+Risks: Boot 4's module split (the Prometheus endpoint and tracing need the right modules, checked by the spec); ECS field names for trace ids (checked empirically); histogram buckets inflating the scrape (bounded).
+
 ## Follow-ups
