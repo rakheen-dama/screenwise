@@ -1,18 +1,18 @@
 # Recommended task order
 
-The single place to see what to build next and why. **Start with T-041**, then go down the list. Task files are the source of truth for scope and dependencies: `depends_on` decides what *can* start (`python3 scripts/tasks.py next --all`), and this file recommends the order among the tasks that can. When they disagree, the task files win; fix this file in the same PR.
+The single place to see what to build next and why. **Next up is T-042**; work down the list from there. Done rows say so and name their PR. Task files are the source of truth for scope and dependencies: `depends_on` decides what *can* start (`python3 scripts/tasks.py next --all`), and this file recommends the order among the tasks that can. When they disagree, the task files win; fix this file in the same PR.
 
 See it live with `python3 scripts/tasks.py order`: every task in this order, with its wave, and whether it is ready or what it waits for. `tasks.py next`, `/next-task` with no id, and the unattended loop all pick ready tasks in this order.
 
-Last revised: 2026-09-26 (T-045 starter data).
+Last revised: 2026-09-26 (T-045 merged; five thickening tasks done).
 
 ## Where we are
 
 | Stage | State |
 | --- | --- |
 | Phase 0: foundations (T-001 to T-006) | Done |
-| Phase 1: walking skeleton (T-010 to T-015) | Done once the skeleton gate (PR #30) merges |
-| **Phase 1: thickening (T-020 to T-044)** | **Next.** Order below |
+| Phase 1: walking skeleton (T-010 to T-015) | Done (skeleton gate merged, PR #30) |
+| **Phase 1: thickening (T-020 to T-045)** | **In progress: 5 of 23 done** (T-041, T-020, T-025, T-032, T-045). Next is T-042. Order below |
 | Phase 1 gate (T-040) | Last |
 | Phases 2 to 4 | Planned by `/plan-phase` after each gate |
 
@@ -24,13 +24,13 @@ Last revised: 2026-09-26 (T-045 starter data).
 
 | # | Task | Model | Why here |
 | --- | --- | --- | --- |
-| 1 | **T-041** SKELETON marker scan for both modules and e2e | opus | About an hour. It makes every later task remove the placeholders it completes, so do it first. |
-| 2 | **T-020** Normalisation pipeline with multiple candidates | fable | Head of the engine chain, the longest path to the Phase 1 gate. Brings an ADR (ICU4J or JDK-only confusables). |
-| 3 | **T-025** Policy engine: profiles, rules, thresholds, confidence | fable | Independent of T-020; unlocks T-043 and feeds T-026. |
-| 4 | **T-032** Hot reload hardening | fable | Unlocks T-034, and through it T-038 and T-039: the second longest chain. |
-| 5 | **T-042** Two-person lexicon activation | opus | About half a day. Retires the security-standard exception before any real deployment. |
-| 6 | **T-030** Schema hardening | opus | Creates the `sqlWrite` e2e helper that T-032 and T-043 use (they add it themselves if T-030 is not merged yet). |
-| 7 | **T-031** Data importer | opus | Needed before real data (H-002, H-003) can be loaded. Wait for the inbox answer on lexicon id allocation before running it against a database the console has written to. |
+| 1 | **T-041** SKELETON marker scan for both modules and e2e | opus | **Done, PR #32.** About an hour. It makes every later task remove the placeholders it completes, so do it first. |
+| 2 | **T-020** Normalisation pipeline with multiple candidates | fable | **Done, PR #33** (ADR 0009: ICU4J). Head of the engine chain, the longest path to the Phase 1 gate. Brings an ADR (ICU4J or JDK-only confusables). |
+| 3 | **T-025** Policy engine: profiles, rules, thresholds, confidence | fable | **Done, PR #34.** Independent of T-020; unlocks T-043 and feeds T-026. |
+| 4 | **T-032** Hot reload hardening | fable | **Done, PR #35** (also created the `sqlWrite` and `composeTest` e2e helpers). Unlocks T-034, and through it T-038 and T-039: the second longest chain. |
+| 5 | **T-042** Two-person lexicon activation | opus | **Next.** About half a day. Retires the security-standard exception before any real deployment. |
+| 6 | **T-030** Schema hardening | opus | Reuses the `sqlWrite` e2e helper T-032 created. |
+| 7 | **T-031** Data importer | opus | Needed before real data can be loaded outside the test stacks (today only `docker-compose.data.yml` seeds the T-045 drafts, on prof-test). Wait for the inbox answer on lexicon id allocation before running it against a database the console has written to. |
 | 8 | **T-037** Observability and log redaction | opus | Feeds T-039. |
 | 9 | **T-036** API security (OAuth2, rate limits, size cap) | fable | **Human gate:** needs your identity provider and claim names. Start early so the question is asked early. Feeds T-039. |
 
@@ -50,7 +50,7 @@ Last revised: 2026-09-26 (T-045 starter data).
 | --- | --- | --- | --- | --- |
 | 15 | **T-022** Bounded fuzzy matching for severe terms | fable | T-021 | Critical path. |
 | 16 | **T-044** Benign vocabulary importers for the approved sources | opus | T-024, **H-004** | Needs H-004 marked done: its source list is merged, so the task can be closed. |
-| 16a | **T-045** Starter data drafted by the model for the owner to edit | fable | none (owner's instruction, 2026-09-26) | Human gate: the owner's review of the PR is the approval. Gives H-002, H-003 and H-005 a starting point. |
+| 16a | **T-045** Starter data drafted by the model for the owner to edit | fable | none (owner's instruction, 2026-09-26) | **Done, PR #36** (ADR 0006 amended). Gave H-002, H-003 and H-005 a starting point: 105 lexicon rows, 18 restricted names, 96 golden-set items, all marked unreviewed. |
 
 ### Wave 4
 
@@ -78,16 +78,16 @@ Last revised: 2026-09-26 (T-045 starter data).
 | --- | --- | --- | --- | --- |
 | 22 | **T-040** Phase 1 gate review | fable | everything above | **Human gate:** you merge the gate report. |
 
-**Critical path:** T-020 → T-021 → T-022 → T-026 → T-033 → T-035 → T-040. The second chain, T-032 → T-034 → T-038 → T-039, joins at T-040. The critical path is where effort shortens Phase 1.
+**Critical path:** T-020 → T-021 → T-022 → T-026 → T-033 → T-035 → T-040, with T-020 done. The second chain, T-032 → T-034 → T-038 → T-039, joins at T-040, with T-032 done. The critical path is where effort shortens Phase 1.
 
 ## Human inputs and when each is needed
 
 | Input | Needed by | Blocks |
 | --- | --- | --- |
 | **H-004** Benign vocabulary sources | Before T-044 (wave 3) | T-044. The source list is merged, so mark H-004 done. |
-| **H-005** Golden set v1 (about 1,000 labelled items) | Around T-026 (wave 4) | Meaningful baselines, and the Phase 1 exit ("golden set passes at the committed baselines") |
-| **H-002** Seed lexicon (English, Afrikaans, isiZulu, isiXhosa) | Before T-039 (wave 6) | Shadow mode on real traffic, and a meaningful golden-set run |
-| **H-003** Restricted names (Claude drafts, you approve) | Before T-039 (wave 6) | Shadow mode on real traffic |
+| **H-005** Golden set v1 (about 1,000 labelled items) | Around T-026 (wave 4) | Meaningful baselines, and the Phase 1 exit ("golden set passes at the committed baselines"). 96 drafted items exist since T-045; the rest is review and growth |
+| **H-002** Seed lexicon (English, Afrikaans, isiZulu, isiXhosa) | Before T-039 (wave 6) | Shadow mode on real traffic, and a meaningful golden-set run. Since T-045 the job is reviewing 105 drafted rows, not authoring |
+| **H-003** Restricted names (Claude drafts, you approve) | Before T-039 (wave 6) | Shadow mode on real traffic. 18 drafted rows exist since T-045; legal confirms each basis |
 | **H-006** Remaining: a real group-name corpus | Phase 3 (the model) | Nothing in Phase 1 |
 | Inbox: lexicon id allocation | Before T-031 runs against a console-written database | T-031's real use |
 | T-036: identity provider and claim names | When T-036 starts (wave 1) | T-036, then T-039 |
