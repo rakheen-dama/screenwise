@@ -22,8 +22,8 @@ record ConsoleUserProperties(@DefaultValue List<User> users) {
     static final Set<String> ROLES = Set.of("reviewer", "lexicon_editor", "legal_editor", "approver", "auditor");
 
     // Names the data path writes as an actor (lexicon_version.created_by), so no operator can be
-    // mistaken for the seed import or a migration in the version history and the audit log.
-    static final Set<String> RESERVED_USERNAMES = Set.of("seed", "migration");
+    // mistaken for the seed, the import command or a migration in the version history and the audit log.
+    static final Set<String> RESERVED_USERNAMES = Set.of("seed", "import", "migration");
 
     ConsoleUserProperties {
         users = List.copyOf(users);

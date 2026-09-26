@@ -47,11 +47,12 @@ class ConsoleUserPropertiesTest {
 
     @Test
     void refusesTheNamesTheDataPathWritesAsActors() {
-        // lexicon_version.created_by says "seed" or "migration"; an operator with that name would
+        // lexicon_version.created_by says "seed", "import" or "migration"; an operator with that name would
         // be indistinguishable from them in the version history.
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> user("seed", "{noop}x", "approver"))
                 .withMessageContaining("reserved");
+        assertThatIllegalArgumentException().isThrownBy(() -> user("import", "{noop}x", "approver"));
         assertThatIllegalArgumentException().isThrownBy(() -> user("migration", "{noop}x", "approver"));
     }
 
