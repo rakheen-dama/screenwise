@@ -142,7 +142,8 @@ final class DataImport {
         }
         ImportData data;
         try {
-            data = read(root);
+            // The operator chose this path, so a link to it is followed here; links inside it are not.
+            data = read(root.toRealPath());
         } catch (IOException e) {
             throw new UncheckedIOException("could not read the data root", e);
         }

@@ -64,13 +64,13 @@ test.describe("data import command", () => {
     expect(audit).not.toContain(TERM);
     expect(sql(`select provenance from lexicon_entry where id = 'LEX-zz-0100'`)).toBe("import:synthetic fixture");
 
-    const again = runImport("/seed-v2");
+    const again = runImport("/seed-v2", `--revision=${REVISION}`);
     expect(again).toContain("nothing changed");
     expect(sql(`select max(version) from lexicon_version`)).toBe(String(version));
 
     // The root the app seeded from at start-up round-trips too: restricted names and vocabulary read
     // back from Postgres equal the files, so an unchanged tree never records a version.
-    const seedAgain = runImport("/seed");
+    const seedAgain = runImport("/seed", `--revision=${REVISION}`);
     expect(seedAgain).toContain("nothing changed");
     expect(seedAgain).toContain("restricted names: 2 (0 new, 0 changed, 2 unchanged)");
     expect(seedAgain).toContain("vocabulary tokens: 5 (0 new, 0 changed, 5 unchanged)");

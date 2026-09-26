@@ -58,7 +58,7 @@ Get curated data from `data/` into Postgres safely and repeatably. The skeleton'
 
 **Added during the build and review.** The command refuses rows marked `unreviewed` (`data/lexicon/README.md` already required reviewed provenance for a production import; the e2e seed may still import them). The audit row records `--operator` (required), `--revision` (optional) and a SHA-256 digest of the files, so it leads back to the reviewed data PR (security review). The import context refuses the `e2e` profile outside prof-test before any bean exists. Unexpected errors report exception classes and SQL state only. Symbolic links in a data root are problems. The command reports through the `screenwise.import` logger, because ArchUnit bans standard streams.
 
-**Risks.** Boot 4 auto-configuration class names in `ImportContext` (compile-checked); the one-off container inherits the app service's environment (seed path, `e2e` profile), harmless since the import context has neither the seed nor the guard; output mixed with log lines (import mode logs at WARN).
+**Risks.** Boot 4 auto-configuration class names in `ImportContext` (compile-checked); the one-off container inherits the app service's environment (seed path, `e2e` profile), harmless since the import context has no seed, and it runs the profile guard as soon as its environment is ready; output mixed with log lines (import mode logs at WARN).
 
 ## Follow-ups
 

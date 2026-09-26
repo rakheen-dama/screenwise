@@ -97,7 +97,16 @@ class DataImportCommandTest {
     }
 
     @Test
-    void dryRunIsPassedThroughAndTheRevisionIsOptional() {
+    void aRealImportNeedsTheRevisionItCameFrom() {
+        int code = execute(recording(), "--screenwise.import=/data", "--operator=jdoe");
+
+        assertThat(code).isEqualTo(DataImportCommand.CANNOT_RUN);
+        assertThat(calls).isEmpty();
+        assertThat(err()).contains("--revision");
+    }
+
+    @Test
+    void dryRunIsPassedThroughAndTheRevisionIsOptionalThere() {
         execute(recording(), "--screenwise.import=/data", "--operator=jdoe", "--dry-run");
 
         assertThat(calls).containsExactly(Path.of("/data") + " dry jdoe -");
@@ -132,7 +141,8 @@ class DataImportCommandTest {
         int code = execute(
                 throwing(new DataValidationException(List.of(problem))),
                 "--screenwise.import=/data",
-                "--operator=jdoe");
+                "--operator=jdoe",
+                "--revision=0123abcd");
 
         assertThat(code).isEqualTo(DataImportCommand.REFUSED);
         assertThat(err()).contains("lexicon/en.csv:4: [LEX-en-0007] severity must be one of", "nothing was written");
@@ -143,7 +153,8 @@ class DataImportCommandTest {
         int code = execute(
                 throwing(new ImportRefusedException("not the importer's", List.of("LEX-en-0007"))),
                 "--screenwise.import=/data",
-                "--operator=jdoe");
+                "--operator=jdoe",
+                "--revision=0123abcd");
 
         assertThat(code).isEqualTo(DataImportCommand.REFUSED);
         assertThat(err()).contains("LEX-en-0007");
@@ -151,7 +162,11 @@ class DataImportCommandTest {
 
     @Test
     void aRootThatIsNotADirectoryExitsTwoWithTheReason() {
-        int code = execute(throwing(new ImportRootException()), "--screenwise.import=/nowhere", "--operator=jdoe");
+        int code = execute(
+                throwing(new ImportRootException()),
+                "--screenwise.import=/nowhere",
+                "--operator=jdoe",
+                "--revision=0123abcd");
 
         assertThat(code).isEqualTo(DataImportCommand.CANNOT_RUN);
         assertThat(err()).contains("the data root is not a directory");
@@ -163,7 +178,8 @@ class DataImportCommandTest {
         int code = execute(
                 throwing(new IllegalStateException("Failing row contains (zzbadword)", driver)),
                 "--screenwise.import=/data",
-                "--operator=jdoe");
+                "--operator=jdoe",
+                "--revision=0123abcd");
 
         assertThat(code).isEqualTo(DataImportCommand.CANNOT_RUN);
         assertThat(err())
@@ -184,7 +200,8 @@ class DataImportCommandTest {
         int code = execute(
                 throwing(new TestProfileGuard.Violation("the e2e profile is active outside the prof-test stack")),
                 "--screenwise.import=/data",
-                "--operator=jdoe");
+                "--operator=jdoe",
+                "--revision=0123abcd");
         assertThat(code).isEqualTo(DataImportCommand.CANNOT_RUN);
         assertThat(err()).contains("outside the prof-test stack");
     }

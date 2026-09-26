@@ -5,10 +5,10 @@ Curated lexicon, restricted-name and benign-vocabulary files reach a database th
 ## Running it
 
 ```bash
-java -jar screenwise-app.jar --screenwise.import=<data root> --operator=<your name> [--revision=<git commit>] [--dry-run]
+java -jar screenwise-app.jar --screenwise.import=<data root> --operator=<your name> --revision=<git commit> [--dry-run]
 ```
 
-Import only a checkout of a merged `main` commit, and give that commit as `--revision`: the data PR's review is the approval, and the audit row records the operator, the revision and a SHA-256 digest of the files, so it leads back to the PR. The report prints the same digest.
+Import only a checkout of a merged `main` commit, and give that commit as `--revision` (required, except for a dry run): the data PR's review is the approval, and the audit row records the operator, the revision and a SHA-256 digest of the files, so it leads back to the PR. The report prints the same digest.
 
 The data root is laid out like `data/`: `lexicon/*.csv`, `restricted-names/*.csv`, `benign-vocab/*.txt` (or `examples/...`). The database is configured exactly as for the service (`SPRING_DATASOURCE_URL`, `_USERNAME`, `_PASSWORD`); other `--spring...` arguments work too. The import starts only the database connection: no web server, engine, scheduled jobs or migrations, so the service must already have migrated the schema. It writes its report to the log (logger `screenwise.import`), in the service's log format, so a run as a Kubernetes Job or container lands in the same log pipeline.
 
@@ -18,7 +18,7 @@ From a checkout, against prof-dev (with the `SPRING_DATASOURCE_*` variables from
 ./mvnw -q -pl screenwise-app -am package
 mkdir -p /tmp/screenwise-examples && cp -R data/examples /tmp/screenwise-examples/
 java -jar screenwise-app/target/screenwise-app-*.jar --screenwise.import=/tmp/screenwise-examples --operator="$USER" --dry-run
-java -jar screenwise-app/target/screenwise-app-*.jar --screenwise.import=/tmp/screenwise-examples --operator="$USER"
+java -jar screenwise-app/target/screenwise-app-*.jar --screenwise.import=/tmp/screenwise-examples --operator="$USER" --revision="$(git rev-parse HEAD)"
 ```
 
 The synthetic examples are the only data that imports today: the real files under `data/` are still marked `unreviewed` (T-045) and are refused until H-002 to H-004 review them.

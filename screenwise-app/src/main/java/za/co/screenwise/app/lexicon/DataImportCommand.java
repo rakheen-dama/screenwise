@@ -23,7 +23,7 @@ import za.co.screenwise.core.data.DataValidationException;
  *
  * <pre>
  * java -jar screenwise-app.jar --screenwise.import=&lt;data root&gt; --operator=&lt;name&gt;
- *     [--revision=&lt;git commit&gt;] [--dry-run]
+ *     --revision=&lt;git commit&gt; [--dry-run]
  * </pre>
  *
  * <p>Starts only what an import needs ({@link ImportContext}: the database, no web server, engine,
@@ -38,7 +38,7 @@ import za.co.screenwise.core.data.DataValidationException;
  *       database).
  * </ul>
  *
- * <p>The operator and revision go on the audit row with a digest of the files, so the row leads back
+ * <p>The revision may be left out of a dry run only. The operator and revision go on the audit row with a digest of the files, so the row leads back
  * to the reviewed data PR that approved them. The {@code e2e} profile is refused outside prof-test
  * before anything starts ({@link TestProfileGuard}), as it is for the service.
  *
@@ -61,7 +61,7 @@ public final class DataImportCommand {
     static final int CANNOT_RUN = 2;
 
     private static final String USAGE = "usage: java -jar screenwise-app.jar " + IMPORT + "<data root> " + OPERATOR
-            + "<name> [" + REVISION + "<git commit>] [" + DRY_RUN + "]";
+            + "<name> " + REVISION + "<git commit> [" + DRY_RUN + "]  (the revision is optional for a dry run)";
 
     /** Runs one import; {@link #run(String[])} starts the database for it. */
     @FunctionalInterface
@@ -93,7 +93,7 @@ public final class DataImportCommand {
 
     /**
      * Refuses the {@code e2e} profile outside prof-test as soon as the environment is ready: before
-     * any bean exists and before that profile's DEBUG logging takes effect.
+     * any bean exists and before the database is touched.
      */
     static final class ProfileCheck implements ApplicationListener<ApplicationEnvironmentPreparedEvent> {
         @Override
@@ -154,6 +154,12 @@ public final class DataImportCommand {
             return CANNOT_RUN;
         }
         boolean dryRun = Arrays.asList(args).contains(DRY_RUN);
+        if (!dryRun && origin.revision().isEmpty()) {
+            // The audit row must lead back to the reviewed commit (docs/standards/security.md).
+            output.refusal("Import could not run: give the commit the data root was checked out at, " + REVISION
+                    + "<git commit>");
+            return CANNOT_RUN;
+        }
         try {
             importer.run(path, dryRun, origin).lines().forEach(output::report);
             return OK;
