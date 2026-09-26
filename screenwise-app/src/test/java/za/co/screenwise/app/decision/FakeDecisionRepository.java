@@ -7,16 +7,20 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Records batches and serves them back by id and client; can fail the next write. */
+/** Records batches and serves them back by id and client; can fail the next write or every partition call. */
 final class FakeDecisionRepository implements DecisionRepository {
 
     final List<List<DecisionRecord>> batches = Collections.synchronizedList(new ArrayList<>());
     final List<LocalDate> partitionDays = new ArrayList<>();
     final List<String> findClientIds = Collections.synchronizedList(new ArrayList<>());
     volatile boolean failNext;
+    volatile boolean failPartitions;
 
     @Override
     public void ensurePartitions(LocalDate day) {
+        if (failPartitions) {
+            throw new IllegalStateException("database unavailable");
+        }
         partitionDays.add(day);
     }
 

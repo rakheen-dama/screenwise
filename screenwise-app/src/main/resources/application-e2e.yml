@@ -6,6 +6,13 @@ screenwise:
     path: ${SCREENWISE_SEED_PATH:}
   deep-review:
     provider: fake
+  # Retention on, every two seconds, with a one-day period: only a decision a spec dates back that far
+  # is hashed, so no other spec's decisions change under it (schema.spec.ts). The salt is public.
+  retention:
+    enabled: true
+    period: 1d
+    schedule: "*/2 * * * * *"
+    salt: e2e-retention-salt-public-never-a-real-one
   # Static clients for the API skeleton (T-012). Replaced by JWTs in T-036, which then issues
   # test tokens for the same two client ids.
   clients:

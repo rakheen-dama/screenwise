@@ -207,7 +207,10 @@ class DeepReviewServiceTest {
 
         assertThat(response.verdict()).isEqualTo(DecisionVerdict.BLOCK);
         assertThat(response.rationale()).isEqualTo("Stored first.");
-        assertThat(reviews.recorded).singleElement().extracting(DeepReviewRecord::outcome).isEqualTo(theirs);
+        assertThat(reviews.recorded)
+                .singleElement()
+                .extracting(DeepReviewRecord::outcome)
+                .isEqualTo(theirs);
     }
 
     @Test
