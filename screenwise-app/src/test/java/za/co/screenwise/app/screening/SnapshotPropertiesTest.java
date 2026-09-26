@@ -14,29 +14,29 @@ class SnapshotPropertiesTest {
 
     @Test
     void positiveIntervalsAreAccepted() {
-        assertThatNoException().isThrownBy(() -> new SnapshotProperties(POLL, RECONNECT, MAX));
-        assertThatNoException().isThrownBy(() -> new SnapshotProperties(POLL, RECONNECT, RECONNECT));
+        assertThatNoException().isThrownBy(() -> new SnapshotProperties(POLL, RECONNECT, MAX, false));
+        assertThatNoException().isThrownBy(() -> new SnapshotProperties(POLL, RECONNECT, RECONNECT, false));
     }
 
     @Test
     void aZeroOrNegativePollIntervalIsRefused() {
-        assertThatThrownBy(() -> new SnapshotProperties(Duration.ZERO, RECONNECT, MAX))
+        assertThatThrownBy(() -> new SnapshotProperties(Duration.ZERO, RECONNECT, MAX, false))
                 .hasMessageContaining("poll-interval");
-        assertThatThrownBy(() -> new SnapshotProperties(Duration.ofSeconds(-1), RECONNECT, MAX))
+        assertThatThrownBy(() -> new SnapshotProperties(Duration.ofSeconds(-1), RECONNECT, MAX, false))
                 .hasMessageContaining("poll-interval");
     }
 
     @Test
     void aZeroOrNegativeReconnectDelayIsRefused() {
-        assertThatThrownBy(() -> new SnapshotProperties(POLL, Duration.ZERO, MAX))
+        assertThatThrownBy(() -> new SnapshotProperties(POLL, Duration.ZERO, MAX, false))
                 .hasMessageContaining("reconnect-delay");
-        assertThatThrownBy(() -> new SnapshotProperties(POLL, Duration.ofSeconds(-1), MAX))
+        assertThatThrownBy(() -> new SnapshotProperties(POLL, Duration.ofSeconds(-1), MAX, false))
                 .hasMessageContaining("reconnect-delay");
     }
 
     @Test
     void aMaxDelayBelowTheFirstDelayIsRefused() {
-        assertThatThrownBy(() -> new SnapshotProperties(POLL, RECONNECT, Duration.ofSeconds(4)))
+        assertThatThrownBy(() -> new SnapshotProperties(POLL, RECONNECT, Duration.ofSeconds(4), false))
                 .hasMessageContaining("reconnect-max-delay");
     }
 }

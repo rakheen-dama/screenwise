@@ -83,7 +83,7 @@ class SnapshotReloaderTest {
         assertThat(reloader.engine().current().lexiconVersion()).isEqualTo(2);
         assertThat(screen(reloader.engine(), "zzbadword club")).isEqualTo(Verdict.BLOCK);
         assertThat(reloader.status())
-                .isEqualTo(new SnapshotReloader.Status(2, State.CURRENT, T0, T0, Duration.ZERO, Optional.empty()));
+                .isEqualTo(new SnapshotReloader.Status(2, State.CURRENT, T0, T0, Duration.ZERO, Optional.empty(), 1));
     }
 
     @Test
@@ -149,7 +149,13 @@ class SnapshotReloaderTest {
         assertThat(screen(reloader.engine(), "zzbadword club")).isEqualTo(Verdict.BLOCK);
         assertThat(reloader.status())
                 .isEqualTo(new SnapshotReloader.Status(
-                        2, State.DEGRADED, T0, T0, Duration.ZERO, Optional.of(IllegalStateException.class.getName())));
+                        2,
+                        State.DEGRADED,
+                        T0,
+                        T0,
+                        Duration.ZERO,
+                        Optional.of(IllegalStateException.class.getName()),
+                        1));
         assertThat(failures("load")).isEqualTo(1.0);
         assertThat(failures("check")).isZero();
     }
@@ -210,7 +216,7 @@ class SnapshotReloaderTest {
         Instant loaded = T0.plusSeconds(10).plus(TickingClock.TICK);
         assertThat(reloader.status())
                 .isEqualTo(new SnapshotReloader.Status(
-                        3, State.CURRENT, loaded, loaded, TickingClock.TICK, Optional.empty()));
+                        3, State.CURRENT, loaded, loaded, TickingClock.TICK, Optional.empty(), 0));
         assertThat(meters.counter("screenwise.snapshot.reloads").count()).isEqualTo(1.0);
         assertThat(meters.timer("screenwise.snapshot.reload.duration").count()).isEqualTo(1);
         assertThat(meters.timer("screenwise.snapshot.reload.duration")

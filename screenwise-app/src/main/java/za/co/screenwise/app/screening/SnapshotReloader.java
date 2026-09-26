@@ -59,6 +59,7 @@ final class SnapshotReloader {
      * @param lastCheckedAt when the source's version was last read successfully
      * @param lastReloadDuration how long the last successful load, build and swap took
      * @param lastFailure the exception class of the failure that caused DEGRADED
+     * @param lexiconEntries how many ACTIVE lexicon entries the served snapshot holds
      */
     record Status(
             long lexiconVersion,
@@ -66,7 +67,8 @@ final class SnapshotReloader {
             Instant loadedAt,
             Instant lastCheckedAt,
             Duration lastReloadDuration,
-            Optional<String> lastFailure) {}
+            Optional<String> lastFailure,
+            int lexiconEntries) {}
 
     private final SnapshotSource source;
     private final Clock clock;
@@ -82,7 +84,8 @@ final class SnapshotReloader {
         this.source = source;
         this.clock = clock;
         Instant started = clock.instant();
-        EngineSnapshot initial = build(source.load());
+        SnapshotData data = source.load();
+        EngineSnapshot initial = build(data);
         Instant loaded = clock.instant();
         this.engine = new ScreeningEngine(initial);
         this.status = new Status(
@@ -91,7 +94,8 @@ final class SnapshotReloader {
                 loaded,
                 loaded,
                 Duration.between(started, loaded),
-                Optional.empty());
+                Optional.empty(),
+                data.lexicon().size());
         this.reloads = meters.counter("screenwise.snapshot.reloads");
         this.checkFailures = meters.counter("screenwise.snapshot.reload.failures", "stage", "check");
         this.loadFailures = meters.counter("screenwise.snapshot.reload.failures", "stage", "load");
@@ -153,7 +157,8 @@ final class SnapshotReloader {
                     before.loadedAt(),
                     checked,
                     before.lastReloadDuration(),
-                    Optional.empty());
+                    Optional.empty(),
+                    before.lexiconEntries());
             if (before.state() == State.DEGRADED) {
                 log.info("Snapshot current again at lexicon version {}", before.lexiconVersion());
             }
@@ -176,7 +181,14 @@ final class SnapshotReloader {
         engine.swap(built);
         Instant loaded = clock.instant();
         Duration took = Duration.between(checked, loaded);
-        status = new Status(data.lexiconVersion(), State.CURRENT, loaded, loaded, took, Optional.empty());
+        status = new Status(
+                data.lexiconVersion(),
+                State.CURRENT,
+                loaded,
+                loaded,
+                took,
+                Optional.empty(),
+                data.lexicon().size());
         reloads.increment();
         duration.record(took);
         log.info(
@@ -196,7 +208,8 @@ final class SnapshotReloader {
                 before.loadedAt(),
                 checkedAt,
                 before.lastReloadDuration(),
-                Optional.of(failure));
+                Optional.of(failure),
+                before.lexiconEntries());
         log.warn("Snapshot reload failed; still serving lexicon version {}: {}", before.lexiconVersion(), failure);
         log.debug("Snapshot reload failure", e);
     }
