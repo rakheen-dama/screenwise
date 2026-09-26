@@ -37,3 +37,7 @@ Owner's request (2026-09-27): "Im not interested in security at this point. If w
 ## Plan
 
 ## Follow-ups
+
+1. **For T-039 (production issuer):** require `https` for `jwk-set-uri` outside loopback and Compose-internal hosts; plain `http` is accepted everywhere today (security review NIT).
+2. **Phase 2 console OIDC:** keep the `screenwise-api-audience` scope on service-account clients only; a user-facing client given it would issue user tokens that all map to that client's tenant via `azp` (security review NIT; noted in `keycloak/README.md`).
+3. T-036 follow-ups 5 (JWKS) and 7 (several keys) are resolved here: keys come from Keycloak's JWKS, and rotation needs no configuration.

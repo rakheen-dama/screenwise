@@ -93,7 +93,9 @@ final class ApiKeys implements AutoCloseable {
             } catch (BadJwtException e) {
                 throw e;
             } catch (JwtException e) {
-                log.warn("Token issuer keys unavailable: {}", e.getClass().getName());
+                // The cause says why (retrieval failed, rate limited); its message could name hosts.
+                Throwable why = e.getCause() == null ? e : e.getCause();
+                log.warn("Token issuer keys unavailable: {}", why.getClass().getName());
                 throw new BadJwtException("issuer keys unavailable", e);
             }
         };

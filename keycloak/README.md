@@ -6,4 +6,6 @@
 - **Users:** `reviewer`, `editor`, `approver` (password = user name) with realm roles `reviewer`, `lexicon_editor`, and `approver` plus `lexicon_editor`. The console still signs in with its own form login (owner's choice, 2026-09-27); these are ready for OIDC later.
 - **Tokens** live an hour.
 
+When the console moves to OIDC, give `screenwise-api-audience` to service-account clients only: a user-facing client with it would issue user tokens that all count as that client's tenant (`azp`).
+
 Every secret and password here is a public test value. This realm must never back a real deployment.
