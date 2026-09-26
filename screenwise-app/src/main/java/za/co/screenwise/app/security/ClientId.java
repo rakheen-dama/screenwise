@@ -10,7 +10,7 @@ import java.util.Objects;
  */
 public record ClientId(String value) {
 
-    /** Request attribute under which {@link BearerTokenFilter} stores the caller's {@code ClientId}. */
+    /** Request attribute under which {@link ClientIdFilter} stores the caller's {@code ClientId}. */
     public static final String ATTRIBUTE = "za.co.screenwise.app.security.ClientId";
 
     public ClientId {
