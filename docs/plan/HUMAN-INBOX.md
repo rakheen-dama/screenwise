@@ -23,8 +23,11 @@ Template:
 3. Scopes: `screenwise.screen` (screen and deep review), `screenwise.read` (decisions, taxonomy), `screenwise.appeal` (T-035), `screenwise.ops` (actuator and metrics, for operators and the Prometheus scraper). Keep these names, or give the IdP's convention (Entra puts app permissions in `roles`, not `scope`).
 4. Audience value for the API: proposed `screenwise-api`.
 5. How the first shadow-mode client gets credentials: A) we register it in our IdP and hand over id and secret out of band; B) it uses its own IdP (option 1D).
-6. Production rate limits per client and instance: proposed `screen` 50 requests per second with a burst of 100, `deep-review` 5 per second with a burst of 20 (deep review costs LLM spend in Phase 2). With several instances the effective limit multiplies.
-**Recommendation:** 1A or 1C (one issuer we control), 2A, 3 as listed, 4 as proposed, 5A, 6 as proposed until the first client's volumes are known.
+6. Actuator for operators and the metrics scraper: A) a `screenwise.ops` token on the public port (built now; Prometheus supports OAuth2 client credentials); B) a separate management port the ingress never publishes, with no token (T-039; replaces A, not added to it).
+7. Fetching the IdP's signing keys (JWKS, ADR 0010, Proposed): today the key is configured as a PEM file and rotated by configuration, because fetching keys puts a network wait on the request path when keys rotate or the cache expires, and the architecture rule forbids that without an ADR and your approval. A) approve ADR 0010 (cached keys, 2 s timeouts, warm-up at start, IdP outside readiness, a fetch failure is 401, never ALLOW); B) keep configured keys.
+8. Production rate limits per client and instance: proposed `screen` 50 requests per second with a burst of 100, `deep-review` 5 per second with a burst of 20 (deep review costs LLM spend in Phase 2). With several instances the effective limit multiplies.
+Note on 1D: with several issuers, `client_id` is unique only per issuer, so the tenancy key would become issuer plus client id (a schema change).
+**Recommendation:** 1A or 1C (one issuer we control), 2A, 3 as listed, 4 as proposed, 5A, 6A for Phase 1 and 6B with T-039, 7A (rotation by hand is an outage waiting to happen), 8 as proposed until the first client's volumes are known.
 **Blocks:** T-036's human gate (the code merges configurable either way); T-039 (shadow mode needs a real issuer).
 **Answer:**
 
