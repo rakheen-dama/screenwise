@@ -2,7 +2,7 @@
 id: T-032
 title: "Hot reload hardening: backoff, metrics, pool sizing, reload after a database restart"
 phase: 1
-status: in_progress
+status: done
 owner: agent
 model: fable
 depends_on: [T-015]
