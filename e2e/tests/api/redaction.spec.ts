@@ -118,4 +118,25 @@ test.describe("redaction @redaction", () => {
     expect(after).toMatch(/^screenwise_snapshot_age_seconds \d/m);
     expect(after).toMatch(/^screenwise_snapshot_check_age_seconds \d/m);
   });
+
+  test("a client cannot choose the trace id our logs carry, by W3C or B3 headers", async ({ request }) => {
+    const planted = "0af7651916cd43dd8448eb211c80319c";
+    const res = await request.post("/v1/screen", {
+      headers: {
+        ...asA,
+        traceparent: `00-${planted}-b7ad6b7169203331-01`,
+        b3: `${planted}-b7ad6b7169203331-1`,
+        "X-B3-TraceId": planted,
+        "X-B3-SpanId": "b7ad6b7169203331",
+        baggage: "tenant=client-b",
+      },
+      data: { text: FIXTURE.benign, textType: "GROUP_NAME", policyProfile: "default" },
+    });
+    expect(res.status()).toBe(200);
+    const { decisionId } = await res.json();
+
+    const line = appLog().map(parse).find((l) => l?.message?.startsWith(`Decision ${decisionId}:`));
+    expect(line?.traceId).toMatch(/^[0-9a-f]{32}$/);
+    expect(line?.traceId).not.toBe(planted);
+  });
 });

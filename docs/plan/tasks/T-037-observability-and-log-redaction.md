@@ -62,3 +62,9 @@ See what the service is doing per tier without ever leaking screened text, and p
 Risks: Boot 4's module split (the Prometheus endpoint and tracing need the right modules, checked by the spec); ECS field names for trace ids (checked empirically); histogram buckets inflating the scrape (bounded).
 
 ## Follow-ups
+
+1. **Span scrubber before any exporter (proposed; T-039 depends on it).** The OTel bridge records a failed observation's exception message and stack trace on its span (`OtelSpan.error`: `recordException`, status description), and framework or JDBC messages can quote input; console server spans carry lexicon draft ids in `http.url`. Before OTLP is switched on: a span filter or exporter wrapper that drops exception events, status descriptions and console paths, with a unit test that puts the fixture marker in an exception and proves it does not reach the exported span. Written up here rather than built now because nothing is exported and the scrubber must be proven against the exporter pipeline T-039 chooses (security review, finding 1).
+2. **ECS field names.** Trace ids are written as `traceId` and `spanId` (Boot's MDC keys), not ECS's `trace.id` and `span.id`. If T-039's log backend expects ECS names, map them there.
+3. **Version metrics after T-043.** Policy versions are per profile and profile names are data, and the model version is a string; neither fits an enum-tagged gauge today. Revisit when profiles are data.
+4. **Phase 2 redaction.** Extend `redaction.spec.ts` to the real deep-review provider path (prompt, response, errors) when it lands.
+5. **Exemplars.** The Prometheus registry attaches trace and span ids as exemplars on OpenMetrics scrapes; harmless while client trace ids are ignored, but T-036 should include the scrape format in its actuator lock-down.

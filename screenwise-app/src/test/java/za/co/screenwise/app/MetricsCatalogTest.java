@@ -42,7 +42,10 @@ class MetricsCatalogTest {
     private static final Set<String> ALLOWED_TAG_KEYS =
             Set.of("category", "reason", "stage", "target_group", "text_type", "verdict");
 
-    /** An enum constant or a fixed identifier; no spaces or punctuation that text would bring. */
+    /**
+     * An enum constant or a fixed identifier. A backstop only: a single word of text passes it. The
+     * guarantee is that tag values are built from enums, with keys held to the allow-list.
+     */
     private static final Pattern TAG_VALUE = Pattern.compile("[A-Za-z][A-Za-z0-9_]{0,63}");
 
     /**

@@ -85,7 +85,8 @@ public class ScreeningService {
     }
 
     /**
-     * Puts the decision id on the request's span, the one correlation attribute a span may carry:
+     * Puts the decision id on the current observation's span (the HTTP server's, or a child of it in
+     * the same trace), the one correlation attribute a span may carry:
      * high cardinality, so it never becomes a metric tag, and never the text.
      */
     private void correlate(UUID decisionId) {

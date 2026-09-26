@@ -103,6 +103,15 @@ management:
   # Tracing (T-037) puts traceId and spanId on every log line written inside a request. There is
   # no exporter on the classpath, so spans stay in the process; T-039 adds OTLP where the hosting
   # target has a collector. The only attribute we add is the decision id (ScreeningService).
+  tracing:
+    # Every trace starts here: no upstream tracer exists, and a client-chosen trace id could collide
+    # with another client's in the logs or force sampling once spans are exported. Outgoing calls
+    # (Phase 2's provider) still send W3C trace context, but never baggage a client could plant.
+    propagation:
+      consume: []
+      produce: [W3C]
+    baggage:
+      enabled: false
   endpoint:
     health:
       probes:
