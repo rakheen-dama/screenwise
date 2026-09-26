@@ -2,7 +2,7 @@
 id: T-037
 title: Observability and log redaction
 phase: 1
-status: in_progress
+status: done
 owner: agent
 model: opus
 depends_on: [T-015]
@@ -33,11 +33,11 @@ See what the service is doing per tier without ever leaking screened text, and p
 
 ## Acceptance criteria
 
-- [ ] `e2e/tests/api/redaction.spec.ts` (skipped outside prof-test): sends a unique synthetic marker token through `/v1/screen`, deep review and the console queue, then reads the container log (`docker logs prof-test-app`) and asserts that no line with `log.level` INFO, WARN or ERROR contains the marker; scrapes `/actuator/prometheus` (authenticated if T-036 has landed) and asserts the marker appears in no label.
-- [ ] Per-stage or whole-engine timers, verdict and reason-code counters and the snapshot gauges are visible on `/actuator/prometheus` in the same spec.
-- [ ] The tag-key allow-list test passes and fails when a meter with a free-text tag is registered (fixture in the test).
-- [ ] `docs/runbook/metrics.md` lists every metric the app registers, checked by a test that compares the registry with the document.
-- [ ] `./scripts/verify.sh` and `./scripts/e2e.sh` pass.
+- [x] `e2e/tests/api/redaction.spec.ts` (skipped outside prof-test): sends a unique synthetic marker token through `/v1/screen`, deep review and the console queue, then reads the container log (`docker logs prof-test-app`) and asserts that no line with `log.level` INFO, WARN or ERROR contains the marker; scrapes `/actuator/prometheus` (authenticated if T-036 has landed) and asserts the marker appears in no label.
+- [x] Per-stage or whole-engine timers, verdict and reason-code counters and the snapshot gauges are visible on `/actuator/prometheus` in the same spec.
+- [x] The tag-key allow-list test passes and fails when a meter with a free-text tag is registered (fixture in the test).
+- [x] `docs/runbook/metrics.md` lists every metric the app registers, checked by a test that compares the registry with the document.
+- [x] `./scripts/verify.sh` and `./scripts/e2e.sh` pass.
 
 ## Plan
 
