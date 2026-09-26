@@ -8,7 +8,7 @@ Every instance serves screening from an in-memory snapshot of the lexicon, restr
 
 ### States
 
-`/actuator/health` (details visible only with authentication or on prof-test) and `/actuator/info` report the reload state under `snapshot`.
+`/actuator/health` (details shown on prof-test only until T-036 authenticates the endpoint) and `/actuator/info` report the reload state under `snapshot`.
 
 | State | Meaning | Action |
 | --- | --- | --- |

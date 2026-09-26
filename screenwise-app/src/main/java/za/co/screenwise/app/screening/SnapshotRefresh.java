@@ -1,12 +1,12 @@
 package za.co.screenwise.app.screening;
 
 import io.micrometer.core.instrument.MeterRegistry;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.Properties;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.sql.DataSource;
@@ -80,11 +80,13 @@ class SnapshotRefresh implements SmartLifecycle {
 
     @Override
     public synchronized void start() {
+        checkQueued.set(false);
         ScheduledExecutorService reloads = Executors.newSingleThreadScheduledExecutor(
                 Thread.ofPlatform().name("snapshot-reload").daemon().factory());
         long poll = properties.pollInterval().toMillis();
         poller = reloads.scheduleWithFixedDelay(reloader::reloadIfChanged, poll, poll, TimeUnit.MILLISECONDS);
-        Backoff backoff = new Backoff(properties.reconnectDelay(), properties.reconnectMaxDelay(), new SecureRandom());
+        Backoff backoff =
+                new Backoff(properties.reconnectDelay(), properties.reconnectMaxDelay(), ThreadLocalRandom.current());
         VersionListener versions = new VersionListener(
                 listenerDataSource, backoff, properties.pollInterval(), () -> queueCheck(reloads), meters);
         versions.start();

@@ -246,13 +246,18 @@ class SnapshotReloaderTest {
         source.failVersion = false;
         source.data = data(3);
         source.failLoad = true;
+        clock.advance(Duration.ofSeconds(5));
         reloader.reloadIfChanged();
         assertThat(failures("load")).isEqualTo(1.0);
+        // The check succeeded before the load failed, so check age says the database is reachable.
+        assertThat(reloader.status().lastCheckedAt()).isEqualTo(T0.plusSeconds(10));
 
         source.failLoad = false;
         source.badBuild = true;
+        clock.advance(Duration.ofSeconds(5));
         reloader.reloadIfChanged();
         assertThat(failures("build")).isEqualTo(1.0);
+        assertThat(reloader.status().lastCheckedAt()).isEqualTo(T0.plusSeconds(15));
         assertThat(reloader.status().lastFailure()).contains(IllegalArgumentException.class.getName());
         assertThat(reloader.status().lexiconVersion()).isEqualTo(2);
         assertThat(meters.counter("screenwise.snapshot.reloads").count()).isZero();

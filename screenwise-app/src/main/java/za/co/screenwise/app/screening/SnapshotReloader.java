@@ -142,7 +142,7 @@ final class SnapshotReloader {
         try {
             current = source.currentVersion();
         } catch (RuntimeException e) {
-            fail(before, e, checkFailures);
+            fail(before, before.lastCheckedAt(), e, checkFailures);
             return;
         }
         Instant checked = clock.instant();
@@ -163,14 +163,14 @@ final class SnapshotReloader {
         try {
             data = source.load();
         } catch (RuntimeException e) {
-            fail(before, e, loadFailures);
+            fail(before, checked, e, loadFailures);
             return;
         }
         EngineSnapshot built;
         try {
             built = build(data);
         } catch (RuntimeException e) {
-            fail(before, e, buildFailures);
+            fail(before, checked, e, buildFailures);
             return;
         }
         engine.swap(built);
@@ -186,14 +186,15 @@ final class SnapshotReloader {
                 took.toMillis());
     }
 
-    private void fail(Status before, RuntimeException e, Counter stage) {
+    /** {@code checkedAt} is the last successful version read: unchanged when the check itself failed. */
+    private void fail(Status before, Instant checkedAt, RuntimeException e, Counter stage) {
         String failure = e.getClass().getName();
         stage.increment();
         status = new Status(
                 before.lexiconVersion(),
                 State.DEGRADED,
                 before.loadedAt(),
-                before.lastCheckedAt(),
+                checkedAt,
                 before.lastReloadDuration(),
                 Optional.of(failure));
         log.warn("Snapshot reload failed; still serving lexicon version {}: {}", before.lexiconVersion(), failure);
