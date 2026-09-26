@@ -5,7 +5,7 @@ Group names often contain personal names, so stored decisions are personal infor
 | Topic | Design position |
 | --- | --- |
 | Purpose | Text is processed and stored only for moderation, audit and improving moderation accuracy |
-| Retention | Original text kept for a fixed period (proposed 12 months), then replaced by a salted hash; signals and verdicts are kept for metrics |
+| Retention | Original text kept for a fixed period (proposed 12 months), then replaced by a salted hash (HMAC-SHA256 keyed by a deployment secret); signals, verdicts and `normalised_text` are kept for metrics (owner, 2026-09-25). This removes the exact typed form only: `normalised_text` stays readable in the same row, so a retained decision is still personal information, and backups, WAL archives and replicas hold the original until they age out. The job ships off until the information officer confirms the period, and has no default period |
 | Exemplars and training data | Reviewed items kept longer only where needed; personal names masked where they add no signal |
 | Cross-border transfer | Sending text to an offshore LLM is a transfer under POPIA section 72; needs a compliant provider agreement or an in-region model |
 | LLM provider terms | No training on submitted data; zero or short retention at the provider |

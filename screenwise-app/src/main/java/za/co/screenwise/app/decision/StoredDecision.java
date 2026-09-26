@@ -22,6 +22,8 @@ import za.co.screenwise.core.engine.Versions;
  * @param reasonCodes the first call's reason codes
  * @param versions the versions that produced it
  * @param signals the evidence behind it; never sent to a client
+ * @param textHashed true once retention replaced the text with its salted hash: {@code text} is
+ *     then the hash, not what was screened, and must not be treated as the text
  */
 public record StoredDecision(
         UUID id,
@@ -31,7 +33,8 @@ public record StoredDecision(
         double confidence,
         List<ReasonCode> reasonCodes,
         Versions versions,
-        List<Signal> signals) {
+        List<Signal> signals,
+        boolean textHashed) {
 
     public StoredDecision {
         Objects.requireNonNull(id, "id");
@@ -54,6 +57,12 @@ public record StoredDecision(
                 result.confidence(),
                 result.reasonCodes(),
                 result.versions(),
-                result.signals());
+                result.signals(),
+                false);
+    }
+
+    /** This decision as it reads once retention has hashed its text. */
+    public StoredDecision withTextHashed() {
+        return new StoredDecision(id, clientId, text, verdict, confidence, reasonCodes, versions, signals, true);
     }
 }

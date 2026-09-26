@@ -71,6 +71,20 @@ screenwise:
     queue-capacity: 10000
     # Most decisions inserted in one transaction.
     batch-size: 200
+    # When the next month's decision partition is created (cron, UTC). Start-up does it too, and next
+    # month always exists, so a daily run leaves about a month to notice screenwise.partitions.failures.
+    partition-schedule: "0 17 0 * * *"
+  retention:
+    # Replaces decision.original_text with a salted hash once a decision is older than `period`
+    # (design section 14); verdicts, signals and normalised_text are kept. Off until the information
+    # officer confirms the period. When enabled, `period` and `salt` are required: there is no default
+    # period, and the salt (at least 32 characters, never changed once set) comes from the
+    # environment as SCREENWISE_RETENTION_SALT.
+    enabled: false
+    # period: 365d
+    # When the job runs (cron, UTC), and how many decisions it hashes per transaction.
+    schedule: "0 30 2 * * *"
+    batch-size: 500
 
 management:
   endpoints:

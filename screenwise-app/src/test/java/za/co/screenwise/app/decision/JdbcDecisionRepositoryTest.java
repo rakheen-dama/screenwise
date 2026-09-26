@@ -49,13 +49,14 @@ class JdbcDecisionRepositoryTest {
     void findFiltersTheDecisionAndItsSignalsByClient() {
         when(decisionQuery.optional())
                 .thenReturn(Optional.of(new DecisionRows.DecisionRow(
-                        id, "client-a", "qwxv", "REVIEW", 0.0, "UNCERTAIN", 3, "none", 1)));
+                        id, "client-a", "qwxv", "REVIEW", 0.0, "UNCERTAIN", 3, "none", 1, false)));
         when(signalQuery.list()).thenReturn(List.of());
 
         Optional<StoredDecision> found = repository.find(id, "client-a");
 
         assertThat(found).map(StoredDecision::clientId).contains("client-a");
         verify(jdbc).sql(contains("from decision\n"));
+        verify(jdbc).sql(contains("original_text_hashed_at is not null as text_hashed"));
         verify(jdbc).sql(contains("from decision_signal"));
         verify(statement, Mockito.times(2)).param("clientId", "client-a");
         verify(statement, Mockito.times(2)).param("id", id);

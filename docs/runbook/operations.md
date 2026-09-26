@@ -42,3 +42,44 @@ Every metric is listed in `metrics.md`.
 ## Connection pool
 
 `spring.datasource.hikari.maximum-pool-size` is 10 and is logged at start-up (`Connection pool: 10 connections at most ...`). The decision writer takes one connection per batch, the health checks one, the console and decision lookups a few, and a snapshot reload one repeatable-read transaction. The version listener is not counted: it connects outside the pool with the same URL and credentials, so anything set under `spring.datasource.hikari.*` (for example `data-source-properties.sslmode`) never reaches it. Connection options such as `sslmode` go in the JDBC URL, where both see them. Raise the pool only if `HikariPool` logs connection timeouts under the console's load; the screening path never uses it.
+
+## Decision partitions
+
+`decision` is partitioned by UTC month (`decision_2026_09`, ...). There is no DEFAULT partition, by design (`docs/design/10-data-model.md`). Every instance creates this month's and next month's partitions at start-up and daily at 00:17 UTC (`screenwise.decisions.partition-schedule`); the SQL function `ensure_decision_partitions(date)` is safe to run from several instances at once, and by hand.
+
+If `screenwise.partitions.failures` rises, the log line `Decision partitions for <day> not ensured: <exception class>` says when. Fix the database access, then run `select ensure_decision_partitions(current_date);` rather than waiting for the next run. A write into a missing month fails its whole batch (`screenwise.decisions.dropped{reason=write_failed}`).
+
+### Detaching an old month
+
+Nothing detaches partitions automatically. To archive a month, for example September 2025:
+
+1. Make sure no retention or reporting job still needs it in place, and that its text is already hashed if retention is on (`select count(*) from decision_2025_09 where original_text_hashed_at is null;`).
+2. Remove or archive its signals first: the foreign key from `decision_signal` refuses the detach while rows reference the partition. `create table decision_signal_2025_09 as select * from decision_signal where decision_created_at >= '2025-09-01 00:00+00' and decision_created_at < '2025-10-01 00:00+00';` then delete those rows.
+3. `alter table decision detach partition decision_2025_09 concurrently;` (outside any `begin` block: `concurrently` cannot run in a transaction).
+4. Archive the detached table (`pg_dump -t decision_2025_09 -t decision_signal_2025_09`), then drop both.
+
+Review rows (`deep_review`, `human_review`, `review_queue_item`) carry `decision_id` without a key and are not touched; their own retention is not yet decided.
+
+## Retention
+
+`RetentionJob` replaces `decision.original_text` with `hmac-sha256:<hex>` once a decision is older than `screenwise.retention.period`, and sets `original_text_hashed_at`. Verdicts, signals and `normalised_text` stay. It is off by default. To turn it on, set:
+
+- `screenwise.retention.enabled=true`
+- `screenwise.retention.period`, the period the information officer confirmed (for example `365d`); there is no default
+- `SCREENWISE_RETENTION_SALT`, at least 32 random characters from the secret store. Never change it: hashes made under a different salt no longer match earlier ones.
+
+Start-up fails if either is missing and logs `Decision text retention: original text hashed after <period>` when it is on. The job runs at 02:30 UTC (`screenwise.retention.schedule`) on every instance; `for update skip locked` shares the rows between them. Watch `screenwise.retention.hashed` and `screenwise.retention.failures` (`metrics.md`). After the first run on a long history, expect one long run; later runs handle a day's decisions.
+
+What retention does not reach, for the information officer:
+
+- `normalised_text` in the same row, kept by the owner's decision; it is close to what was typed.
+- Backups, WAL and point-in-time archives, and replicas: they hold the original text until they age out, so their retention must not exceed the period.
+- Old row versions until vacuum reclaims them.
+- `exemplar.normalised_text` (open inbox question) and, once a real deep-review provider exists, `deep_review.output`, which may quote the text.
+
+After retention, a deep review of the decision is refused with 409 (no one could judge the hash, and an answer about it must never read as ALLOW). The console queue still shows the hash as the text; a follow-up labels it.
+
+## Audit log
+
+`audit_log` is append-only: a trigger rejects UPDATE, DELETE and TRUNCATE whoever connects. The trigger stops the application and an operator's mistake; it does not stop the table's owner or a superuser, who can drop or disable it (a superuser also with `set session_replication_role = replica`). Both Compose stacks connect as the database superuser, which is fine for development only. In production, run Flyway as the owning role and the application as a separate role that is neither owner nor superuser, with INSERT and SELECT on `audit_log`. A follow-up task sets up that split.
+

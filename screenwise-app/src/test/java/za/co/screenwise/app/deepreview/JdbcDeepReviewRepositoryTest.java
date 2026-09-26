@@ -13,12 +13,12 @@ import static org.mockito.Mockito.when;
 
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** The SQL itself is proven against Postgres by the prof-test stack (ADR 0007); this proves tenant scoping. */
@@ -33,13 +33,13 @@ class JdbcDeepReviewRepositoryTest {
     JdbcDeepReviewRepositoryTest() {
         when(jdbc.sql(anyString())).thenReturn(statement);
         when(statement.param(anyString(), any())).thenReturn(statement);
+        when(statement.update()).thenReturn(1);
         doAnswer(call -> {
-                    Consumer<TransactionStatus> work = call.getArgument(0);
-                    work.accept(mock(TransactionStatus.class));
-                    return null;
+                    TransactionCallback<?> work = call.getArgument(0);
+                    return work.doInTransaction(mock(TransactionStatus.class));
                 })
                 .when(transaction)
-                .executeWithoutResult(any());
+                .execute(any());
     }
 
     private DeepReviewRecord review(DeepReviewOutcome.Verdict verdict) {
@@ -62,10 +62,27 @@ class JdbcDeepReviewRepositoryTest {
 
     @Test
     void aConfidentReviewIsStoredButNotQueued() {
-        repository.record(review(DeepReviewOutcome.Verdict.ALLOW));
+        DeepReviewRecord review = review(DeepReviewOutcome.Verdict.ALLOW);
 
+        assertThat(repository.record(review)).isEqualTo(review.outcome());
         verify(jdbc, never()).sql(contains("review_queue_item"));
         verify(statement).param("verdict", "ALLOW");
+    }
+
+    @Test
+    void whenTheClientAlreadyHasAReviewOfTheDecisionTheStoredOneIsReturnedAndNothingIsQueued() {
+        DeepReviewOutcome stored = new DeepReviewOutcome(DeepReviewOutcome.Verdict.BLOCK, "stored first");
+        when(statement.update()).thenReturn(0);
+        JdbcClient.MappedQuerySpec<DeepReviewOutcome> query = mockQuery();
+        when(statement.query(ArgumentMatchers.<RowMapper<DeepReviewOutcome>>any()))
+                .thenReturn(query);
+        when(query.optional()).thenReturn(Optional.of(stored));
+
+        assertThat(repository.record(review(DeepReviewOutcome.Verdict.ESCALATED)))
+                .isEqualTo(stored);
+        verify(jdbc).sql(contains("on conflict (client_id, decision_id) do nothing"));
+        verify(jdbc, never()).sql(contains("review_queue_item"));
+        verify(statement, times(2)).param("clientId", "client-a");
     }
 
     @Test

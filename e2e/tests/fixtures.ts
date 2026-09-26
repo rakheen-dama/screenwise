@@ -108,7 +108,8 @@ export function sqlWrite(statement: string): string {
   }
   return execFileSync(
     "docker",
-    ["exec", "prof-test-postgres", "psql", "-U", "screenwise", "-d", "screenwise", "-v", "ON_ERROR_STOP=1", "-tAc", statement],
+    // -q drops command tags ("INSERT 0 1"), so a RETURNING value comes back on its own.
+    ["exec", "prof-test-postgres", "psql", "-U", "screenwise", "-d", "screenwise", "-v", "ON_ERROR_STOP=1", "-qtAc", statement],
     { encoding: "utf8" },
   ).trim();
 }

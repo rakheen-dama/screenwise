@@ -54,7 +54,7 @@ class DecisionRowsTest {
     }
 
     @Test
-    void oneSignalRowPerSignalKeyedByTheDecisionId() {
+    void oneSignalRowPerSignalKeyedByTheDecisionIdAndItsCreationTime() {
         DecisionRecord decision = Decisions.blocked("client-a");
 
         List<Map<String, @Nullable Object>> rows = DecisionRows.signals(decision);
@@ -63,6 +63,7 @@ class DecisionRowsTest {
                 .singleElement()
                 .satisfies(row -> assertThat(row)
                         .containsEntry("decisionId", decision.id())
+                        .containsEntry("decisionCreatedAt", OffsetDateTime.ofInstant(Decisions.AT, ZoneOffset.UTC))
                         .containsEntry("source", "LEXICON")
                         .containsEntry("category", "PROFANITY")
                         .containsEntry("targetGroup", null)
@@ -82,7 +83,16 @@ class DecisionRowsTest {
     void aStoredRowReadsBackAsTheDecisionThatWasWritten() {
         DecisionRecord decision = Decisions.blocked("client-a");
         var row = new DecisionRows.DecisionRow(
-                decision.id(), "client-a", "zzb4dw0rd society", "BLOCK", 1.0, "CATEGORY_THRESHOLD", 3, "none", 1);
+                decision.id(),
+                "client-a",
+                "zzb4dw0rd society",
+                "BLOCK",
+                1.0,
+                "CATEGORY_THRESHOLD",
+                3,
+                "none",
+                1,
+                false);
         var signal = new DecisionRows.SignalRow("LEXICON", "PROFANITY", null, "HIGH", 1.0, "LEX-zz-0001");
 
         assertThat(DecisionRows.stored(row, List.of(signal))).isEqualTo(StoredDecision.of(decision));
@@ -91,7 +101,16 @@ class DecisionRowsTest {
     @Test
     void storedReasonCodesAndTargetGroupsAreParsed() {
         var row = new DecisionRows.DecisionRow(
-                UUID.randomUUID(), "client-a", "x", "BLOCK", 1.0, "RESTRICTED_NAME,CATEGORY_THRESHOLD", 3, "none", 1);
+                UUID.randomUUID(),
+                "client-a",
+                "x",
+                "BLOCK",
+                1.0,
+                "RESTRICTED_NAME,CATEGORY_THRESHOLD",
+                3,
+                "none",
+                1,
+                false);
         var signal = new DecisionRows.SignalRow("LEXICON", "HATE_SPEECH", "RACE", "SEVERE", 1.0, "LEX-zz-0002");
 
         StoredDecision stored = DecisionRows.stored(row, List.of(signal));
@@ -101,8 +120,17 @@ class DecisionRowsTest {
     }
 
     @Test
+    void aRowWhoseTextWasHashedSaysSo() {
+        var row = new DecisionRows.DecisionRow(
+                UUID.randomUUID(), "client-a", "hmac-sha256:00", "REVIEW", 0.0, "UNCERTAIN", 3, "none", 1, true);
+
+        assertThat(DecisionRows.stored(row, List.of()).textHashed()).isTrue();
+    }
+
+    @Test
     void anAllowWithoutReasonCodesReadsAsAnEmptyList() {
-        var row = new DecisionRows.DecisionRow(UUID.randomUUID(), "client-a", "x", "ALLOW", 0.9, "", 3, "none", 1);
+        var row =
+                new DecisionRows.DecisionRow(UUID.randomUUID(), "client-a", "x", "ALLOW", 0.9, "", 3, "none", 1, false);
 
         assertThat(DecisionRows.stored(row, List.of()).reasonCodes()).isEmpty();
     }
@@ -110,9 +138,9 @@ class DecisionRowsTest {
     @Test
     void anUnknownStoredConstantFailsNamingTheDecisionAndColumnNotTheValue() {
         UUID id = UUID.randomUUID();
-        var row = new DecisionRows.DecisionRow(id, "client-a", "x", "ZZBADWORD", 1.0, "", 3, "none", 1);
+        var row = new DecisionRows.DecisionRow(id, "client-a", "x", "ZZBADWORD", 1.0, "", 3, "none", 1, false);
         var signal = new DecisionRows.SignalRow("LEXICON", "ZZSLUR", null, "HIGH", 1.0, "LEX-zz-0001");
-        var goodRow = new DecisionRows.DecisionRow(id, "client-a", "x", "ALLOW", 1.0, "", 3, "none", 1);
+        var goodRow = new DecisionRows.DecisionRow(id, "client-a", "x", "ALLOW", 1.0, "", 3, "none", 1, false);
 
         assertThatIllegalStateException()
                 .isThrownBy(() -> DecisionRows.stored(row, List.of()))

@@ -15,10 +15,24 @@ Template:
 
 ---
 
+### [OPEN] Does retention apply to `exemplar.normalised_text`? (from T-030, 2026-09-26)
+**Context:** T-030's retention job replaces `decision.original_text` with a salted hash after the period, as answered on 2026-09-25 (option C: `normalised_text` stays). That answer covered `decision` only. Since T-013, resolving a queue item writes an `exemplar` row holding the decision's `normalised_text` for every reviewed item, ALLOW verdicts included, so exemplars keep reviewed group names, often personal names, with no end date. Section 14 says reviewed items are kept longer "only where needed; personal names masked where they add no signal". Phase 3 makes exemplars a matching signal, so hashing them would end their use. T-030 ships with exemplars excluded.
+**Options:** A) Keep exemplars as they are until Phase 3 designs how they age; record the gap in the privacy notes. B) Delete exemplars older than the retention period in the same job. C) Keep BLOCK exemplars (they are the signal) and delete ALLOW ones after the period. D) Stop writing ALLOW exemplars until Phase 3.
+**Recommendation:** C: a blocked name is what later matching needs; an allowed personal name adds little and carries the privacy weight. A one-line change to the job once answered.
+**Blocks:** nothing (T-030 shipped without it); a follow-up task implements the answer.
+**Answer:**
+
+### [OPEN] Confirm the retention period for `decision.original_text` (from T-030, 2026-09-26)
+**Context:** the retention job is built and off by default. Turning it on needs `screenwise.retention.period`, which has no default because section 14 only proposes 12 months and says the information officer should confirm it, and a salt from the secret store (`docs/runbook/operations.md`, Retention).
+**Options:** A) 12 months as proposed. B) Another period the information officer sets. C) Keep it off until the first client contract states one.
+**Recommendation:** A, turned on before the first production traffic, so the job never has to catch up on a long history.
+**Blocks:** nothing in code; turning retention on in production.
+**Answer:**
+
 ### [OPEN] May an approver also draft lexicon terms, and does `created_by` need a privacy note? (from T-042, 2026-09-26)
 **Context:** two-person activation is in: an entry is added as a DRAFT with `lexicon_entry.created_by` set to the console username, and the store refuses activation by that same user whatever roles they hold. Two things are product policy rather than code. First, the `e2e` profile's `approver` user also holds `lexicon_editor`, so the Playwright spec can prove the store rule; nothing stops a production approver being given both roles, since the rule that matters (a different person activates) holds either way. Second, `created_by` is a new column holding an operator's login name; the security standard asks for an inbox question before a new personal-data column. The same name already sits in `audit_log.actor`, `lexicon_version.created_by` and `lexicon_entry.provenance` (`console:<user>`), so this is the same class of data, not a new one. Third (security review): a DRAFT row that arrived by seed import has no creator, and today any single approver may activate it. Once T-031's importer runs outside `e2e`, one person could merge a data PR holding an `LLM draft ..., unreviewed` row and then activate it alone.
 **Options:** A) Approvers may hold `lexicon_editor` too (the store rule is the guarantee). B) The two roles are exclusive in production, checked when users are configured (`ConsoleUserProperties`) and again when OIDC arrives. Either way: C) `created_by` is fine as operator data; D) it needs a retention or pseudonymisation rule with the other operator names. For imported drafts: E) the importer records a creator (for example the PR author) and the store rule applies to it; F) imported DRAFT rows stay activatable by any approver, the PR review counting as the first person.
-**Recommendation:** A, C and E. Small teams need a senior curator who does both; the audit log already names operators for good; and an unreviewed LLM row should not go live on one person's say-so.
+**Recommendation:** A, C and E. Small teams need a senior curator who does both; the audit log already names operators for good; and an unreviewed LLM row should not go live on one person's say-so. (T-030 note: `audit_log` is now append-only by trigger, so if D is chosen, removing or pseudonymising names in it means working round the trigger as the table owner, in a migration.)
 **Blocks:** nothing.
 **Answer:**
 

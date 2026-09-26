@@ -30,8 +30,9 @@ class JdbcDecisionRepository implements DecisionRepository {
             """;
 
     private static final String INSERT_SIGNAL = """
-            insert into decision_signal (decision_id, client_id, source, category, target_group, severity, score, evidence)
-            values (:decisionId, :clientId, :source, :category, :targetGroup, :severity, :score,
+            insert into decision_signal (decision_id, decision_created_at, client_id, source, category, target_group,
+                                         severity, score, evidence)
+            values (:decisionId, :decisionCreatedAt, :clientId, :source, :category, :targetGroup, :severity, :score,
                     jsonb_build_object('ref', cast(:evidenceRef as text)))
             """;
 
@@ -39,7 +40,8 @@ class JdbcDecisionRepository implements DecisionRepository {
     private static final String FIND_DECISION = """
             select id, client_id, original_text, verdict, confidence,
                    array_to_string(reason_codes, ',') as reason_codes,
-                   lexicon_version, model_version, policy_version
+                   lexicon_version, model_version, policy_version,
+                   original_text_hashed_at is not null as text_hashed
             from decision
             where id = :id and client_id = :clientId
             """;
