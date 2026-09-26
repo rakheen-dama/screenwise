@@ -242,7 +242,9 @@ class LexiconLoaderTest {
 
     @Test
     void refusesAnOverlongIdBeforeMatchingIt() throws Exception {
-        String id = "LEX-zz" + "-1".repeat(10_000);
+        // As long as a CSV field may be (CsvReader.MAX_FIELD_LENGTH), far past any id: a longer one never
+        // reaches the loader, the reader refuses it first.
+        String id = ("LEX-zz" + "-1".repeat(CsvReader.MAX_FIELD_LENGTH)).substring(0, CsvReader.MAX_FIELD_LENGTH);
 
         ParseResult<LexiconEntry> result = parse(VALID.with("id", id));
 
@@ -250,6 +252,18 @@ class LexiconLoaderTest {
                 .extracting(DataProblem::message)
                 .containsExactly("id must look like LEX-<lang>-<number>");
         assertThat(result.problems().getFirst().entryId()).isEmpty();
+    }
+
+    @Test
+    void aFieldPastTheReaderLimitIsAProblemForTheWholeFile() throws Exception {
+        ParseResult<LexiconEntry> result = parse(VALID.with("id", "LEX-zz" + "-1".repeat(10_000)));
+
+        assertThat(result.problems())
+                .extracting(DataProblem::message)
+                .singleElement()
+                .asString()
+                .contains("field longer than " + CsvReader.MAX_FIELD_LENGTH + " characters");
+        assertThat(result.entries()).isEmpty();
     }
 
     @Test

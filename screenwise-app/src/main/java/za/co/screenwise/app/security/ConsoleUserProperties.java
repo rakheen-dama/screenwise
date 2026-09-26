@@ -2,6 +2,7 @@ package za.co.screenwise.app.security;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -22,8 +23,8 @@ record ConsoleUserProperties(@DefaultValue List<User> users) {
     static final Set<String> ROLES = Set.of("reviewer", "lexicon_editor", "legal_editor", "approver", "auditor");
 
     // Names the data path writes as an actor (lexicon_version.created_by), so no operator can be
-    // mistaken for the seed import or a migration in the version history and the audit log.
-    static final Set<String> RESERVED_USERNAMES = Set.of("seed", "migration");
+    // mistaken for the seed, the import command or a migration in the version history and the audit log.
+    static final Set<String> RESERVED_USERNAMES = Set.of("seed", "import", "migration");
 
     ConsoleUserProperties {
         users = List.copyOf(users);
@@ -52,7 +53,8 @@ record ConsoleUserProperties(@DefaultValue List<User> users) {
             if (username.isBlank()) {
                 throw new IllegalArgumentException("screenwise.console.users[].username must not be blank");
             }
-            if (RESERVED_USERNAMES.contains(username)) {
+            // Case-insensitively: Spring's user store matches names that way, and so does a reader.
+            if (RESERVED_USERNAMES.contains(username.toLowerCase(Locale.ROOT))) {
                 throw new IllegalArgumentException("console username " + username + " is reserved for the data path");
             }
             // Messages name the user, never the password.

@@ -31,6 +31,7 @@ class TestProfileGuardTest {
     void theE2eProfileWithoutTheMarkerStopsStartUp() {
         assertThatIllegalStateException()
                 .isThrownBy(() -> new TestProfileGuard(environment("e2e")))
+                .isInstanceOf(TestProfileGuard.Violation.class)
                 .withMessageContaining("outside the prof-test stack");
         assertThatIllegalStateException()
                 .isThrownBy(() -> new TestProfileGuard(environment("e2e").withProperty("SCREENWISE_STACK", "staging")));

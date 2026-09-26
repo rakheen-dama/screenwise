@@ -31,7 +31,7 @@ class SnapshotRefreshTest {
     private final DataSource unreachable = mock(DataSource.class);
     private final SnapshotRefresh refresh = new SnapshotRefresh(
             reloader,
-            new SnapshotProperties(Duration.ofMillis(20), Duration.ofMillis(20), Duration.ofMillis(40)),
+            new SnapshotProperties(Duration.ofMillis(20), Duration.ofMillis(20), Duration.ofMillis(40), false),
             unreachable,
             meters);
 

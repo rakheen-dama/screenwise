@@ -50,6 +50,10 @@ screenwise:
     # failure doubles it (with jitter) up to reconnect-max-delay, never longer than the poll.
     reconnect-delay: 5s
     reconnect-max-delay: 60s
+    # Readiness is DOWN while the served snapshot has no ACTIVE lexicon entries (owner, 2026-09-25):
+    # nothing is wrongly allowed, but nothing is settled either. A fresh prof-dev database sets this
+    # to true or imports data first (docs/runbook/import.md).
+    allow-empty-lexicon: false
   # API clients with static bearer tokens (T-012 skeleton; OAuth2 in T-036). None by default, so
   # every /v1 call is 401 until a profile configures some; the e2e profile does.
   # clients:
@@ -98,5 +102,6 @@ management:
       group:
         readiness:
           # An instance on a database without pg_trgm or vector must not take traffic. The snapshot
-          # indicator reports the served versions and a DEGRADED reload state; it is never DOWN.
+          # indicator reports the served versions and a DEGRADED reload state, and is DOWN only while
+          # the served lexicon is empty and screenwise.snapshot.allow-empty-lexicon is off.
           include: readinessState,db-extensions,snapshot

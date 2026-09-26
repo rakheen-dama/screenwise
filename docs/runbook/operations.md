@@ -1,6 +1,6 @@
 # Operations
 
-What an operator sees while the service runs, and what to do about it. T-039 adds deployment, import and rollback.
+What an operator sees while the service runs, and what to do about it. Importing data is in `import.md`; T-039 adds deployment and rollback.
 
 ## Snapshot reload
 

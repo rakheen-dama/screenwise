@@ -4,29 +4,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.env.MockEnvironment;
-import za.co.screenwise.core.data.DataValidationException;
-import za.co.screenwise.core.data.LexiconEntry;
-import za.co.screenwise.core.data.RestrictedName;
 
+/** The start-up seed's own rules; what an import does is {@link DataImportTest}'s. */
 class SeedImportTest {
 
-    // The synthetic example files, the same ones prof-test seeds from.
     private static final Path EXAMPLES = Path.of("../data/examples");
 
     @TempDir
     Path root;
 
-    private final RecordingStore store = new RecordingStore();
+    private final FakeImportStore store = new FakeImportStore();
+    private final DataImport dataImport = new DataImport(store);
 
     @BeforeEach
     void copyExamples() throws IOException {
@@ -44,113 +39,51 @@ class SeedImportTest {
         return environment;
     }
 
-    private SeedImport seedImport(String path) {
-        return new SeedImport(new SeedProperties(path), store, environment("e2e"));
+    private SeedImport seed(String path, String... profiles) {
+        return new SeedImport(new SeedProperties(path), dataImport, environment(profiles));
     }
 
     @Test
-    void importsEveryActiveEngineRowFromTheDataRootAndBumpsTheVersionOnce() {
-        seedImport(root.toString()).runIfConfigured();
+    void underTheE2eProfileItImportsTheDataRootAsTheSeedActor() {
+        seed(root.toString(), "e2e").runIfConfigured();
 
-        assertThat(store.saves).singleElement().satisfies(data -> {
-            assertThat(data.lexicon())
-                    .extracting(LexiconEntry::id)
-                    .containsExactly("LEX-zz-0001", "LEX-zz-0002", "LEX-zz-0003", "LEX-zz-0004");
-            assertThat(data.restrictedNames()).extracting(RestrictedName::id).containsExactly("RN-0001", "RN-0002");
-            assertThat(data.vocabularies()).hasSize(1);
-            assertThat(data.tokenCount()).isPositive();
-        });
-        assertThat(store.summaries)
+        assertThat(store.lexicon).hasSize(4);
+        assertThat(store.versions)
                 .singleElement()
-                .asString()
-                .startsWith("seed: 4 lexicon entries, 2 restricted names, ");
+                .extracting(FakeImportStore.Version::actor)
+                .isEqualTo("seed");
     }
 
     @Test
-    void anInvalidFileStopsTheImportBeforeAnythingIsWritten() throws IOException {
-        Path lexicon = root.resolve("examples/lexicon-synthetic.csv");
-        Files.writeString(
-                lexicon,
-                Files.readString(lexicon, StandardCharsets.UTF_8) + "LEX-zz-0001,duplicate,,en,PROFANITY,,HIGH,"
-                        + "WHOLE_WORD,0,,ACTIVE,synthetic fixture,duplicate id\n",
-                StandardCharsets.UTF_8);
+    void aRestartOverTheSameFilesRecordsNoNewVersion() {
+        seed(root.toString(), "e2e").runIfConfigured();
+        seed(root.toString(), "e2e").runIfConfigured();
 
-        assertThatThrownBy(() -> seedImport(root.toString()).runIfConfigured())
-                .isInstanceOf(DataValidationException.class)
-                .hasMessageContaining("duplicate id");
-        assertThat(store.saves).isEmpty();
-    }
-
-    @Test
-    void anUnrecognisedFileIsAProblem() throws IOException {
-        Files.writeString(root.resolve("stray.txt"), "anything", StandardCharsets.UTF_8);
-
-        assertThatThrownBy(() -> seedImport(root.toString()).runIfConfigured())
-                .isInstanceOf(DataValidationException.class)
-                .hasMessageContaining("stray.txt");
-        assertThat(store.saves).isEmpty();
-    }
-
-    @Test
-    void draftCandidatesAreValidatedButNotImported() throws IOException {
-        Path candidates = Files.createDirectories(root.resolve("candidates"));
-        Files.writeString(
-                candidates.resolve("wordlist.csv"),
-                String.join(",", za.co.screenwise.core.data.LexiconLoader.COLUMNS) + "\n"
-                        + "WL-zz-0001,zzcandidate,,en,PROFANITY,,LOW,WHOLE_WORD,0,,DRAFT,synthetic fixture,\n",
-                StandardCharsets.UTF_8);
-
-        seedImport(root.toString()).runIfConfigured();
-
-        assertThat(store.saves.getFirst().lexicon())
-                .extracting(LexiconEntry::id)
-                .doesNotContain("WL-zz-0001");
+        assertThat(store.versions).hasSize(1);
     }
 
     @Test
     void noPathMeansNoImport() {
-        seedImport("").runIfConfigured();
-        seedImport("  ").runIfConfigured();
-        new SeedImport(new SeedProperties(null), store, environment()).runIfConfigured();
+        seed("", "e2e").runIfConfigured();
+        seed("  ", "e2e").runIfConfigured();
+        new SeedImport(new SeedProperties(null), dataImport, environment("e2e")).runIfConfigured();
 
-        assertThat(store.saves).isEmpty();
+        assertThat(store.transactions).isZero();
     }
 
     @Test
     void aPathOutsideTheE2eProfileStopsStartUpBeforeAnythingIsRead() {
-        SeedImport seed = new SeedImport(new SeedProperties(root.toString()), store, environment("prod"));
-
-        assertThatThrownBy(seed::runIfConfigured)
+        assertThatThrownBy(seed(root.toString(), "prod")::runIfConfigured)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("screenwise.seed.path is set but the e2e profile is not active");
-        assertThat(store.saves).isEmpty();
-    }
-
-    @Test
-    void aPathWithNoProfileActiveStopsStartUpToo() {
-        SeedImport seed = new SeedImport(new SeedProperties(root.toString()), store, environment());
-
-        assertThatThrownBy(seed::runIfConfigured).isInstanceOf(IllegalStateException.class);
-        assertThat(store.saves).isEmpty();
+        assertThatThrownBy(seed(root.toString())::runIfConfigured).isInstanceOf(IllegalStateException.class);
+        assertThat(store.transactions).isZero();
     }
 
     @Test
     void aPathThatIsNotADirectoryStopsStartUp() {
-        assertThatThrownBy(() -> seedImport(root.resolve("missing").toString()).runIfConfigured())
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessage("screenwise.seed.path is not a directory");
-    }
-
-    private static final class RecordingStore implements SeedStore {
-
-        final List<SeedData> saves = new ArrayList<>();
-        final List<String> summaries = new ArrayList<>();
-
-        @Override
-        public long save(SeedData data, String changeSummary) {
-            saves.add(data);
-            summaries.add(changeSummary);
-            return 2;
-        }
+        assertThatThrownBy(seed(root.resolve("missing").toString(), "e2e")::runIfConfigured)
+                .isInstanceOf(ImportRootException.class)
+                .hasMessage("the data root is not a directory");
     }
 }

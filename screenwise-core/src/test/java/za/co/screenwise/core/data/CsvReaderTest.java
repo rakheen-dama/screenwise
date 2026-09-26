@@ -15,6 +15,27 @@ class CsvReaderTest {
     }
 
     @Test
+    void aFieldAtTheLimitIsRead() throws Exception {
+        String longest = "a".repeat(CsvReader.MAX_FIELD_LENGTH);
+
+        assertThat(read(longest + ",\"" + longest + "\"\n")).containsExactly(new Row(1, List.of(longest, longest)));
+    }
+
+    @Test
+    void aFieldOverTheLimitIsASyntaxProblemNamingTheLineNotTheText() {
+        String tooLong = "zz".repeat(CsvReader.MAX_FIELD_LENGTH);
+
+        for (String text : List.of("a\n" + tooLong + "\n", "a\n\"" + tooLong + "\"\n")) {
+            assertThatThrownBy(() -> read(text)).isInstanceOfSatisfying(CsvReader.SyntaxException.class, e -> {
+                assertThat(e.line()).isEqualTo(2);
+                assertThat(e.problem())
+                        .isEqualTo("field longer than " + CsvReader.MAX_FIELD_LENGTH + " characters")
+                        .doesNotContain("zz");
+            });
+        }
+    }
+
+    @Test
     void readsPlainRowsWithTheirLineNumbers() throws Exception {
         assertThat(read("a,b\nc,d\n")).containsExactly(new Row(1, List.of("a", "b")), new Row(2, List.of("c", "d")));
     }

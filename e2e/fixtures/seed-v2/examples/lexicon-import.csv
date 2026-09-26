@@ -1,0 +1,2 @@
+id,term,variants,languages,category,target_group,severity,match_mode,fuzzy_tolerance,allow_phrases,status,provenance,notes
+LEX-zz-0100,zzimportterm,,en,PROFANITY,,HIGH,WHOLE_WORD,0,,ACTIVE,synthetic fixture,added by the import spec (T-031)

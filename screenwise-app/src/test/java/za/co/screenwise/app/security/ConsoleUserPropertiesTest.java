@@ -47,11 +47,15 @@ class ConsoleUserPropertiesTest {
 
     @Test
     void refusesTheNamesTheDataPathWritesAsActors() {
-        // lexicon_version.created_by says "seed" or "migration"; an operator with that name would
+        // lexicon_version.created_by says "seed", "import" or "migration"; an operator with that name would
         // be indistinguishable from them in the version history.
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> user("seed", "{noop}x", "approver"))
                 .withMessageContaining("reserved");
+        assertThatIllegalArgumentException().isThrownBy(() -> user("import", "{noop}x", "approver"));
+        // Spring's user store matches names case-insensitively, and so does a reader of the audit log.
+        assertThatIllegalArgumentException().isThrownBy(() -> user("Import", "{noop}x", "approver"));
+        assertThatIllegalArgumentException().isThrownBy(() -> user("SEED", "{noop}x", "approver"));
         assertThatIllegalArgumentException().isThrownBy(() -> user("migration", "{noop}x", "approver"));
     }
 

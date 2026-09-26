@@ -192,9 +192,9 @@ class JdbcLexiconEditStoreTest {
 
         store.activate("LEX-en-0007", "approver");
 
-        // The literal JdbcSeedStore writes, so an auditor reads one spelling.
-        verify(statement).param("creator", JdbcSeedStore.SEED);
-        assertThat(JdbcSeedStore.SEED).isEqualTo("seed");
+        // The literal the importer writes, so an auditor reads one spelling.
+        verify(statement).param("creator", DataImport.Caller.SEED.actor());
+        assertThat(DataImport.Caller.SEED.actor()).isEqualTo("seed");
         verify(statement).param("approver", "approver");
     }
 
