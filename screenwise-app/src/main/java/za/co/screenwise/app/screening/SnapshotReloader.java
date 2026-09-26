@@ -1,6 +1,11 @@
 package za.co.screenwise.app.screening;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -23,10 +28,18 @@ import za.co.screenwise.core.SnapshotBuilder;
  *   <li>A check that succeeds and finds the loaded version clears DEGRADED.
  * </ul>
  *
+ * <p>Retries take no backoff of their own: a failure is either the database being away, where a
+ * check costs this thread at most the connection timeout and the poll is the cadence, or a bad row,
+ * which a retry cannot fix but a curator's next activation sends a notification that must be tried
+ * at once. The listener's reconnect backoff bounds how often a post-reconnect check arrives.
+ *
  * <p>Owns no threads: callers decide when to check. Checks are serialised, so a notification and a
- * poll never build twice at once.
+ * poll never build twice at once. Metrics: {@code screenwise.snapshot.reloads} (successful swaps),
+ * {@code screenwise.snapshot.reload.failures} tagged {@code stage} (check, load or build),
+ * {@code screenwise.snapshot.reload.duration} (successful rebuilds only), and the gauges
+ * {@code screenwise.snapshot.age}, {@code screenwise.snapshot.check.age} (seconds since the last
+ * successful check, the number to alert on) and {@code screenwise.snapshot.lexicon.version}.
  */
-// SKELETON: completed by T-032 (backoff between retries, reload metrics, last error in /actuator/info)
 final class SnapshotReloader {
 
     private static final Logger log = LoggerFactory.getLogger(SnapshotReloader.class);
@@ -43,29 +56,73 @@ final class SnapshotReloader {
      * @param lexiconVersion the version the engine serves
      * @param state whether that is the source's current version
      * @param loadedAt when that version was swapped in
+     * @param lastCheckedAt when the source's version was last read successfully
+     * @param lastReloadDuration how long the last successful load, build and swap took
      * @param lastFailure the exception class of the failure that caused DEGRADED
      */
-    record Status(long lexiconVersion, State state, Instant loadedAt, Optional<String> lastFailure) {}
+    record Status(
+            long lexiconVersion,
+            State state,
+            Instant loadedAt,
+            Instant lastCheckedAt,
+            Duration lastReloadDuration,
+            Optional<String> lastFailure) {}
 
     private final SnapshotSource source;
     private final Clock clock;
     private final ScreeningEngine engine;
+    private final Counter reloads;
+    private final Counter checkFailures;
+    private final Counter loadFailures;
+    private final Counter buildFailures;
+    private final Timer duration;
     private volatile Status status;
 
-    private SnapshotReloader(SnapshotSource source, Clock clock, SnapshotData initial) {
+    private SnapshotReloader(SnapshotSource source, Clock clock, MeterRegistry meters) {
         this.source = source;
         this.clock = clock;
-        this.engine = new ScreeningEngine(build(initial));
-        this.status = new Status(initial.lexiconVersion(), State.CURRENT, clock.instant(), Optional.empty());
+        Instant started = clock.instant();
+        EngineSnapshot initial = build(source.load());
+        Instant loaded = clock.instant();
+        this.engine = new ScreeningEngine(initial);
+        this.status = new Status(
+                initial.lexiconVersion(),
+                State.CURRENT,
+                loaded,
+                loaded,
+                Duration.between(started, loaded),
+                Optional.empty());
+        this.reloads = meters.counter("screenwise.snapshot.reloads");
+        this.checkFailures = meters.counter("screenwise.snapshot.reload.failures", "stage", "check");
+        this.loadFailures = meters.counter("screenwise.snapshot.reload.failures", "stage", "load");
+        this.buildFailures = meters.counter("screenwise.snapshot.reload.failures", "stage", "build");
+        this.duration = meters.timer("screenwise.snapshot.reload.duration");
+        Gauge.builder("screenwise.snapshot.age", this, reloader -> reloader.secondsSince(reloader.status.loadedAt()))
+                .baseUnit("seconds")
+                .description("Seconds since the served snapshot was loaded")
+                .register(meters);
+        Gauge.builder(
+                        "screenwise.snapshot.check.age",
+                        this,
+                        reloader -> reloader.secondsSince(reloader.status.lastCheckedAt()))
+                .baseUnit("seconds")
+                .description("Seconds since the source's version was last read; grows while the database is away")
+                .register(meters);
+        Gauge.builder("screenwise.snapshot.lexicon.version", this, reloader -> reloader.status.lexiconVersion())
+                .description("Lexicon version the engine serves")
+                .register(meters);
     }
 
     /**
      * Loads and builds the first snapshot. Any failure propagates: an instance without a snapshot
      * must not start.
      */
-    static SnapshotReloader loadInitial(SnapshotSource source, Clock clock) {
-        SnapshotReloader reloader = new SnapshotReloader(source, clock, source.load());
-        log.info("Snapshot loaded: lexicon version {}", reloader.status.lexiconVersion());
+    static SnapshotReloader loadInitial(SnapshotSource source, Clock clock, MeterRegistry meters) {
+        SnapshotReloader reloader = new SnapshotReloader(source, clock, meters);
+        log.info(
+                "Snapshot loaded: lexicon version {} in {} ms",
+                reloader.status.lexiconVersion(),
+                reloader.status.lastReloadDuration().toMillis());
         return reloader;
     }
 
@@ -81,27 +138,70 @@ final class SnapshotReloader {
     /** Checks the source's version and rebuilds if it differs. Never throws. */
     synchronized void reloadIfChanged() {
         Status before = status;
+        long current;
         try {
-            if (source.currentVersion() == before.lexiconVersion()) {
-                if (before.state() == State.DEGRADED) {
-                    status = new Status(before.lexiconVersion(), State.CURRENT, before.loadedAt(), Optional.empty());
-                    log.info("Snapshot current again at lexicon version {}", before.lexiconVersion());
-                }
-                return;
-            }
-            SnapshotData data = source.load();
-            engine.swap(build(data));
-            status = new Status(data.lexiconVersion(), State.CURRENT, clock.instant(), Optional.empty());
-            log.info(
-                    "Snapshot reloaded: lexicon version {} replaces {}",
-                    data.lexiconVersion(),
-                    before.lexiconVersion());
+            current = source.currentVersion();
         } catch (RuntimeException e) {
-            String failure = e.getClass().getName();
-            status = new Status(before.lexiconVersion(), State.DEGRADED, before.loadedAt(), Optional.of(failure));
-            log.warn("Snapshot reload failed; still serving lexicon version {}: {}", before.lexiconVersion(), failure);
-            log.debug("Snapshot reload failure", e);
+            fail(before, e, checkFailures);
+            return;
         }
+        Instant checked = clock.instant();
+        if (current == before.lexiconVersion()) {
+            status = new Status(
+                    before.lexiconVersion(),
+                    State.CURRENT,
+                    before.loadedAt(),
+                    checked,
+                    before.lastReloadDuration(),
+                    Optional.empty());
+            if (before.state() == State.DEGRADED) {
+                log.info("Snapshot current again at lexicon version {}", before.lexiconVersion());
+            }
+            return;
+        }
+        SnapshotData data;
+        try {
+            data = source.load();
+        } catch (RuntimeException e) {
+            fail(before, e, loadFailures);
+            return;
+        }
+        EngineSnapshot built;
+        try {
+            built = build(data);
+        } catch (RuntimeException e) {
+            fail(before, e, buildFailures);
+            return;
+        }
+        engine.swap(built);
+        Instant loaded = clock.instant();
+        Duration took = Duration.between(checked, loaded);
+        status = new Status(data.lexiconVersion(), State.CURRENT, loaded, loaded, took, Optional.empty());
+        reloads.increment();
+        duration.record(took);
+        log.info(
+                "Snapshot reloaded: lexicon version {} replaces {} in {} ms",
+                data.lexiconVersion(),
+                before.lexiconVersion(),
+                took.toMillis());
+    }
+
+    private void fail(Status before, RuntimeException e, Counter stage) {
+        String failure = e.getClass().getName();
+        stage.increment();
+        status = new Status(
+                before.lexiconVersion(),
+                State.DEGRADED,
+                before.loadedAt(),
+                before.lastCheckedAt(),
+                before.lastReloadDuration(),
+                Optional.of(failure));
+        log.warn("Snapshot reload failed; still serving lexicon version {}: {}", before.lexiconVersion(), failure);
+        log.debug("Snapshot reload failure", e);
+    }
+
+    private double secondsSince(Instant instant) {
+        return Duration.between(instant, clock.instant()).toMillis() / 1000.0;
     }
 
     // SKELETON: completed by T-043 (policy profiles loaded from policy_profile; the built-in default until then)

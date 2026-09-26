@@ -1,5 +1,7 @@
 package za.co.screenwise.app.screening;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -14,10 +16,14 @@ import org.slf4j.LoggerFactory;
 /**
  * Listens on the {@code screenwise_versions} channel and calls {@code onChange} for every
  * notification, and once after every (re)connect so a change missed while disconnected is caught.
- * Holds one pooled connection for as long as it runs. On any error it releases the connection and
- * reconnects after a fixed delay; the fallback poll covers the gap.
+ * Holds one connection for as long as it runs; the caller gives it a data source outside the pool,
+ * so the pool's lifetime rules and connection timeout do not apply to it. On any error it releases
+ * the connection and reconnects after a {@link Backoff} wait, reset once {@code LISTEN} succeeds; the
+ * fallback poll covers the gap. A {@code SELECT 1} every {@code keepalive} proves the connection is
+ * still open, because a half-open socket never delivers a notification and never errors on its own.
+ *
+ * <p>Metric: {@code screenwise.snapshot.listener.reconnects}, one per failed or lost connection.
  */
-// SKELETON: completed by T-032 (reconnect with backoff, listener metrics)
 final class VersionListener {
 
     static final String CHANNEL = "screenwise_versions";
@@ -27,15 +33,20 @@ final class VersionListener {
     private static final int WAIT_MILLIS = 1000;
 
     private final DataSource dataSource;
-    private final Duration reconnectDelay;
+    private final Backoff backoff;
+    private final long keepaliveMillis;
     private final Runnable onChange;
+    private final Counter reconnects;
     private volatile boolean running;
     private @Nullable Thread thread;
 
-    VersionListener(DataSource dataSource, Duration reconnectDelay, Runnable onChange) {
+    VersionListener(
+            DataSource dataSource, Backoff backoff, Duration keepalive, Runnable onChange, MeterRegistry meters) {
         this.dataSource = dataSource;
-        this.reconnectDelay = reconnectDelay;
+        this.backoff = backoff;
+        this.keepaliveMillis = keepalive.toMillis();
         this.onChange = onChange;
+        this.reconnects = meters.counter("screenwise.snapshot.listener.reconnects");
     }
 
     synchronized void start() {
@@ -65,13 +76,16 @@ final class VersionListener {
                 if (!running) {
                     return;
                 }
+                reconnects.increment();
+                Duration wait = backoff.nextDelay();
                 log.warn(
-                        "Snapshot version listener lost its connection: {}",
-                        e.getClass().getName());
+                        "Snapshot version listener lost its connection ({}); reconnecting in {} ms",
+                        e.getClass().getName(),
+                        wait.toMillis());
                 log.debug("Snapshot version listener failure", e);
-            }
-            if (!pause()) {
-                return;
+                if (!pause(wait)) {
+                    return;
+                }
             }
         }
     }
@@ -82,12 +96,18 @@ final class VersionListener {
             try (Statement statement = connection.createStatement()) {
                 statement.execute("LISTEN " + CHANNEL);
             }
+            backoff.reset();
             try {
                 onChange.run();
+                long lastKeepalive = System.nanoTime();
                 while (running) {
                     PGNotification[] notifications = postgres.getNotifications(WAIT_MILLIS);
                     if (notifications != null && notifications.length > 0) {
                         onChange.run();
+                    }
+                    if (System.nanoTime() - lastKeepalive >= keepaliveMillis * 1_000_000L) {
+                        keepalive(connection);
+                        lastKeepalive = System.nanoTime();
                     }
                 }
             } finally {
@@ -96,19 +116,26 @@ final class VersionListener {
         }
     }
 
-    /** The connection goes back to the pool; it must not keep collecting notifications there. */
+    /** A round trip on the listening connection; a dead socket fails here instead of never. */
+    private static void keepalive(Connection connection) throws SQLException {
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("SELECT 1");
+        }
+    }
+
+    /** A connection that is closed must not be left listening, in case it is ever reused. */
     private static void unlisten(Connection connection) {
         try (Statement statement = connection.createStatement()) {
             statement.execute("UNLISTEN *");
         } catch (SQLException e) {
-            // A broken connection is evicted by the pool; nothing is left listening.
+            // A broken connection is closed anyway; nothing is left listening.
         }
     }
 
     /** Waits before reconnecting; false if stopped meanwhile. */
-    private boolean pause() {
+    private boolean pause(Duration wait) {
         try {
-            Thread.sleep(reconnectDelay);
+            Thread.sleep(wait);
             return running;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

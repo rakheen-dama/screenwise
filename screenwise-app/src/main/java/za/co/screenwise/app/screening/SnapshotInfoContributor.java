@@ -10,7 +10,9 @@ import za.co.screenwise.core.EngineSnapshot;
 /**
  * Adds the versions the engine serves to {@code /actuator/info}: {@code screenwise.versions} holds
  * the lexicon version, the model version and each policy profile's version, and
- * {@code screenwise.snapshot} the reload state.
+ * {@code screenwise.snapshot} the reload state: when the snapshot was loaded, when the source was
+ * last checked and how long the last reload took. The failure class behind a DEGRADED state is in
+ * the health endpoint only, whose details are not public.
  */
 @Component
 class SnapshotInfoContributor implements InfoContributor {
@@ -40,6 +42,10 @@ class SnapshotInfoContributor implements InfoContributor {
                                 "state",
                                 status.state().name(),
                                 "loadedAt",
-                                status.loadedAt().toString())));
+                                status.loadedAt().toString(),
+                                "lastCheckedAt",
+                                status.lastCheckedAt().toString(),
+                                "lastReloadDurationMillis",
+                                status.lastReloadDuration().toMillis())));
     }
 }

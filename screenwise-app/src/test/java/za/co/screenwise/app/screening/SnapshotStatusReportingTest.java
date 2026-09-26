@@ -2,6 +2,7 @@ package za.co.screenwise.app.screening;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -36,7 +37,7 @@ class SnapshotStatusReportingTest {
         }
     };
 
-    private final SnapshotReloader reloader = SnapshotReloader.loadInitial(source, CLOCK);
+    private final SnapshotReloader reloader = SnapshotReloader.loadInitial(source, CLOCK, new SimpleMeterRegistry());
 
     @Test
     void healthIsUpWithTheServedVersions() {
@@ -64,7 +65,9 @@ class SnapshotStatusReportingTest {
     }
 
     @Test
-    void infoCarriesLexiconModelAndPolicyVersions() {
+    void infoCarriesLexiconModelAndPolicyVersionsAndTheReloadTimesButNoFailureClass() {
+        failVersion = true;
+        reloader.reloadIfChanged();
         Info.Builder builder = new Info.Builder();
 
         new SnapshotInfoContributor(reloader).contribute(builder);
@@ -76,6 +79,10 @@ class SnapshotStatusReportingTest {
                                 "versions",
                                 Map.of("lexicon", 2L, "model", "none", "policy", Map.of("default", 1L)),
                                 "snapshot",
-                                Map.of("state", "CURRENT", "loadedAt", "2026-09-25T10:00:00Z")));
+                                Map.of(
+                                        "state", "DEGRADED",
+                                        "loadedAt", "2026-09-25T10:00:00Z",
+                                        "lastCheckedAt", "2026-09-25T10:00:00Z",
+                                        "lastReloadDurationMillis", 0L)));
     }
 }

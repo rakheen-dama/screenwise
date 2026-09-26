@@ -1,5 +1,6 @@
 package za.co.screenwise.app.screening;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -18,9 +19,9 @@ class EngineConfiguration {
     // The e2e guard runs before the seed can write anything, whatever order beans are created in.
     @Bean
     @DependsOn("testProfileGuard")
-    SnapshotReloader snapshotReloader(SeedImport seed, SnapshotSource source, Clock clock) {
+    SnapshotReloader snapshotReloader(SeedImport seed, SnapshotSource source, Clock clock, MeterRegistry meters) {
         seed.runIfConfigured();
-        return SnapshotReloader.loadInitial(source, clock);
+        return SnapshotReloader.loadInitial(source, clock, meters);
     }
 
     @Bean

@@ -5,6 +5,8 @@ import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
@@ -21,11 +23,15 @@ import za.co.screenwise.app.lexicon.SnapshotSource;
 class SnapshotRefreshTest {
 
     private final VersionedSource source = new VersionedSource();
-    private final SnapshotReloader reloader =
-            SnapshotReloader.loadInitial(source, Clock.fixed(Instant.parse("2026-09-25T10:00:00Z"), ZoneOffset.UTC));
+    private final MeterRegistry meters = new SimpleMeterRegistry();
+    private final SnapshotReloader reloader = SnapshotReloader.loadInitial(
+            source, Clock.fixed(Instant.parse("2026-09-25T10:00:00Z"), ZoneOffset.UTC), meters);
     private final DataSource unreachable = mock(DataSource.class);
     private final SnapshotRefresh refresh = new SnapshotRefresh(
-            reloader, new SnapshotProperties(Duration.ofMillis(20), Duration.ofMillis(20)), unreachable);
+            reloader,
+            new SnapshotProperties(Duration.ofMillis(20), Duration.ofMillis(20), Duration.ofMillis(40)),
+            unreachable,
+            meters);
 
     SnapshotRefreshTest() throws SQLException {
         when(unreachable.getConnection()).thenThrow(new SQLException("connection refused"));
@@ -46,6 +52,16 @@ class SnapshotRefreshTest {
         await().atMost(Duration.ofSeconds(5))
                 .untilAsserted(() ->
                         assertThat(reloader.engine().current().lexiconVersion()).isEqualTo(5));
+    }
+
+    @Test
+    void theListenerKeepsReconnectingWithBackoffWhileTheDatabaseIsAway() {
+        refresh.start();
+
+        await().atMost(Duration.ofSeconds(5))
+                .untilAsserted(() -> assertThat(meters.counter("screenwise.snapshot.listener.reconnects")
+                                .count())
+                        .isGreaterThanOrEqualTo(3.0));
     }
 
     @Test

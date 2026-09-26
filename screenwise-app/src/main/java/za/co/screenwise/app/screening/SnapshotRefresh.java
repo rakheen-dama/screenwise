@@ -1,33 +1,67 @@
 package za.co.screenwise.app.screening;
 
+import io.micrometer.core.instrument.MeterRegistry;
+import java.security.SecureRandom;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.sql.DataSource;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceProperties;
 import org.springframework.context.SmartLifecycle;
+import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 import org.springframework.stereotype.Component;
 
 /**
  * Runs every snapshot reload on one background thread, never a request thread: on each version
  * notification, and on a fixed poll as the fallback for notifications missed while the listener
- * was disconnected.
+ * was disconnected. A check requested while one is already queued is dropped: the queued one will
+ * see the same version, so nothing is lost and a database outage cannot pile up checks.
+ *
+ * <p>The listener connects outside the pool, through a plain driver data source built from the same
+ * properties: a pooled connection held for life would be invisible to the pool's lifetime rules and
+ * would wait the pool's connection timeout on every reconnect.
  */
 @Component
 class SnapshotRefresh implements SmartLifecycle {
 
     private final SnapshotReloader reloader;
     private final SnapshotProperties properties;
-    private final DataSource dataSource;
+    private final DataSource listenerDataSource;
+    private final MeterRegistry meters;
+    private final AtomicBoolean checkQueued = new AtomicBoolean();
     private @Nullable ScheduledExecutorService executor;
     private @Nullable VersionListener listener;
     private @Nullable ScheduledFuture<?> poller;
 
-    SnapshotRefresh(SnapshotReloader reloader, SnapshotProperties properties, DataSource dataSource) {
+    @Autowired
+    SnapshotRefresh(
+            SnapshotReloader reloader,
+            SnapshotProperties properties,
+            DataSourceProperties dataSourceProperties,
+            MeterRegistry meters) {
+        this(reloader, properties, unpooled(dataSourceProperties), meters);
+    }
+
+    SnapshotRefresh(
+            SnapshotReloader reloader,
+            SnapshotProperties properties,
+            DataSource listenerDataSource,
+            MeterRegistry meters) {
         this.reloader = reloader;
         this.properties = properties;
-        this.dataSource = dataSource;
+        this.listenerDataSource = listenerDataSource;
+        this.meters = meters;
+    }
+
+    private static DataSource unpooled(DataSourceProperties properties) {
+        return properties
+                .initializeDataSourceBuilder()
+                .type(SimpleDriverDataSource.class)
+                .build();
     }
 
     @Override
@@ -36,11 +70,21 @@ class SnapshotRefresh implements SmartLifecycle {
                 Thread.ofPlatform().name("snapshot-reload").daemon().factory());
         long poll = properties.pollInterval().toMillis();
         poller = reloads.scheduleWithFixedDelay(reloader::reloadIfChanged, poll, poll, TimeUnit.MILLISECONDS);
+        Backoff backoff = new Backoff(properties.reconnectDelay(), properties.reconnectMaxDelay(), new SecureRandom());
         VersionListener versions = new VersionListener(
-                dataSource, properties.reconnectDelay(), () -> reloads.execute(reloader::reloadIfChanged));
+                listenerDataSource, backoff, properties.pollInterval(), () -> queueCheck(reloads), meters);
         versions.start();
         executor = reloads;
         listener = versions;
+    }
+
+    private void queueCheck(ScheduledExecutorService reloads) {
+        if (checkQueued.compareAndSet(false, true)) {
+            reloads.execute(() -> {
+                checkQueued.set(false);
+                reloader.reloadIfChanged();
+            });
+        }
     }
 
     @Override
