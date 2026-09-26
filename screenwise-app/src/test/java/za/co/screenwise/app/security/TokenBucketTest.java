@@ -71,6 +71,16 @@ class TokenBucketTest {
     }
 
     @Test
+    void aBucketIsFullAgainOnceItHasRefilledToCapacity() {
+        var bucket = new TokenBucket(new TokenBucket.Limit(2, 1), T0);
+        assertThat(bucket.isFull(T0)).isTrue();
+        bucket.take(T0);
+
+        assertThat(bucket.isFull(T0 + SECOND / 2)).isFalse();
+        assertThat(bucket.isFull(T0 + SECOND)).isTrue();
+    }
+
+    @Test
     void retryAfterIsWholeSecondsRoundedUpAndAtLeastOne() {
         assertThat(TokenBucket.retryAfterSeconds(1)).isEqualTo(1);
         assertThat(TokenBucket.retryAfterSeconds(SECOND)).isEqualTo(1);

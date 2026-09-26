@@ -56,6 +56,12 @@ final class TokenBucket {
         return (long) Math.ceil((1 - tokens) / limit.perSecond() * NANOS_PER_SECOND);
     }
 
+    /** Whether the bucket has refilled to capacity by {@code now}: then it holds no state worth keeping. */
+    synchronized boolean isFull(long now) {
+        double elapsedSeconds = Math.max(0, now - updated) / NANOS_PER_SECOND;
+        return tokens + elapsedSeconds * limit.perSecond() >= limit.capacity();
+    }
+
     /** A wait for the {@code Retry-After} header: whole seconds, rounded up, at least one. */
     static long retryAfterSeconds(long waitNanos) {
         return Math.max(1, (long) Math.ceil(waitNanos / NANOS_PER_SECOND));
