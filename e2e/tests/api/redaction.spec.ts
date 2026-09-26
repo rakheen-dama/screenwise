@@ -11,11 +11,8 @@ const asA = { Authorization: `Bearer ${CLIENTS.a.token}` };
 
 /** Letters only: a digit would be leet-folded, and the marker must stay unknown so the text is REVIEW. */
 function marker(): string {
-  let suffix = "";
-  for (let i = 0; i < 10; i++) {
-    suffix += String.fromCharCode(97 + randomInt(26));
-  }
-  return `zzmark${suffix}`;
+  const suffix = Array.from({ length: 10 }, () => String.fromCharCode(97 + randomInt(26)));
+  return `zzmark${suffix.join("")}`;
 }
 
 /** Everything the app container has written, stdout and stderr. */

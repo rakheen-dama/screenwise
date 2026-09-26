@@ -39,8 +39,11 @@ class MetricsCatalogTest {
      * Tag keys whose values come from enums or fixed strings. A new key belongs here only when its
      * values cannot come from a request: never text, terms, profile names or client ids.
      */
-    static final Set<String> ALLOWED_TAG_KEYS =
+    private static final Set<String> ALLOWED_TAG_KEYS =
             Set.of("category", "reason", "stage", "target_group", "text_type", "verdict");
+
+    /** An enum constant or a fixed identifier; no spaces or punctuation that text would bring. */
+    private static final Pattern TAG_VALUE = Pattern.compile("[A-Za-z][A-Za-z0-9_]{0,63}");
 
     /**
      * Classes that register meters, each built by its feature's {@code *Meters} test helper, and
@@ -65,13 +68,18 @@ class MetricsCatalogTest {
         return meters;
     }
 
-    /** Each tag key outside {@link #ALLOWED_TAG_KEYS}, as {@code meter: key}. */
+    /**
+     * Each tag key outside {@link #ALLOWED_TAG_KEYS}, as {@code meter: key}, and each value that is
+     * not an identifier, as {@code meter: key=<value>} (the value itself is never printed).
+     */
     static List<String> tagsOffTheAllowList(MeterRegistry meters) {
         List<String> offList = new ArrayList<>();
         for (Meter meter : meters.getMeters()) {
             for (Tag tag : meter.getId().getTags()) {
                 if (!ALLOWED_TAG_KEYS.contains(tag.getKey())) {
                     offList.add(meter.getId().getName() + ": " + tag.getKey());
+                } else if (!TAG_VALUE.matcher(tag.getValue()).matches()) {
+                    offList.add(meter.getId().getName() + ": " + tag.getKey() + "=<value>");
                 }
             }
         }
@@ -124,6 +132,14 @@ class MetricsCatalogTest {
         meters.counter("screenwise.fixture.leaky", "text", "zzmarker plonk");
 
         assertThat(tagsOffTheAllowList(meters)).containsExactly("screenwise.fixture.leaky: text");
+    }
+
+    @Test
+    void anAllowedKeyCarryingFreeTextFailsToo() {
+        MeterRegistry meters = appMeters();
+        meters.counter("screenwise.fixture.leaky", "reason", "zzmarker plonk");
+
+        assertThat(tagsOffTheAllowList(meters)).containsExactly("screenwise.fixture.leaky: reason=<value>");
     }
 
     @Test
