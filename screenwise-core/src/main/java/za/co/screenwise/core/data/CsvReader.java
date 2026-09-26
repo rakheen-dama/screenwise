@@ -15,6 +15,12 @@ import java.util.List;
  */
 final class CsvReader {
 
+    /**
+     * Longest field accepted, in UTF-16 units. Generous for any curated column (notes and legal bases
+     * included); an operator-supplied file with a runaway field fails instead of filling memory.
+     */
+    static final int MAX_FIELD_LENGTH = 4096;
+
     private static final int NONE = -2;
 
     private final Reader in;
@@ -103,7 +109,7 @@ final class CsvReader {
             } else {
                 // Per UTF-16 unit is safe: both halves of a surrogate pair pass through in order, and every decision
                 // here is on ASCII delimiters, which never occur inside a pair.
-                field.append((char) c);
+                append(field, c, line);
             }
             c = next();
         }
@@ -126,8 +132,15 @@ final class CsvReader {
             } else if (c == '\n') {
                 current++;
             }
-            field.append((char) c);
+            append(field, c, rowStart);
         }
+    }
+
+    private static void append(StringBuilder field, int c, int line) throws SyntaxException {
+        if (field.length() == MAX_FIELD_LENGTH) {
+            throw new SyntaxException(line, "field longer than " + MAX_FIELD_LENGTH + " characters");
+        }
+        field.append((char) c);
     }
 
     /** Next character with CRLF and lone CR turned into LF, or -1 at the end. */
