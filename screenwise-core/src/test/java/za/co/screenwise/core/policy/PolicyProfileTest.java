@@ -177,11 +177,17 @@ class PolicyProfileTest {
         }
 
         @Test
-        void aNameFromAnyOtherSourceIsNotRuleOnesAndRuleFourIgnoresIt() {
+        void aNameFromAnyOtherSourceIsIgnoredByEveryRule() {
             Signal fromLexicon = signal(SignalSource.LEXICON, Category.RESTRICTED_NAME, Severity.HIGH, 1.0);
             Signal fromModel = signal(SignalSource.MODEL, Category.RESTRICTED_NAME, Severity.HIGH, 1.0);
+            Signal fromPast = signal(SignalSource.PAST_DECISION, Category.RESTRICTED_NAME, Severity.NONE, 1.0);
 
             assertThat(decide(FULL, fromLexicon, fromModel).verdict()).isEqualTo(Verdict.ALLOW);
+            // A model is never confident about a name, so rule 5 still applies at low coverage.
+            assertThat(decide(NONE, fromModel))
+                    .isEqualTo(new PolicyDecision(Verdict.REVIEW, 0.0, List.of(ReasonCode.UNCERTAIN)));
+            assertThat(decide(NONE, fromPast))
+                    .isEqualTo(new PolicyDecision(Verdict.REVIEW, 0.0, List.of(ReasonCode.UNCERTAIN)));
         }
     }
 
@@ -215,6 +221,18 @@ class PolicyProfileTest {
             PolicyDecision decision = decide(NONE, pastDecision(Severity.NONE), lexicon(Severity.HIGH));
 
             assertThat(decision).isEqualTo(new PolicyDecision(Verdict.ALLOW, 1.0, List.of(ReasonCode.PAST_DECISION)));
+        }
+
+        @Test
+        void aPastAllowOutranksTheReviewBandAsWellAsTheBlockBand() {
+            assertThat(decide(FULL, pastDecision(Severity.NONE), lexicon(Severity.MEDIUM)))
+                    .isEqualTo(new PolicyDecision(Verdict.ALLOW, 1.0, List.of(ReasonCode.PAST_DECISION)));
+        }
+
+        @Test
+        void aPastAllowOverriddenByRuleOneStillKeepsRuleFourOut() {
+            assertThat(decide(FULL, pastDecision(Severity.NONE), RESTRICTED, lexicon(Severity.HIGH)))
+                    .isEqualTo(new PolicyDecision(Verdict.BLOCK, 1.0, List.of(ReasonCode.RESTRICTED_NAME)));
         }
 
         @Test

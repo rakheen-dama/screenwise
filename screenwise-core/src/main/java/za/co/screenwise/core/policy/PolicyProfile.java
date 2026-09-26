@@ -13,6 +13,7 @@ import za.co.screenwise.core.engine.Checks;
 import za.co.screenwise.core.engine.EvidenceRef;
 import za.co.screenwise.core.engine.ReasonCode;
 import za.co.screenwise.core.engine.Signal;
+import za.co.screenwise.core.engine.SignalSource;
 import za.co.screenwise.core.engine.Verdict;
 import za.co.screenwise.core.taxonomy.Category;
 import za.co.screenwise.core.taxonomy.Severity;
@@ -20,8 +21,9 @@ import za.co.screenwise.core.taxonomy.Severity;
 /**
  * Versioned configuration that turns signals into a verdict (docs/design/09-policy-profiles.md,
  * ADR 0002). Rules are evaluated in order; the strictest verdict wins, and every rule that reached
- * that verdict adds its reason code. Immutable; {@link #decide} is pure and allocates only the
- * decision it returns.
+ * that verdict adds its reason code. Immutable; {@link #decide} is pure, runs on locals and
+ * allocates a handful of small objects: the decision, its code list and, only when an owner claim is
+ * honoured, one list of skipped hits.
  *
  * <ol>
  *   <li>A restricted-name signal blocks ({@link ReasonCode#RESTRICTED_NAME}), unless the request
@@ -86,6 +88,7 @@ public record PolicyProfile(
             throw new IllegalArgumentException("version must be at least 1");
         }
         Objects.requireNonNull(rules, "rules");
+        Objects.requireNonNull(verifiedOwners, "verifiedOwners");
         if (rules.containsKey(Category.RESTRICTED_NAME)) {
             throw new IllegalArgumentException(
                     "category RESTRICTED_NAME takes no thresholds: rule 1 decides restricted names");
@@ -117,7 +120,7 @@ public record PolicyProfile(
      * Placeholder thresholds; T-043 stores it as data.
      */
     public static PolicyProfile defaultProfile() {
-        return builtIn(
+        return fromTable(
                 "default",
                 SeverityThresholds.of(PASS, REVIEW, BLOCK, BLOCK),
                 SeverityThresholds.of(REVIEW, BLOCK, BLOCK, BLOCK),
@@ -129,7 +132,7 @@ public record PolicyProfile(
      * review below 80% coverage. Placeholder thresholds.
      */
     public static PolicyProfile strictProfile() {
-        return builtIn("strict", SeverityThresholds.all(BLOCK), SeverityThresholds.all(BLOCK), 0.8);
+        return fromTable("strict", SeverityThresholds.all(BLOCK), SeverityThresholds.all(BLOCK), 0.8);
     }
 
     /**
@@ -137,7 +140,7 @@ public record PolicyProfile(
      * HATE_SPEECH blocked at HIGH and above, review below 40% coverage. Placeholder thresholds.
      */
     public static PolicyProfile lenientProfile() {
-        return builtIn(
+        return fromTable(
                 "lenient",
                 SeverityThresholds.of(PASS, PASS, REVIEW, BLOCK),
                 SeverityThresholds.of(PASS, REVIEW, BLOCK, BLOCK),
@@ -149,7 +152,7 @@ public record PolicyProfile(
         return List.of(defaultProfile(), strictProfile(), lenientProfile());
     }
 
-    private static PolicyProfile builtIn(
+    private static PolicyProfile fromTable(
             String name, SeverityThresholds profanityLike, SeverityThresholds hateSpeechLike, double minimumCoverage) {
         Builder builder = builder(name, 1).uncertainty(new Uncertainty(minimumCoverage, MODEL_CONFIDENCE));
         for (Category category : Category.values()) {
@@ -172,10 +175,14 @@ public record PolicyProfile(
         double ruleBlockScore = 0.0;
         double thresholdBlockScore = 0.0;
         double pastAllowScore = 0.0;
-        double grasp = input.coverage().ratio();
+        double coverage = input.coverage().ratio();
+        double grasp = coverage;
         List<EvidenceRef> claimed = List.of();
 
         for (Signal signal : input.signals()) {
+            if (signal.category() == Category.RESTRICTED_NAME && signal.source() != SignalSource.RESTRICTED_NAME) {
+                continue; // Only the restricted-name list decides names; no model or exemplar has a say.
+            }
             double score = signal.score();
             boolean decidedByAnEarlierRule = switch (signal.source()) {
                 case RESTRICTED_NAME -> {
@@ -231,7 +238,8 @@ public record PolicyProfile(
             }
         }
 
-        // Rule 3 pre-empts rules 4 and 5 when a human allowed the text, unless another exact match blocked it.
+        // Rule 3 pre-empts rules 4 and 5 when a human allowed the text, unless another exact match blocked it. That
+        // holds even when rule 1 or 2 then blocks: rule 4 was never reached, so it adds no code and no score.
         boolean followsPastAllow = pastAllow && !pastBlock;
         EnumSet<ReasonCode> codes = EnumSet.noneOf(ReasonCode.class);
         if (restricted) {
@@ -257,17 +265,14 @@ public record PolicyProfile(
         if (thresholdReview) {
             codes.add(ReasonCode.CATEGORY_THRESHOLD);
         }
-        if (input.coverage().ratio() < uncertainty.minimumCoverage() && !modelConfident) {
+        if (coverage < uncertainty.minimumCoverage() && !modelConfident) {
             codes.add(ReasonCode.UNCERTAIN);
         }
         return new PolicyDecision(codes.isEmpty() ? Verdict.ALLOW : Verdict.REVIEW, grasp, List.copyOf(codes), claimed);
     }
 
-    /** Rule 4 for one signal; a name from any source but the restricted-name list is ignored. */
+    /** Rule 4 for one signal, never in the RESTRICTED_NAME category (the loop skips those). */
     private Verdict thresholdVerdict(Signal signal) {
-        if (signal.category() == Category.RESTRICTED_NAME) {
-            return Verdict.ALLOW;
-        }
         SeverityThresholds thresholds = rules.get(signal.category());
         // Every category but RESTRICTED_NAME has thresholds; the constructor guarantees it.
         return Objects.requireNonNull(thresholds).at(signal.severity()).verdictFor(signal.score());
@@ -293,11 +298,13 @@ public record PolicyProfile(
             return this;
         }
 
+        /** Rule 5's parameters; required. */
         public Builder uncertainty(Uncertainty uncertainty) {
             this.uncertainty = Objects.requireNonNull(uncertainty, "uncertainty");
             return this;
         }
 
+        /** Restricted-name ids a client may claim ownership of; empty by default. */
         public Builder verifiedOwners(Set<String> verifiedOwners) {
             this.verifiedOwners = Set.copyOf(verifiedOwners);
             return this;

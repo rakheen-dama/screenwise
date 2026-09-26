@@ -23,9 +23,9 @@ public record PolicyInput(List<Signal> signals, Coverage coverage, Set<String> v
      * @throws IllegalArgumentException if a claim is blank
      */
     public PolicyInput {
-        signals = List.copyOf(signals);
+        signals = List.copyOf(Objects.requireNonNull(signals, "signals"));
         Objects.requireNonNull(coverage, "coverage");
-        verifiedOwnerClaims = Set.copyOf(verifiedOwnerClaims);
+        verifiedOwnerClaims = Set.copyOf(Objects.requireNonNull(verifiedOwnerClaims, "verifiedOwnerClaims"));
         for (String claim : verifiedOwnerClaims) {
             if (claim.isBlank()) {
                 throw new IllegalArgumentException("verifiedOwnerClaims must not contain a blank id");

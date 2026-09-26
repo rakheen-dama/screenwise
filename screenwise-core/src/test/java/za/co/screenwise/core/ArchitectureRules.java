@@ -86,7 +86,9 @@ final class ArchitectureRules {
         return slices().matching(root + ".(*)..").should().beFreeOfCycles();
     }
 
-    // ADR 0002: stages produce signals; only the policy package turns them into a verdict.
+    // ADR 0002: stages produce signals; only the policy package turns them into a verdict. Only the stage packages
+    // are parameterised by root: the fixture test points them at archfixture.stages and relies on the real Verdict
+    // and policy names staying hardcoded here.
     static final ArchRule STAGES_NEVER_DEPEND_ON_VERDICTS = stagesNeverDependOnVerdicts("za.co.screenwise.core");
 
     static ArchRule stagesNeverDependOnVerdicts(String root) {

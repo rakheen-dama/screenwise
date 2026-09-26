@@ -33,9 +33,9 @@ public record PolicyDecision(
         confidence = Checks.unitInterval(confidence, "confidence");
         // Declaration order of ReasonCode is rule order, so an EnumSet sorts and deduplicates in one step.
         var distinct = EnumSet.noneOf(ReasonCode.class);
-        distinct.addAll(reasonCodes);
+        distinct.addAll(Objects.requireNonNull(reasonCodes, "reasonCodes"));
         reasonCodes = List.copyOf(distinct);
-        claimedRestrictedNames = List.copyOf(claimedRestrictedNames);
+        claimedRestrictedNames = List.copyOf(Objects.requireNonNull(claimedRestrictedNames, "claimedRestrictedNames"));
         if (verdict != Verdict.ALLOW && reasonCodes.isEmpty()) {
             throw new IllegalArgumentException(verdict + " requires at least one reason code");
         }
