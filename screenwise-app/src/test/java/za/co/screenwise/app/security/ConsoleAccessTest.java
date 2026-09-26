@@ -19,7 +19,8 @@ class ConsoleAccessTest {
     private static final Authentication ANONYMOUS = new AnonymousAuthenticationToken(
             "key", "anonymousUser", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS"));
     private static final Authentication REVIEWER = user("reviewer", "ROLE_reviewer");
-    private static final Authentication EDITOR = user("editor", "ROLE_lexicon_editor", "ROLE_approver");
+    private static final Authentication EDITOR = user("editor", "ROLE_lexicon_editor");
+    private static final Authentication APPROVER = user("approver", "ROLE_approver");
 
     private final ConsoleAccess access = new ConsoleAccess();
 
@@ -72,10 +73,29 @@ class ConsoleAccessTest {
     }
 
     @Test
-    void anEditorWorksTheLexiconButNotTheQueue() {
+    void anEditorWorksTheLexiconButNotTheQueueOrTheDrafts() {
         assertThat(allowed("/admin/lexicon/new", EDITOR)).isTrue();
         assertThat(allowed("/admin/lexicon", EDITOR)).isTrue();
         assertThat(allowed("/admin/queue", EDITOR)).isFalse();
+        // Two-person rule: an editor cannot reach the activation page or its actions.
+        assertThat(allowed("/admin/lexicon/drafts", EDITOR)).isFalse();
+        assertThat(allowed("POST", "/admin/lexicon/drafts/LEX-en-0001/activate", EDITOR))
+                .isFalse();
+        assertThat(allowed("POST", "/admin/lexicon/drafts/LEX-en-0001/reject", EDITOR))
+                .isFalse();
+    }
+
+    @Test
+    void anApproverWorksTheDraftsAndNothingElseOfTheLexicon() {
+        assertThat(allowed("/admin/lexicon/drafts", APPROVER)).isTrue();
+        assertThat(allowed("POST", "/admin/lexicon/drafts/LEX-en-0001/activate", APPROVER))
+                .isTrue();
+        assertThat(allowed("POST", "/admin/lexicon/drafts/LEX-en-0001/reject", APPROVER))
+                .isTrue();
+        assertThat(allowed("/admin/lexicon", APPROVER)).isFalse();
+        assertThat(allowed("/admin/lexicon/new", APPROVER)).isFalse();
+        assertThat(allowed("POST", "/admin/lexicon", APPROVER)).isFalse();
+        assertThat(allowed("/admin/queue", APPROVER)).isFalse();
     }
 
     @ParameterizedTest
@@ -109,6 +129,8 @@ class ConsoleAccessTest {
         assertThat(allowed("/admin/%71ueue", REVIEWER)).isTrue();
         assertThat(allowed("/admin/%71ueue", EDITOR)).isFalse();
         assertThat(allowed("/admin/lexicon/%6Eew", REVIEWER)).isFalse();
+        assertThat(allowed("/admin/lexicon/%64rafts", EDITOR)).isFalse();
+        assertThat(allowed("/admin/lexicon/%64rafts", APPROVER)).isTrue();
     }
 
     @Test
@@ -124,6 +146,8 @@ class ConsoleAccessTest {
                 .isEqualTo(new ConsoleAccess.Requirement.Role("reviewer"));
         assertThat(ConsoleAccess.requirement("/admin/lexicon"))
                 .isEqualTo(new ConsoleAccess.Requirement.Role("lexicon_editor"));
+        assertThat(ConsoleAccess.requirement("/admin/lexicon/drafts/LEX-en-0001/activate"))
+                .isEqualTo(new ConsoleAccess.Requirement.Role("approver"));
         assertThat(List.of(ConsoleAccess.requirement("/nowhere")))
                 .containsExactly(new ConsoleAccess.Requirement.Nobody());
     }

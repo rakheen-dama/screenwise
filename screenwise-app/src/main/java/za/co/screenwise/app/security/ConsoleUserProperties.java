@@ -21,6 +21,10 @@ record ConsoleUserProperties(@DefaultValue List<User> users) {
     /** The console roles of docs/standards/security.md. */
     static final Set<String> ROLES = Set.of("reviewer", "lexicon_editor", "legal_editor", "approver", "auditor");
 
+    // Names the data path writes as an actor (lexicon_version.created_by), so no operator can be
+    // mistaken for the seed import or a migration in the version history and the audit log.
+    static final Set<String> RESERVED_USERNAMES = Set.of("seed", "migration");
+
     ConsoleUserProperties {
         users = List.copyOf(users);
         Set<String> names = new HashSet<>();
@@ -47,6 +51,9 @@ record ConsoleUserProperties(@DefaultValue List<User> users) {
             roles = List.copyOf(roles);
             if (username.isBlank()) {
                 throw new IllegalArgumentException("screenwise.console.users[].username must not be blank");
+            }
+            if (RESERVED_USERNAMES.contains(username)) {
+                throw new IllegalArgumentException("console username " + username + " is reserved for the data path");
             }
             // Messages name the user, never the password.
             if (!password.startsWith("{") || password.indexOf('}') < 2) {

@@ -5,7 +5,7 @@
 <header th:replace="~{admin/fragments :: nav}"></header>
 <main class="narrow">
   <h1>Add a term</h1>
-  <p>Where one-step activation is switched on, the term goes live at once and takes effect within seconds. Two-person approval arrives with T-042.</p>
+  <p>The term is saved as a draft. Someone else, with the approver role, makes it live; screening picks it up within seconds of that.</p>
   <p th:if="${error}" th:text="${error}" class="error" data-testid="form-error">error</p>
   <form th:action="@{/admin/lexicon}" method="post">
     <label for="term">Term</label>
@@ -27,7 +27,7 @@
     </select>
     <label for="languages">Languages</label>
     <input id="languages" name="languages" th:value="${form.languages}" placeholder="en, zu" required>
-    <button type="submit">Save and activate</button>
+    <button type="submit">Save as draft</button>
   </form>
 </main>
 </body>

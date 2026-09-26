@@ -57,24 +57,97 @@ test.describe("admin console", () => {
     });
   });
 
-  test("editor adds a term and the API blocks it with a higher lexicon version, no restart", async ({ page, request }) => {
+  /** Fills the add form and returns the new draft's id from the confirmation. */
+  async function draft(page: Page, term: string): Promise<string> {
+    await page.goto("/admin/lexicon/new");
+    await page.getByLabel("Term").fill(term);
+    await page.getByLabel("Category").selectOption("PROFANITY");
+    await page.getByLabel("Severity").selectOption("HIGH");
+    await page.getByLabel("Languages").fill("en");
+    await page.getByRole("button", { name: "Save as draft" }).click();
+    const added = page.getByTestId("lexicon-added");
+    await expect(added).toBeVisible();
+    const id = (await added.locator("span").first().textContent())?.trim() ?? "";
+    expect(id).toMatch(/^LEX-en-\d+$/);
+    await expect(page.getByTestId(`lexicon-entry-${id}`).getByTestId("lexicon-status")).toHaveText("DRAFT");
+    return id;
+  }
+
+  /** A signed-in POST that carries the CSRF token, so a 403 can only come from the route rule. */
+  async function postWithCsrf(page: Page, path: string) {
+    const token = await page.locator("meta[name=_csrf]").getAttribute("content");
+    const header = await page.locator("meta[name=_csrf_header]").getAttribute("content");
+    return page.request.post(path, { headers: { [header!]: token! }, maxRedirects: 0 });
+  }
+
+  test("editor drafts a term the API still allows; an approver activates it and the API blocks it under a higher lexicon version, no restart", async ({ page, request }) => {
     const before = await (await screen(request, "zznewterm gathering")).json();
     expect(before.verdict).not.toBe("BLOCK");
 
     await login(page, "editor");
-    await page.goto("/admin/lexicon/new");
-    await page.getByLabel("Term").fill("zznewterm");
-    await page.getByLabel("Category").selectOption("PROFANITY");
-    await page.getByLabel("Severity").selectOption("HIGH");
-    await page.getByLabel("Languages").fill("en");
-    await page.getByRole("button", { name: "Save and activate" }).click();
-    await expect(page.getByText("Lexicon version")).toBeVisible();
+    const id = await draft(page, "zznewterm");
+
+    // A draft changes nothing: same version, same verdict.
+    const drafted = await (await screen(request, "zznewterm gathering")).json();
+    expect(drafted.verdict).not.toBe("BLOCK");
+    expect(drafted.versions.lexicon).toBe(before.versions.lexicon);
+    // The editor cannot reach the approver's page or its actions, token or not.
+    await page.goto("/admin/lexicon");
+    const activateAsEditor = await postWithCsrf(page, `/admin/lexicon/drafts/${id}/activate`);
+    expect(activateAsEditor.status()).toBe(403);
+    const draftsAsEditor = await page.goto("/admin/lexicon/drafts");
+    expect(draftsAsEditor?.status()).toBe(403);
+
+    await login(page, "approver");
+    await page.goto("/admin/lexicon/drafts");
+    const row = page.getByTestId(`draft-${id}`);
+    await expect(row.getByTestId("draft-creator")).toHaveText("editor");
+    await row.getByRole("button", { name: "Activate" }).click();
+    await expect(page.getByTestId("draft-activated")).toBeVisible();
+    await expect(page.getByTestId(`draft-${id}`)).toHaveCount(0);
 
     await expect
       .poll(async () => (await (await screen(request, "zznewterm gathering")).json()).verdict, { timeout: 10_000 })
       .toBe("BLOCK");
     const after = await (await screen(request, "zznewterm gathering")).json();
     expect(after.versions.lexicon).toBeGreaterThan(before.versions.lexicon);
+
+    await onProfTestDb(() => {
+      expect(sql(`select status || '/' || created_by from lexicon_entry where id = '${id}'`)).toBe("ACTIVE/editor");
+      expect(sql(`select created_by || '/' || approved_by from lexicon_version where version = ${after.versions.lexicon}`)).toBe(
+        "editor/approver",
+      );
+      expect(sql(`select string_agg(actor || ':' || action, ',' order by id) from audit_log where entity = 'lexicon_entry:${id}'`)).toBe(
+        "editor:lexicon.create,approver:lexicon.activate",
+      );
+    });
+  });
+
+  test("an approver is refused their own draft, and a rejected draft is retired without a version", async ({ page, request }) => {
+    const before = await (await screen(request, FIXTURE.benign)).json();
+    await login(page, "approver");
+    const id = await draft(page, "zzowndraft");
+
+    await page.goto("/admin/lexicon/drafts");
+    await page.getByTestId(`draft-${id}`).getByRole("button", { name: "Activate" }).click();
+    await expect(page.getByTestId("drafts-error")).toHaveText("A draft must be activated by someone other than the person who added it.");
+    await expect(page.getByTestId(`draft-${id}`)).toBeVisible();
+    await onProfTestDb(() => {
+      expect(sql(`select status from lexicon_entry where id = '${id}'`)).toBe("DRAFT");
+    });
+
+    // Rejecting is not activation, so the creator may do it.
+    await page.getByTestId(`draft-${id}`).getByRole("button", { name: "Reject" }).click();
+    await expect(page.getByTestId("draft-rejected")).toBeVisible();
+    await expect(page.getByTestId(`draft-${id}`)).toHaveCount(0);
+    const after = await (await screen(request, FIXTURE.benign)).json();
+    expect(after.versions.lexicon).toBe(before.versions.lexicon);
+    await onProfTestDb(() => {
+      expect(sql(`select status from lexicon_entry where id = '${id}'`)).toBe("RETIRED");
+      expect(sql(`select string_agg(actor || ':' || action, ',' order by id) from audit_log where entity = 'lexicon_entry:${id}'`)).toBe(
+        "approver:lexicon.create,approver:lexicon.reject",
+      );
+    });
   });
 
   test("reviewer cannot open the lexicon editor", async ({ page }) => {
@@ -148,6 +221,13 @@ test.describe("admin console CSRF", () => {
     expect(add.status()).toBe(403);
     await page.goto("/admin/lexicon");
     await expect(page.getByText("zzcsrfterm")).toHaveCount(0);
+
+    await login(page, "approver");
+    // The id need not exist: without the token the answer is 403 from CSRF; with it, it would be 409.
+    for (const action of ["activate", "reject"]) {
+      const res = await page.request.post(`/admin/lexicon/drafts/LEX-zz-0001/${action}`, { maxRedirects: 0 });
+      expect(res.status(), action).toBe(403);
+    }
   });
 
   test("the login form itself needs its CSRF token", async ({ page }) => {

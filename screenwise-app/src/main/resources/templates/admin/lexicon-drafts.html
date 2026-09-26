@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{admin/fragments :: head('Lexicon drafts')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main>
+  <h1>Lexicon drafts</h1>
+  <p th:if="${activated}" class="notice" data-testid="draft-activated">
+    Activated <span th:text="${activated.id}">LEX-en-0001</span>.
+    Lexicon version <span th:text="${activated.version}">2</span> is live; screening picks it up within seconds.
+  </p>
+  <p th:if="${rejected}" class="notice" data-testid="draft-rejected">
+    Rejected <span th:text="${rejected}">LEX-en-0001</span>. It stays on the list as retired so its id is not reused.
+  </p>
+  <p th:if="${error}" th:text="${error}" class="error" data-testid="drafts-error">error</p>
+  <p class="hint">A draft must be activated by someone other than the person who added it. Severe terms are blurred; click one to read it.</p>
+  <table>
+    <thead><tr><th>Id</th><th>Term</th><th>Category</th><th>Severity</th><th>Added by</th><th>Decision</th></tr></thead>
+    <tbody>
+      <tr th:each="entry : ${drafts}" th:attr="data-testid=|draft-${entry.id}|">
+        <td th:text="${entry.id}">id</td>
+        <td><span th:text="${entry.term}" th:classappend="${entry.severe} ? 'severe'" data-testid="lexicon-term">term</span></td>
+        <td th:text="${entry.category}">category</td>
+        <td th:text="${entry.severity}">severity</td>
+        <td th:text="${entry.createdBy ?: 'seed'}" data-testid="draft-creator">editor</td>
+        <td class="actions">
+          <form th:action="@{/admin/lexicon/drafts/{id}/activate(id=${entry.id})}" method="post">
+            <button type="submit">Activate</button>
+          </form>
+          <form th:action="@{/admin/lexicon/drafts/{id}/reject(id=${entry.id})}" method="post">
+            <button type="submit">Reject</button>
+          </form>
+        </td>
+      </tr>
+      <tr th:if="${#lists.isEmpty(drafts)}" data-testid="drafts-empty"><td colspan="6">No drafts are waiting.</td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

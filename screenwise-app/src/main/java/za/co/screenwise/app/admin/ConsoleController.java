@@ -25,6 +25,7 @@ class ConsoleController {
         model.addAttribute("username", authentication.getName());
         model.addAttribute("reviewer", authorities.contains("ROLE_reviewer"));
         model.addAttribute("editor", authorities.contains("ROLE_lexicon_editor"));
+        model.addAttribute("approver", authorities.contains("ROLE_approver"));
         return "admin/home";
     }
 }
