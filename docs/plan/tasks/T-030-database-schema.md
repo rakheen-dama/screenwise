@@ -2,7 +2,7 @@
 id: T-030
 title: "Schema hardening: constraints, partition maintenance, audit immutability, retention"
 phase: 1
-status: todo
+status: in_progress
 owner: agent
 model: opus
 depends_on: [T-015]
