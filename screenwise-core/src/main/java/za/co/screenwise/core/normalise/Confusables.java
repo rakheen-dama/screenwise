@@ -21,7 +21,7 @@ import org.jspecify.annotations.Nullable;
 final class Confusables {
 
     /** Immutable and thread-safe once built; the data loads on first use. */
-    private static final SpoofChecker SKELETONS = new SpoofChecker.Builder().build();
+    private static final SpoofChecker SPOOF_CHECKER = new SpoofChecker.Builder().build();
 
     private static final int NEGATIVE_SQUARED_A = 0x1F170;
     private static final int NEGATIVE_SQUARED_Z = 0x1F189;
@@ -89,7 +89,7 @@ final class Confusables {
         if (!Character.isLetter(codePoint)) {
             return null;
         }
-        String skeleton = SKELETONS.getSkeleton(new String(Character.toChars(codePoint)));
+        String skeleton = SPOOF_CHECKER.getSkeleton(new String(Character.toChars(codePoint)));
         if (skeleton.isEmpty()) {
             return null;
         }
