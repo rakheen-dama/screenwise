@@ -19,5 +19,13 @@ public enum SignalSource {
     /** Local classifier (Phase 3). */
     MODEL,
     /** Similarity to past human decisions (Phase 3). */
-    SIMILARITY
+    SIMILARITY,
+    /**
+     * An exact match to a past human decision (Phase 3): the similarity stage found an exemplar whose
+     * normalised text is identical, and says so here rather than through a score of 1.0, which
+     * floating point cannot promise. The signal carries the category and severity the human
+     * assigned; {@link za.co.screenwise.core.taxonomy.Severity#NONE} means they allowed the text.
+     * Policy rule 3 follows it.
+     */
+    PAST_DECISION
 }
