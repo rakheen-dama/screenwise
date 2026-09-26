@@ -2,7 +2,7 @@
 id: T-036
 title: "API security: OAuth2 resource server, actuator lock-down, rate limits, size cap"
 phase: 1
-status: todo
+status: in_progress
 owner: agent
 model: fable
 depends_on: [T-015]
