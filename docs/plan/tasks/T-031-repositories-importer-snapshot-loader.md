@@ -2,7 +2,7 @@
 id: T-031
 title: "Data importer: command-line import with validation, idempotence, audit and the empty-lexicon readiness rule"
 phase: 1
-status: in_progress
+status: done
 owner: agent
 model: opus
 depends_on: [T-015]
@@ -37,10 +37,10 @@ Get curated data from `data/` into Postgres safely and repeatably. The skeleton'
 
 ## Acceptance criteria
 
-- [ ] Unit tests: idempotence (second import writes nothing, no version bump), refusal of DRAFT rows, one version bump per changed import, dry-run output contains no term text, the provenance guard fails and writes nothing, audit rows carry counts and ids only.
-- [ ] Unit tests: readiness DOWN on an empty lexicon by default, UP when the property allows it, UP once entries are loaded.
-- [ ] `e2e/tests/api/import.spec.ts`: the spec runs the importer as a one-off container against prof-test (`docker compose -f docker-compose.test.yml run --rm --no-deps app --screenwise.import=/seed-v2`, skipped outside prof-test) with a second synthetic data root under `e2e/fixtures/` mounted by the test compose file that adds one ACTIVE term; it then polls `/v1/screen` until that term is BLOCK with a higher lexicon version, well inside the 5-minute window; a second run of the same import changes no version.
-- [ ] `./scripts/verify.sh` and `./scripts/e2e.sh` pass; the `SKELETON` marker on `SeedImport` is removed.
+- [x] Unit tests: idempotence (second import writes nothing, no version bump), refusal of DRAFT rows, one version bump per changed import, dry-run output contains no term text, the provenance guard fails and writes nothing, audit rows carry counts and ids only.
+- [x] Unit tests: readiness DOWN on an empty lexicon by default, UP when the property allows it, UP once entries are loaded.
+- [x] `e2e/tests/api/import.spec.ts`: the spec runs the importer as a one-off container against prof-test (`docker compose -f docker-compose.test.yml run --rm --no-deps app --screenwise.import=/seed-v2`, skipped outside prof-test) with a second synthetic data root under `e2e/fixtures/` mounted by the test compose file that adds one ACTIVE term; it then polls `/v1/screen` until that term is BLOCK with a higher lexicon version, well inside the 5-minute window; a second run of the same import changes no version.
+- [x] `./scripts/verify.sh` and `./scripts/e2e.sh` pass; the `SKELETON` marker on `SeedImport` is removed.
 
 ## Plan
 
@@ -56,6 +56,15 @@ Get curated data from `data/` into Postgres safely and repeatably. The skeleton'
 
 **Tests.** `DataImportTest` (fake store): first import writes and bumps once; the same import again writes nothing and bumps nothing; a changed term, phrase or token bumps once; DRAFT rows are not imported; the guard fails naming ids and writes nothing; audit maps carry counts and ids only; dry run rolls back and its lines hold no term. `DataImportCommandTest`: arguments, exit codes, output. `JdbcImportStoreTest` (mocked JDBC): SQL gets ids, sources and the prefix. Readiness tests. `CsvReaderTest`: the limit. `e2e/tests/api/import.spec.ts`: dry run, import of `e2e/fixtures/seed-v2` (one ACTIVE `zzimportterm`) through `docker compose run`, BLOCK at a higher version, second run unchanged.
 
+**Added during the build and review.** The command refuses rows marked `unreviewed` (`data/lexicon/README.md` already required reviewed provenance for a production import; the e2e seed may still import them). The audit row records `--operator` (required), `--revision` (optional) and a SHA-256 digest of the files, so it leads back to the reviewed data PR (security review). The import context refuses the `e2e` profile outside prof-test before any bean exists. Unexpected errors report exception classes and SQL state only. Symbolic links in a data root are problems. The command reports through the `screenwise.import` logger, because ArchUnit bans standard streams.
+
 **Risks.** Boot 4 auto-configuration class names in `ImportContext` (compile-checked); the one-off container inherits the app service's environment (seed path, `e2e` profile), harmless since the import context has neither the seed nor the guard; output mixed with log lines (import mode logs at WARN).
 
 ## Follow-ups
+
+Proposed tasks, none started:
+
+1. **Retire by import.** A RETIRED row in a file does not retire the stored row today: the loaders drop non-ACTIVE rows before the importer sees them, and there is no other way to retire a term except SQL. Expose non-ACTIVE curated rows from core and let the importer set an importer-owned row to RETIRED (and restricted names likewise). Any future console action that changes an imported row must also rewrite its provenance, or the next import reverts it (design 10).
+2. **Cross-dataset findings in the dry run.** When T-024 adds findings to `DataSetValidator`, print them in the report (counts and ids only).
+3. **Imported drafts and `created_by`.** Apply the answer to T-042's inbox question (options E and F) once given; the importer records no creator today and imports ACTIVE rows only.
+4. **A byte cap per data file** in the core readers (the field cap bounds one field, not a file), for operator-supplied roots.
