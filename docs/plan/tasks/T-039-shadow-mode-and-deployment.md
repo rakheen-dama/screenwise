@@ -29,6 +29,7 @@ Something a first client can call in shadow mode, deployed the same way every ti
 - `docs/runbook/deploy.md` and `docs/runbook/operations.md`: start-up, import, reload, rollback of a lexicon version (re-import the previous files) and a policy version, what to do when readiness fails.
 - `docker-compose.staging.yml` (`prof-staging`, its own port offset and container prefix, added to ADR 0007's list): production-like settings, no `e2e` profile, credentials from the environment, no seed. The full suite depends on the `e2e` profile's fixtures, so against `prof-staging` only `@smoke` and a new `@staging` spec (credentials from the environment) run.
 - Hosting target is a human decision; raise it in the inbox if unanswered. If the CI `e2e` job has grown slow, cache the image build across runs (from T-014 follow-up).
+- Span export (from T-037 follow-up 1): no span exporter (OTLP or other) is enabled until a span scrubber drops exception events, status descriptions and console paths, proven by a unit test that puts the fixture marker in an exception. Build the scrubber here if the hosting target has a collector; otherwise leave export off.
 
 ## Out of scope
 
@@ -39,6 +40,7 @@ Something a first client can call in shadow mode, deployed the same way every ti
 - [ ] The image builds and is scanned in CI; a critical advisory fails the job (shown once with a deliberately old base digest in the PR, then fixed).
 - [ ] `prof-staging` starts with production-like settings; `@smoke` and the `@staging` spec pass with `E2E_BASE_URL` pointed at it; the `@staging` spec proves the `Secure` cookie flag and HSTS behind the forwarded-proto header and that `/admin` is not reachable through the proxy.
 - [ ] The configuration reference lists every property the app binds (checked by a test over the `@ConfigurationProperties` classes).
+- [ ] No span exporter is enabled unless the T-037 follow-up 1 scrubber is in and its marker test passes.
 - [ ] Runbooks reviewed by a human, who also confirms the shadow-mode console decision (this is the gate).
 
 ## Plan

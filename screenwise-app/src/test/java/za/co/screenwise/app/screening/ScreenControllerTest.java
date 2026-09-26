@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.micrometer.observation.ObservationRegistry;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -74,8 +76,12 @@ class ScreenControllerTest {
                     "none",
                     List.of("riverbank", "runners", "club", "society"))))
             .build());
-    private final MockMvc mvc = StandaloneMvc.of(
-            new ScreenController(new ScreeningService(engine, writer, Clock.fixed(NOW, ZoneOffset.UTC))));
+    private final MockMvc mvc = StandaloneMvc.of(new ScreenController(new ScreeningService(
+            engine,
+            writer,
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            new ScreeningMetrics(new SimpleMeterRegistry()),
+            ObservationRegistry.NOOP)));
 
     private ResultActions screen(String json) throws Exception {
         return mvc.perform(post("/v1/screen")
@@ -253,12 +259,18 @@ class ScreenControllerTest {
 
     @Test
     void aPayloadThatSurvivesValidationButBreaksTheEngineIs500WithoutDetail() throws Exception {
-        var broken = new ScreeningService(engine, writer, Clock.fixed(NOW, ZoneOffset.UTC)) {
-            @Override
-            public DecisionResponse screen(ClientId client, ScreenRequestBody body) {
-                throw new IllegalStateException("zzbadword leaked into a message");
-            }
-        };
+        var broken =
+                new ScreeningService(
+                        engine,
+                        writer,
+                        Clock.fixed(NOW, ZoneOffset.UTC),
+                        new ScreeningMetrics(new SimpleMeterRegistry()),
+                        ObservationRegistry.NOOP) {
+                    @Override
+                    public DecisionResponse screen(ClientId client, ScreenRequestBody body) {
+                        throw new IllegalStateException("zzbadword leaked into a message");
+                    }
+                };
         StandaloneMvc.of(new ScreenController(broken))
                 .perform(post("/v1/screen")
                         .contentType(MediaType.APPLICATION_JSON)

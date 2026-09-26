@@ -1,9 +1,18 @@
 # Metrics
 
-Every metric the app registers, with its tags and what a bad value means. T-037 adds a test that compares this list with the registry, and the request-path metrics; T-034 adds the writer's durability metrics. Names follow Micrometer's dotted form; Prometheus renders `screenwise.snapshot.age` as `screenwise_snapshot_age_seconds`.
+Every metric the app registers, with its tags and what a bad value means. `MetricsCatalogTest` compares this table with the registry, names and tag keys both, so a metric added without a row here fails the build; T-034 adds the writer's durability metrics and the cache hit rate. Names follow Micrometer's dotted form; Prometheus renders `screenwise.snapshot.age` as `screenwise_snapshot_age_seconds` and a counter with a `_total` suffix. Scrape at `/actuator/prometheus` where a profile exposes it (the `e2e` profile does; T-036 decides who may read it elsewhere).
+
+Tag values come from enums or fixed strings only, never from a request: the test holds tag keys to an allow-list (`category`, `reason`, `stage`, `target_group`, `text_type`, `verdict`). In the Tags column, keys are separated by semicolons.
+
+Spring Boot's own meters (`http.server.requests`, `jvm.*`, `hikaricp.*`, `process.*` and the like) are not listed; their tags are Boot's (`http.server.requests` uses the route template, never the path, so a decision id does not become a label). `http.server.requests` for `uri="/v1/screen"` is the first call's latency as the client sees it, minus the network; `screenwise.screen.engine` is the part of it spent in the engine.
 
 | Metric | Type | Tags | Meaning | Bad value |
 | --- | --- | --- | --- | --- |
+| `screenwise.screen.engine` | timer (histogram) | `text_type` | Time in the engine for one first call: normalise, match, score, decide | p99 approaching the 50 ms first-call budget, or a step up after a snapshot swap: a new lexicon or vocabulary made the engine slower. Compare with T-038's benchmark before blaming the engine |
+| `screenwise.screen.decisions` | counter | `verdict`; `text_type` | First-call decisions by verdict | REVIEW share above 10%: single-call resolution is below target (design section 13); a jump after an activation points at the new data |
+| `screenwise.screen.reasons` | counter | `reason` | Reason codes on first-call decisions, one count per code | `UNCERTAIN` rising: benign coverage is thin for current traffic (vocabulary work); `RESTRICTED_NAME` or `LEXICON_SEVERE` bursts from one client: probing (design section 14, abuse) |
+| `screenwise.screen.categories` | counter | `category` | Decisions with at least one signal above `NONE` in the category, once per decision | A category silent for days while it has active terms, or one surging after an activation: check the data change |
+| `screenwise.screen.target_groups` | counter | `target_group` | Decisions with at least one signal above `NONE` aimed at the group, once per decision | A surge for one group: a campaign or a bad term; look at the queue |
 | `screenwise.decisions.written` | counter | | Decisions committed to the database | Flat while `/v1/screen` is busy: the writer is stuck |
 | `screenwise.decisions.dropped` | counter | `reason` = `queue_full`, `write_failed`, `stopped` | Decisions lost before they were stored | Any rise; `queue_full` means the database cannot keep up |
 | `screenwise.decisions.write.lag` | timer | | Submit to commit | Growing: the database is slow or away |

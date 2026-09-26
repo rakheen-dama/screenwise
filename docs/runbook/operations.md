@@ -39,6 +39,16 @@ The listener holds one connection outside the pool. On any error it reconnects a
 
 Every metric is listed in `metrics.md`.
 
+## Logs and traces
+
+Logs are one ECS JSON object per line on standard output. Screened text, normalised text and matched terms never appear at INFO or above (`e2e/tests/api/redaction.spec.ts` proves it against the real log on every run); they are wrapped in `Redacted`, which prints only a code-point count. Exceptions on the request path are logged by class at ERROR, with the stack only at DEBUG.
+
+A line written inside a request carries `traceId` and `spanId`. At DEBUG, `za.co.screenwise.app.screening.ScreeningService` writes `Decision <id>: <verdict> in <n> µs` for every first call, so a decision id from a client complaint finds its trace id and every other line of that request. The decision id is the only attribute the app adds to a span (`screenwise.decision.id`, on whichever observation is current in the controller, so it may sit on a child of the HTTP server span in the same trace). No exporter is configured, so spans stay in the process; T-039 adds OTLP where the hosting target has a collector.
+
+Spans are not yet safe to export as they stand: the tracing bridge records a failed observation's exception message and stack trace on its span, and framework messages can quote input; server spans carry the request path, which for console routes includes lexicon draft ids. Before any exporter is switched on, the follow-up in T-037 (a span scrubber with a marker test) must land.
+
+Every trace starts in the app: incoming `traceparent`, `b3` and `X-B3-*` headers are ignored (`management.tracing.propagation.consume: []`), so a client cannot choose the trace id our logs carry or force sampling, and baggage is off, so nothing a client sends is forwarded to a provider. `redaction.spec.ts` proves the first.
+
 ## Connection pool
 
 `spring.datasource.hikari.maximum-pool-size` is 10 and is logged at start-up (`Connection pool: 10 connections at most ...`). The decision writer takes one connection per batch, the health checks one, the console and decision lookups a few, and a snapshot reload one repeatable-read transaction. The version listener is not counted: it connects outside the pool with the same URL and credentials, so anything set under `spring.datasource.hikari.*` (for example `data-source-properties.sslmode`) never reaches it. Connection options such as `sslmode` go in the JDBC URL, where both see them. Raise the pool only if `HikariPool` logs connection timeouts under the console's load; the screening path never uses it.

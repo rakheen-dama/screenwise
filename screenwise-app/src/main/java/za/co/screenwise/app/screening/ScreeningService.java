@@ -1,11 +1,15 @@
 package za.co.screenwise.app.screening;
 
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import java.time.Clock;
 import java.util.IllformedLocaleException;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import za.co.screenwise.app.decision.DecisionRecord;
 import za.co.screenwise.app.decision.DecisionResponse;
@@ -30,18 +34,30 @@ import za.co.screenwise.core.engine.TextType;
 @Service
 public class ScreeningService {
 
+    private static final Logger log = LoggerFactory.getLogger(ScreeningService.class);
+
     static final String DEFAULT_PROFILE = "default";
+    static final String DECISION_ID_KEY = "screenwise.decision.id";
     static final int GROUP_NAME_MAX_CODE_POINTS = 100;
     static final int CLIENT_REF_MAX_LENGTH = 128;
 
     private final ScreeningEngine engine;
     private final DecisionWriter writer;
     private final Clock clock;
+    private final ScreeningMetrics metrics;
+    private final ObservationRegistry observations;
 
-    ScreeningService(ScreeningEngine engine, DecisionWriter writer, Clock clock) {
+    ScreeningService(
+            ScreeningEngine engine,
+            DecisionWriter writer,
+            Clock clock,
+            ScreeningMetrics metrics,
+            ObservationRegistry observations) {
         this.engine = engine;
         this.writer = writer;
         this.clock = clock;
+        this.metrics = metrics;
+        this.observations = observations;
     }
 
     /**
@@ -54,12 +70,30 @@ public class ScreeningService {
         // One read of the snapshot: the profile is checked against the snapshot that screens.
         EngineSnapshot snapshot = engine.current();
         ScreeningRequest request = validate(body, snapshot);
+        long started = System.nanoTime();
         ScreeningResult result = snapshot.screen(request);
+        long engineNanos = System.nanoTime() - started;
+        metrics.record(request.textType(), result, engineNanos);
         DecisionRecord decision =
                 new DecisionRecord(UUID.randomUUID(), client.value(), request, result, clock.instant());
+        correlate(decision.id());
+        // Ties the log line's trace id to the decision; the id and verdict only, never the text.
+        log.debug("Decision {}: {} in {} µs", decision.id(), result.verdict(), engineNanos / 1_000);
         // A decision the writer drops is still answered; only its record is lost (DecisionWriter).
         writer.submit(decision);
         return DecisionResponse.of(StoredDecision.of(decision));
+    }
+
+    /**
+     * Puts the decision id on the current observation's span (the HTTP server's, or a child of it in
+     * the same trace), the one correlation attribute a span may carry:
+     * high cardinality, so it never becomes a metric tag, and never the text.
+     */
+    private void correlate(UUID decisionId) {
+        Observation current = observations.getCurrentObservation();
+        if (current != null) {
+            current.highCardinalityKeyValue(DECISION_ID_KEY, decisionId.toString());
+        }
     }
 
     private static ScreeningRequest validate(ScreenRequestBody body, EngineSnapshot snapshot) {
