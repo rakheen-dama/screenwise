@@ -18,6 +18,9 @@ import za.co.screenwise.core.archfixture.UsesStandardOut;
 import za.co.screenwise.core.archfixture.UsesThirdPartyLibrary;
 import za.co.screenwise.core.archfixture.cycle.a.Ping;
 import za.co.screenwise.core.archfixture.cycle.b.Pong;
+import za.co.screenwise.core.archfixture.stages.match.ReturnsVerdict;
+import za.co.screenwise.core.archfixture.stages.vocab.UsesPolicy;
+import za.co.screenwise.core.match.LexiconMatch;
 import za.co.screenwise.core.taxonomy.Severity;
 
 /** Proves each rule in {@link ArchitectureRules} can fail, using fixtures that break it on purpose. */
@@ -162,6 +165,32 @@ class ArchitectureRulesTest {
         var rule = ArchitectureRules.packagesFreeOfCycles("za.co.screenwise.core.archfixture.cycle");
 
         assertThat(rule.evaluate(importOf(Pong.class)).hasViolation()).isFalse();
+    }
+
+    @Test
+    void stagesRuleRejectsAStageThatReturnsAVerdict() {
+        var rule = ArchitectureRules.stagesNeverDependOnVerdicts("za.co.screenwise.core.archfixture.stages");
+        var result = rule.evaluate(importOf(ReturnsVerdict.class));
+
+        assertThat(result.hasViolation()).isTrue();
+        assertThat(details(result)).contains("za.co.screenwise.core.engine.Verdict");
+    }
+
+    @Test
+    void stagesRuleRejectsAStageThatUsesThePolicyPackage() {
+        var rule = ArchitectureRules.stagesNeverDependOnVerdicts("za.co.screenwise.core.archfixture.stages");
+        var result = rule.evaluate(importOf(UsesPolicy.class));
+
+        assertThat(result.hasViolation()).isTrue();
+        assertThat(details(result)).contains("za.co.screenwise.core.policy.PolicyInput");
+    }
+
+    @Test
+    void stagesRuleAcceptsAStageThatEmitsSignals() {
+        assertThat(ArchitectureRules.STAGES_NEVER_DEPEND_ON_VERDICTS
+                        .evaluate(importOf(LexiconMatch.class))
+                        .hasViolation())
+                .isFalse();
     }
 
     private static JavaClasses importOf(Class<?> type) {

@@ -18,6 +18,9 @@ class CoreArchitectureTest {
     static final ArchRule corePackagesAreFreeOfCycles = ArchitectureRules.CORE_PACKAGES_ARE_FREE_OF_CYCLES;
 
     @ArchTest
+    static final ArchRule stagesNeverDependOnVerdicts = ArchitectureRules.STAGES_NEVER_DEPEND_ON_VERDICTS;
+
+    @ArchTest
     static final ArchRule noFileSystem = ArchitectureRules.NO_FILE_SYSTEM;
 
     @ArchTest
