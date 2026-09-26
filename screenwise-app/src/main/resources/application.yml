@@ -95,6 +95,14 @@ management:
     web:
       exposure:
         include: health,info
+  metrics:
+    distribution:
+      # Buckets for p50/p95/p99 of the first call as the client sees it (docs/runbook/metrics.md).
+      percentiles-histogram:
+        "[http.server.requests]": true
+  # Tracing (T-037) puts trace.id and span.id on every log line written inside a request. There is
+  # no exporter on the classpath, so spans stay in the process; T-039 adds OTLP where the hosting
+  # target has a collector. The only attribute we add is the decision id (ScreeningService).
   endpoint:
     health:
       probes:

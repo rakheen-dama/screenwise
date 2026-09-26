@@ -39,6 +39,12 @@ The listener holds one connection outside the pool. On any error it reconnects a
 
 Every metric is listed in `metrics.md`.
 
+## Logs and traces
+
+Logs are one ECS JSON object per line on standard output. Screened text, normalised text and matched terms never appear at INFO or above (`e2e/tests/api/redaction.spec.ts` proves it against the real log on every run); they are wrapped in `Redacted`, which prints only a code-point count. Exceptions on the request path are logged by class at ERROR, with the stack only at DEBUG.
+
+A line written inside a request carries `traceId` and `spanId`. At DEBUG, `za.co.screenwise.app.screening.ScreeningService` writes `Decision <id>: <verdict> in <n> µs` for every first call, so a decision id from a client complaint finds its trace id and every other line of that request. The decision id is the only attribute the app adds to a span (`screenwise.decision.id`); text never goes on a span. No exporter is configured, so spans stay in the process; T-039 adds OTLP where the hosting target has a collector.
+
 ## Connection pool
 
 `spring.datasource.hikari.maximum-pool-size` is 10 and is logged at start-up (`Connection pool: 10 connections at most ...`). The decision writer takes one connection per batch, the health checks one, the console and decision lookups a few, and a snapshot reload one repeatable-read transaction. The version listener is not counted: it connects outside the pool with the same URL and credentials, so anything set under `spring.datasource.hikari.*` (for example `data-source-properties.sslmode`) never reaches it. Connection options such as `sslmode` go in the JDBC URL, where both see them. Raise the pool only if `HikariPool` logs connection timeouts under the console's load; the screening path never uses it.

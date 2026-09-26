@@ -8,6 +8,8 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import za.co.screenwise.app.decision.DecisionRecord;
 import za.co.screenwise.app.decision.DecisionResponse;
@@ -31,6 +33,8 @@ import za.co.screenwise.core.engine.TextType;
  */
 @Service
 public class ScreeningService {
+
+    private static final Logger log = LoggerFactory.getLogger(ScreeningService.class);
 
     static final String DEFAULT_PROFILE = "default";
     static final String DECISION_ID_KEY = "screenwise.decision.id";
@@ -68,10 +72,13 @@ public class ScreeningService {
         ScreeningRequest request = validate(body, snapshot);
         long started = System.nanoTime();
         ScreeningResult result = snapshot.screen(request);
-        metrics.record(request.textType(), result, System.nanoTime() - started);
+        long engineNanos = System.nanoTime() - started;
+        metrics.record(request.textType(), result, engineNanos);
         DecisionRecord decision =
                 new DecisionRecord(UUID.randomUUID(), client.value(), request, result, clock.instant());
         correlate(decision.id());
+        // Ties the log line's trace id to the decision; the id and verdict only, never the text.
+        log.debug("Decision {}: {} in {} µs", decision.id(), result.verdict(), engineNanos / 1_000);
         // A decision the writer drops is still answered; only its record is lost (DecisionWriter).
         writer.submit(decision);
         return DecisionResponse.of(StoredDecision.of(decision));

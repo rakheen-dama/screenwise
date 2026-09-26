@@ -45,7 +45,7 @@ See what the service is doing per tier without ever leaking screened text, and p
 
 1. **Dependencies** (Boot BOM): `micrometer-registry-prometheus`; `spring-boot-micrometer-tracing-opentelemetry` (Boot 4's tracing auto-configuration) with `micrometer-tracing-bridge-otel`. No OTLP exporter on the classpath, so nothing leaves the process (T-039 decides).
 2. **`screening.ScreeningMetrics`** (package-private bean): all meters registered at construction, tag values from enums only:
-   - `screenwise.screen.engine` timer (`text_type`), percentile histogram bounded 10 µs to 1 s.
+   - `screenwise.screen.engine` timer (`text_type`), percentile histogram over 10 µs to 1 s (about 80 buckets).
    - `screenwise.screen.decisions` counter (`verdict`, `text_type`).
    - `screenwise.screen.reasons` counter (`reason`): one per reason code in a result.
    - `screenwise.screen.categories` counter (`category`) and `screenwise.screen.target_groups` counter (`target_group`): once per decision per distinct value among signals above `NONE`. Two counters, not a cross product, to keep series few (13 + 10, not 130+).
