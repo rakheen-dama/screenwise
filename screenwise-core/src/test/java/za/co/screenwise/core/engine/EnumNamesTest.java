@@ -23,7 +23,7 @@ class EnumNamesTest {
     @Test
     void signalSourceNamesMatchTheTier1Stages() {
         assertThat(Arrays.stream(SignalSource.values()).map(Enum::name))
-                .containsExactly("RESTRICTED_NAME", "LEXICON", "LEXICON_FUZZY", "MODEL", "SIMILARITY");
+                .containsExactly("RESTRICTED_NAME", "LEXICON", "LEXICON_FUZZY", "MODEL", "SIMILARITY", "PAST_DECISION");
     }
 
     @Test

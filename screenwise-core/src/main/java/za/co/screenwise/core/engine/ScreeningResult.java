@@ -9,8 +9,9 @@ import java.util.Objects;
  * versions that produced it. Lists are copied on construction and unmodifiable.
  *
  * @param verdict what the policy profile decided
- * @param confidence how sure the policy is of the verdict, in [0, 1]; {@code -0.0} is stored as
- *     {@code 0.0}. Its exact definition belongs to the policy engine (T-025).
+ * @param confidence how sure the policy is of the verdict, in [0, 1], as docs/design/09-policy-profiles.md
+ *     ("Confidence") and {@link za.co.screenwise.core.policy.PolicyProfile} define it; {@code -0.0} is
+ *     stored as {@code 0.0}
  * @param signals every signal the engine produced, in any order
  * @param reasonCodes why; stored once each in rule order whatever order they arrive in, so clients
  *     see a stable list. Never empty for {@link Verdict#BLOCK} or {@link Verdict#REVIEW}; may be

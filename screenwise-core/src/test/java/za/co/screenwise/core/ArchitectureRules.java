@@ -86,6 +86,24 @@ final class ArchitectureRules {
         return slices().matching(root + ".(*)..").should().beFreeOfCycles();
     }
 
+    // ADR 0002: stages produce signals; only the policy package turns them into a verdict. Only the stage packages
+    // are parameterised by root: the fixture test points them at archfixture.stages and relies on the real Verdict
+    // and policy names staying hardcoded here.
+    static final ArchRule STAGES_NEVER_DEPEND_ON_VERDICTS = stagesNeverDependOnVerdicts("za.co.screenwise.core");
+
+    static ArchRule stagesNeverDependOnVerdicts(String root) {
+        return noClasses()
+                .that()
+                .resideInAnyPackage(root + ".data..", root + ".match..", root + ".normalise..", root + ".vocab..")
+                .should()
+                .dependOnClassesThat()
+                .haveFullyQualifiedName("za.co.screenwise.core.engine.Verdict")
+                .orShould()
+                .dependOnClassesThat()
+                .resideInAPackage("za.co.screenwise.core.policy..")
+                .because("ADR 0002: stages emit signals and evidence; only the policy package decides a verdict");
+    }
+
     static final ArchRule NO_STANDARD_STREAMS = GeneralCodingRules.NO_CLASSES_SHOULD_ACCESS_STANDARD_STREAMS;
 
     // Stricter than GeneralCodingRules.NO_CLASSES_SHOULD_USE_JAVA_UTIL_LOGGING, which only sees logger fields.

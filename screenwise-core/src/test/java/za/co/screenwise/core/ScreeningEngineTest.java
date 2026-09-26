@@ -29,6 +29,7 @@ import za.co.screenwise.core.engine.Verdict;
 import za.co.screenwise.core.engine.Versions;
 import za.co.screenwise.core.normalise.NormalisedText;
 import za.co.screenwise.core.policy.PolicyProfile;
+import za.co.screenwise.core.policy.Uncertainty;
 import za.co.screenwise.core.taxonomy.Category;
 import za.co.screenwise.core.taxonomy.Severity;
 import za.co.screenwise.core.testsupport.ExampleData;
@@ -126,7 +127,9 @@ class ScreeningEngineTest {
 
     @Test
     void theRequestChoosesTheProfileAndItsVersion() {
-        PolicyProfile lenient = new PolicyProfile("lenient", 3, 0.0);
+        PolicyProfile base = PolicyProfile.lenientProfile();
+        PolicyProfile lenient =
+                new PolicyProfile("lenient", 3, base.rules(), new Uncertainty(0.0, 0.9), base.verifiedOwners());
         EngineSnapshot snapshot = new SnapshotBuilder(1)
                 .profiles(List.of(PolicyProfile.defaultProfile(), lenient))
                 .build();
