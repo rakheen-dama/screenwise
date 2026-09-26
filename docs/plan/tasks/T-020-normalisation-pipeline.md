@@ -43,7 +43,7 @@ Turn raw input into a small, bounded set of normalised candidates that defeat co
 - [x] The number-only word rule is recorded in `docs/design/04-tier1-pipeline.md` and tested.
 - [x] An ADR is proposed for the confusable-folding dependency decision (ICU4J or JDK-only), and `screenwise-core/CLAUDE.md` says what was chosen.
 - [x] `e2e/tests/api/screen.spec.ts` gains a case: the obfuscated HIGH term with a zero-width space inside it is BLOCK through `/v1/screen` (the skeleton lets it through).
-- [x] A timing test shows 100 code points normalise in well under 1 ms after warm-up; numbers in the PR (the JMH benchmark is T-038's). Measured: 27 µs with every step engaged at the cap, 1 µs for a plain name, about 350 µs for 100 compatibility ligatures (1,800 code points after NFKD).
+- [x] A timing test shows 100 code points normalise in well under 1 ms after warm-up; numbers in the PR (the JMH benchmark is T-038's). Measured on a laptop: 27 µs with every step engaged at the cap, 1 µs for a plain name, about 300 µs for 100 compatibility ligatures (1,800 code points after NFKD; about 2.4 ms on the CI runner, bounded in the test relative to the ordinary input).
 - [x] Every `SKELETON` marker naming T-020 is removed; `./scripts/verify.sh` passes (7,218 core and 252 app tests).
 
 ## Plan
@@ -87,4 +87,5 @@ Proposed tasks, none started here:
 6. **A tripled ambiguous digit never gets its collapsed reading.** Repeats never collapse digits and leet runs last, so `wor111d` yields `woriiid` and `worlll d`-style readings but never `world`. Adding `Repeats.collapse` of each leet reading to the fully derived chain closes it at the cost of two slots; worth doing if the golden set shows the pattern. Found by the security review, round three.
 7. **Blank letters that survive in the primary.** U+2800 BRAILLE PATTERN BLANK, U+16FE4 KHITAN SMALL SCRIPT FILLER, U+1D159 MUSICAL SYMBOL NULL NOTEHEAD, U+1680, U+2028 and the C1 controls U+0080–U+009F are neither default-ignorable nor format characters, so they stay in the stored and cached primary (the separator candidates still recover the word). Add them to `Presentation`, or have the API reject C1 controls with the C0 ones (T-033). Found by the security review.
 8. **Warm the normaliser before readiness.** The first skeleton call loads ICU's data (about 40 ms) and the first `normalise` a few milliseconds more; the app does not call the engine at start-up yet. When T-034 or the deployment task wires readiness, normalise a fixture string first so no request pays it.
-9. **Reject text that is empty after normalisation (T-033)** and **a normaliser version in `Versions`**: both in `HUMAN-INBOX.md`.
+9. **Benchmark the post-NFKD expansion (T-038).** A 100 code point request of compatibility ligatures is 1,800 code points after NFKD and is the real per-request cost ceiling (about 300 µs on a laptop, 2.4 ms on the CI runner). Add it as a JMH case so the number is tracked under load. From the security review.
+10. **Reject text that is empty after normalisation (T-033)** and **a normaliser version in `Versions`**: both in `HUMAN-INBOX.md`.

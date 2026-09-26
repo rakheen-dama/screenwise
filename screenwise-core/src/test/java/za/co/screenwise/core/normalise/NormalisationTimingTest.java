@@ -24,10 +24,12 @@ class NormalisationTimingTest {
 
     /**
      * The pathological input is 1,800 code points after NFKD, eighteen times the name it stands in
-     * for, and the CI runner is several times slower than a laptop; the bound only has to prove the
-     * cost is linear and bounded, not that it meets the 100 code point criterion.
+     * for, and wall-clock numbers for it vary several-fold between a laptop, the Surefire JVM and the
+     * CI runner. Its bound is therefore relative and deliberately loose: it guards against a
+     * super-linear regression (which would cost another order of magnitude), not against machine
+     * speed. Measured between 11 and 37 times the ordinary input.
      */
-    private static final double WORST_CASE_BUDGET_MICROS = 2_000;
+    private static final double WORST_CASE_FACTOR = 100;
 
     private final Normaliser normaliser = new DefaultNormaliser();
 
@@ -42,7 +44,9 @@ class NormalisationTimingTest {
         assertThat(stackedMicros)
                 .as("average microseconds per call, every step engaged")
                 .isLessThan(BUDGET_MICROS);
-        assertThat(worstMicros).as("average microseconds per call, worst case").isLessThan(WORST_CASE_BUDGET_MICROS);
+        assertThat(worstMicros)
+                .as("worst case relative to the ordinary input (%.1f µs against %.1f µs)", worstMicros, stackedMicros)
+                .isLessThan(WORST_CASE_FACTOR * stackedMicros);
     }
 
     private double averageMicros(String input, int iterations) {
