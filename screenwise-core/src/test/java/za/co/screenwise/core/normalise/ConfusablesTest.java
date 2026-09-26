@@ -81,6 +81,16 @@ class ConfusablesTest {
     }
 
     @Test
+    void aCaselessStrokeThatReadsAsLGivesTheAmbiguousBar() {
+        // Khoisan click, runic isa, Tifinagh yi, Hebrew vav: the leet step then reads | as i or l.
+        for (int codePoint : new int[] {0x01C0, 0x16C1, 0x2D4F, 0x05D5}) {
+            assertThat(Confusables.asciiLetters(codePoint))
+                    .as("U+%04X", codePoint)
+                    .isEqualTo("|");
+        }
+    }
+
+    @Test
     void foldReplacesEveryLookAlikeAndKeepsTheRest() {
         assertThat(Confusables.fold("zzbаdwоrd", false)).isEqualTo("zzbadword");
         assertThat(Confusables.fold("ВАD", false)).isEqualTo("BAD");

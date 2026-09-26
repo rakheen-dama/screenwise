@@ -84,6 +84,8 @@ class DefaultNormaliserTest {
         assertThat(candidates("zzm\u0406ld")).first().isEqualTo(SyntheticTokens.MILD);
         assertThat(candidates("ZZM\u04C0LD")).first().isEqualTo(SyntheticTokens.MILD);
         assertThat(candidates("zzm\u0399ld")).first().isEqualTo(SyntheticTokens.MILD);
+        // A caseless stroke is ambiguous: the primary keeps the bar and the leet step gives both readings.
+        assertThat(candidates("zzm\u01C0ld")).contains(SyntheticTokens.MILD, "zzmlld");
     }
 
     @Test

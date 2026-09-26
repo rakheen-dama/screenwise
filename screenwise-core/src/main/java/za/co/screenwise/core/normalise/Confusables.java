@@ -16,7 +16,8 @@ import org.jspecify.annotations.Nullable;
  * are already plain) before case folding and again after it: before, so an uppercase look-alike
  * maps to the uppercase letter and case folding finishes the job; after, so a letter that only has
  * a lowercase look-alike still folds. Two identifier prototypes are undone: a capital look-alike of
- * {@code I} gives {@code I} rather than {@code l}, and a look-alike of {@code m} gives {@code m}
+ * {@code I} gives {@code I} rather than {@code l}, a caseless one gives the ambiguous {@code |} for
+ * the leet step to read as {@code i} or {@code l}, and a look-alike of {@code m} gives {@code m}
  * rather than {@code rn}. Negative-squared letters fold by arithmetic, since neither NFKD nor the
  * skeleton covers them.
  */
@@ -67,7 +68,10 @@ final class Confusables {
 
     private static final String NONE = "";
 
-    /** The ASCII letters {@code codePoint} reads as, or null when it is not a letter that reads as ASCII. */
+    /**
+     * The ASCII letters {@code codePoint} reads as ({@code |} for a caseless stroke), or null when it
+     * is not a letter that reads as ASCII.
+     */
     static @Nullable String asciiLetters(int codePoint) {
         if (codePoint < 0x80) {
             return null;
@@ -111,8 +115,15 @@ final class Confusables {
      * with an {@code i} needs), and a letter that reads as {@code m} is {@code m}, not two letters.
      */
     private static String undoIdentifierPrototypes(int codePoint, String skeleton) {
-        if (skeleton.equals("l") && Character.isUpperCase(codePoint)) {
-            return "I";
+        if (skeleton.equals("l")) {
+            if (Character.isUpperCase(codePoint)) {
+                return "I";
+            }
+            if (!Character.isLowerCase(codePoint)) {
+                // A caseless stroke (Khoisan click, Hebrew vav, Arabic alef) is as ambiguous as the ASCII bar
+                // and gets the same treatment: the leet step reads | as i or l.
+                return "|";
+            }
         }
         if (skeleton.equals("rn")) {
             return "m";
