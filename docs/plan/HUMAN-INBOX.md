@@ -15,6 +15,19 @@ Template:
 
 ---
 
+### [OPEN] Identity provider, token claims and first client credentials for the API (from T-036, 2026-09-26)
+**Context:** T-036 replaces the static API tokens with OAuth2 client-credentials JWTs validated by the service (Spring Security resource server). It is being built against a test issuer whose key only the `e2e` profile knows, with every name configurable, so the answers below are configuration, not code. The task is `human_gate: true`, and this answer is part of the gate.
+**Options:**
+1. Identity provider: A) Keycloak we host; B) Microsoft Entra ID; C) Auth0 or Okta; D) the client's own IdP, one issuer per client (needs a small code change: several issuers).
+2. Claim holding the client id: A) `client_id` (RFC 9068; Keycloak, Okta, Auth0 can emit it); B) `azp`; C) `appid`/`azp` (Entra); D) `sub`.
+3. Scopes: `screenwise.screen` (screen and deep review), `screenwise.read` (decisions, taxonomy), `screenwise.appeal` (T-035), `screenwise.ops` (actuator and metrics, for operators and the Prometheus scraper). Keep these names, or give the IdP's convention (Entra puts app permissions in `roles`, not `scope`).
+4. Audience value for the API: proposed `screenwise-api`.
+5. How the first shadow-mode client gets credentials: A) we register it in our IdP and hand over id and secret out of band; B) it uses its own IdP (option 1D).
+6. Production rate limits per client and instance: proposed `screen` 50 requests per second with a burst of 100, `deep-review` 5 per second with a burst of 20 (deep review costs LLM spend in Phase 2). With several instances the effective limit multiplies.
+**Recommendation:** 1A or 1C (one issuer we control), 2A, 3 as listed, 4 as proposed, 5A, 6 as proposed until the first client's volumes are known.
+**Blocks:** T-036's human gate (the code merges configurable either way); T-039 (shadow mode needs a real issuer).
+**Answer:**
+
 ### [OPEN] Does retention apply to `exemplar.normalised_text`? (from T-030, 2026-09-26)
 **Context:** T-030's retention job replaces `decision.original_text` with a salted hash after the period, as answered on 2026-09-25 (option C: `normalised_text` stays). That answer covered `decision` only. Since T-013, resolving a queue item writes an `exemplar` row holding the decision's `normalised_text` for every reviewed item, ALLOW verdicts included, so exemplars keep reviewed group names, often personal names, with no end date. Section 14 says reviewed items are kept longer "only where needed; personal names masked where they add no signal". Phase 3 makes exemplars a matching signal, so hashing them would end their use. T-030 ships with exemplars excluded.
 **Options:** A) Keep exemplars as they are until Phase 3 designs how they age; record the gap in the privacy notes. B) Delete exemplars older than the retention period in the same job. C) Keep BLOCK exemplars (they are the signal) and delete ALLOW ones after the period. D) Stop writing ALLOW exemplars until Phase 3.
