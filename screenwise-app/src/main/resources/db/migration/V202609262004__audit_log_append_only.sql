@@ -1,7 +1,7 @@
 -- audit_log is append-only for everyone who connects, the application's owner role included. A
 -- statement-level trigger also fires when no row matches, so an attempt fails even on an empty
--- table, and TRUNCATE, which row triggers do not see, is covered too. Only a superuser disabling
--- the trigger can get round it, and that is itself visible in the server log.
+-- table, and TRUNCATE, which row triggers do not see, is covered too. Getting round it takes
+-- ALTER TABLE ... DISABLE TRIGGER, a deliberate schema change by the table's owner.
 CREATE FUNCTION reject_audit_log_change() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
