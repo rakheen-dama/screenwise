@@ -20,7 +20,7 @@ Validation runs in `./scripts/verify.sh` and in CI (`DataDirectoryValidationTest
 | `match_mode` | yes | `WHOLE_WORD`, `PREFIX`, `STEM`, `ANYWHERE` | `WHOLE_WORD` | Curator | `STEM` for roots inside agglutinated forms. |
 | `fuzzy_tolerance` | yes | `0`, `1`, `2` | `0` | Curator | Edit distance allowed. Use `0` unless the term is HIGH or SEVERE **and** every spelling is long: `1` needs at least 6 characters, `2` at least 10. Short fuzzy terms would block innocent words. |
 | `allow_phrases` | no | `\|`-separated | `zzbadword lime` | Curator | Innocent contexts that contain the term. Each phrase must contain the term or one of its variants (any case). |
-| `status` | yes | `DRAFT`, `ACTIVE`, `RETIRED` | `ACTIVE` | Reviewer sets `ACTIVE` | Only `ACTIVE` rows are screened. `RETIRED` rows stay in the file so their id is never reused. |
+| `status` | yes | `DRAFT`, `ACTIVE`, `RETIRED` | `ACTIVE` | Reviewer sets `ACTIVE` | Only `ACTIVE` rows are screened. `RETIRED` rows stay in the file so their id is never reused. Rows whose provenance says `unreviewed` (T-045 drafts) may be `ACTIVE` only because the seed import runs on test stacks alone; a production import needs the reviewer's provenance first. |
 | `provenance` | yes | text | `consultant zu-2, 2026-10-02, interview` | Curator | Who supplied it, when, and the source, if any. |
 | `notes` | no | text | `reclaimed in some communities` | Anyone | Context for reviewers. |
 

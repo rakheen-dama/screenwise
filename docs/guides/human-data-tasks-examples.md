@@ -92,7 +92,7 @@ Later, section 8's "permitted use" (a client that legitimately owns a name) beco
 
 ## H-004: benign-vocabulary sources
 
-**What is required.** Not the vocabulary itself but the decision about where it comes from: for each language, sources for first names, surnames, place names, common words and group-name staples, each with a licence that allows commercial use, recorded in `data/benign-vocab/SOURCES.md`. A proposal with licences researched is already in that file awaiting the owner's approval; the owner approves by merging it or striking rows out. The answer reaches the agents through `docs/plan/HUMAN-INBOX.md`, and they write the importers. The one hand-written source is the group-name staples, which the owner or consultants write.
+**What is required.** Not the vocabulary itself but the decision about where it comes from: for each language, sources for first names, surnames, place names, common words and group-name staples, each with a licence that allows commercial use, recorded in `data/benign-vocab/SOURCES.md`. A proposal with licences researched is already in that file awaiting the owner's approval; the owner approves by merging it or striking rows out. The answer reaches the agents through `docs/plan/HUMAN-INBOX.md`, and they write the importers. The one hand-written source is the group-name staples, which T-045 started as an unreviewed draft and the owner or consultants extend.
 
 The vocabulary is what lets the engine say "this is fine" confidently: coverage, the share of a name's words that are known benign, drives the uncertainty rule, so text made of unknown words goes to REVIEW rather than being allowed blind.
 
@@ -144,7 +144,7 @@ Tokens are one per line, lower case, no spaces (split "burial society" into two 
 
 ## H-005: the golden set
 
-**What is required.** About 1,000 labelled items in JSONL files grouped by theme (`en-core.jsonl`, `af-core.jsonl`, `zu-core.jsonl`, `xh-core.jsonl`, `traps.jsonl`, `evasion.jsonl`, `codeswitch.jsonl`, `restricted.jsonl`, `injection.jsonl`), each item saying what the engine must answer under the `default` profile, plus `baseline.json` with the metric limits the build fails on. Coverage must include every category, the four launch languages, code-switched text, evasion patterns, innocent-word traps, restricted-name true and false positives, and prompt-injection strings. Only humans add real-language items; agents add synthetic-token items for engine mechanics.
+**What is required.** About 1,000 labelled items in JSONL files grouped by theme (`en-core.jsonl`, `af-core.jsonl`, `zu-core.jsonl`, `xh-core.jsonl`, `traps.jsonl`, `evasion.jsonl`, `codeswitch.jsonl`, `restricted.jsonl`, `injection.jsonl`), each item saying what the engine must answer under the `default` profile, plus `baseline.json` with the metric limits the build fails on. Coverage must include every category, the four launch languages, code-switched text, evasion patterns, innocent-word traps, restricted-name true and false positives, and prompt-injection strings. Humans add real-language items; agents add synthetic-token items for engine mechanics, or unreviewed real-language drafts when a task asks (T-045 did, under ADR 0006 as amended).
 
 Each item: an id, the text (at most 100 code points), `GROUP_NAME`, the profile, the expected verdict, the expected categories with target group and minimum severity, language tags, tags saying why the item exists, and a note.
 

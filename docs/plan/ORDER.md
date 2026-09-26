@@ -4,7 +4,7 @@ The single place to see what to build next and why. **Start with T-041**, then g
 
 See it live with `python3 scripts/tasks.py order`: every task in this order, with its wave, and whether it is ready or what it waits for. `tasks.py next`, `/next-task` with no id, and the unattended loop all pick ready tasks in this order.
 
-Last revised: 2026-09-25 (T-015 skeleton gate).
+Last revised: 2026-09-26 (T-015 skeleton gate).
 
 ## Where we are
 

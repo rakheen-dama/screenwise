@@ -20,7 +20,7 @@ Give the human data tasks a starting point instead of a blank page, under the su
 - `data/restricted-names/restricted-names.csv`: impersonation targets (public institutions and banks) with qualifiers, and the legal basis marked for legal to confirm.
 - `data/benign-vocab/`: hand-curated files the sources list leaves to humans: group-name staples, common first names and surnames, place names. Importers for external sources stay T-044.
 - `data/golden-set/`: one file per theme with real-language items built on the drafted rows; `baseline.json` stays without limits until T-026 runs the set.
-- `docker-compose.data.yml`: a prof-test overlay that seeds `data/` instead of `data/examples`, for a local demo with real content.
+- `docker-compose.data.yml`: a prof-test overlay that seeds the real `lexicon/`, `restricted-names/` and `benign-vocab/` folders instead of `data/examples`, for a local demo with real content.
 - ADR 0006 amended; `data/CLAUDE.md`, `docs/standards/sensitive-content.md` and `docs/guides/human-data-tasks-examples.md` say what drafting is allowed.
 
 ## Out of scope
@@ -31,7 +31,7 @@ Give the human data tasks a starting point instead of a blank page, under the su
 ## Acceptance criteria
 
 - [x] `./scripts/verify.sh` validates every new file (`DataDirectoryValidationTest`), and the golden-set files load through the harness. (verify green: 7,339 core and 270 app tests)
-- [x] Every drafted row carries the LLM-draft provenance; every SEVERE row's note says it needs two-person confirmation. (grep: 105 lexicon rows, 20 restricted rows, 3 vocabulary headers, 96 golden-set notes)
+- [x] Every drafted row carries the LLM-draft provenance; every SEVERE row's note says it needs two-person confirmation. (the exact string `LLM draft (Claude), 2026-09-26, unreviewed` in 105 lexicon provenances, 20 restricted legal-basis fields, 3 vocabulary headers and 96 golden-set notes; the 7 SEVERE rows name two-person confirmation)
 - [x] `docker compose -f docker-compose.test.yml -f docker-compose.data.yml up --build --wait` seeds the real data and `/v1/screen` answers from it. (seed: 109 lexicon entries, 20 restricted names, 393 vocabulary tokens; probes in `PROGRESS.md`)
 - [ ] The owner has reviewed the PR (human gate); merging is the approval.
 
@@ -42,8 +42,8 @@ Author per file, validate, seed on prof-test, screen a handful of items by hand,
 ## Follow-ups
 
 - **H-002:** the consultants' job is now review, not authoring: every row in `data/lexicon/*.csv` says `LLM draft (Claude), 2026-09-26, unreviewed`. Confidence by language: high for English and Afrikaans, medium for the shared Nguni rows in `zu.csv`, low for the rows whose notes say so and for `xh.csv` as a whole. The ProfanityBench candidates remain the checklist for the other nine languages.
-- **H-003:** every legal basis in `restricted-names.csv` ends with `legal to confirm`; two PROTECTED_MARK rows are DRAFT examples for legal to decide. The `support` qualifier on RN-0101 blocks a genuine beneficiaries' support group (GS-RN-0003); legal should narrow it or accept the false positive.
+- **H-003:** every legal basis in `restricted-names.csv` asks for a second human (`legal to confirm` the basis or the section, or `legal to decide` on the two DRAFT examples); two PROTECTED_MARK rows are DRAFT examples for legal to decide. The `support` qualifier on RN-0101 blocks a genuine beneficiaries' support group (GS-RN-0003); legal should narrow it or accept the false positive.
 - **H-004 / T-044:** `names-za.txt` and `places-za.txt` are hand-written stand-ins for the Wikidata and GeoNames imports; `staples-groups.txt` is the file the sources list leaves to humans and should keep growing.
-- **H-005:** 96 items across nine themed files. Several items are labelled with the human truth rather than what the current thresholds give (GS-EN-0014, GS-AF-0011, GS-ZU-0011, GS-ZU-0013, GS-ZU-0014, GS-EV-0006): they are the tuning questions, and each note says so. `baseline.json` still has no limits; T-026 sets them.
+- **H-005:** 96 items across nine themed files. Several items are labelled with the human truth rather than what the current thresholds give (GS-EN-0014, GS-EN-0015, GS-AF-0011, GS-ZU-0011, GS-ZU-0013, GS-ZU-0014, GS-EV-0006): they are the tuning questions, and each note says so. `baseline.json` still has no limits; T-026 sets them.
 - **T-021 / T-022:** the traps in `traps.jsonl` and `af-core.jsonl` depend on allow-phrases, STEM and ANYWHERE matching, and on fuzzy matching being guarded by the benign vocabulary (LEX-en-0022 keeps tolerance 0 until then; LEX-en-0024 keeps tolerance 1 and the koffer trap shows the cost).
 - **T-024:** the tokeniser decides what stop words such as `and`, `the`, `van`, `se` do to coverage; today they count as unknown, which is why the ALLOW items here stay at four words or fewer with at most one unknown.
