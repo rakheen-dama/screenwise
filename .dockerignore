@@ -1,6 +1,7 @@
 **/target
 e2e/node_modules
 e2e/output
+e2e/.jwt
 e2e/playwright-report
 logs
 .git

@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { randomInt } from "node:crypto";
 import type { APIRequestContext, Page } from "@playwright/test";
-import { test, expect, CLIENTS, CONSOLE_USERS, FIXTURE, screen, hasProfTestDb } from "../fixtures";
+import { test, expect, CLIENTS, CONSOLE_USERS, FIXTURE, screen, hasProfTestDb, asOps } from "../fixtures";
 
 // Phase 1 exit criterion (T-037): screened text never reaches a log line at INFO or above, nor a
 // metric label. A unique marker goes through every path that handles text, then the real app log
@@ -33,8 +33,8 @@ function parse(line: string): LogLine | undefined {
 }
 
 async function scrape(request: APIRequestContext): Promise<string> {
-  // Unauthenticated until T-036 locks the actuator down; only the e2e profile exposes it.
-  const res = await request.get("/actuator/prometheus", { headers: { Accept: "text/plain" } });
+  // Operators and the scraper only (T-036); only the e2e profile exposes it.
+  const res = await request.get("/actuator/prometheus", { headers: { ...asOps(), Accept: "text/plain" } });
   expect(res.status()).toBe(200);
   return res.text();
 }

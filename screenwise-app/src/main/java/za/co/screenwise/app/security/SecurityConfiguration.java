@@ -1,6 +1,7 @@
 package za.co.screenwise.app.security;
 
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.Filter;
 import java.util.List;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -21,10 +22,13 @@ import org.springframework.security.web.SecurityFilterChain;
  * Who may call what, deny by default (docs/standards/security.md). Two chains:
  *
  * <ol>
- *   <li>Client API, probes and the OpenAPI document: Spring Security steps aside (no session, no
- *       CSRF: there are no cookies to forge). {@link BearerTokenFilter} authenticates {@code /v1/*};
- *       it is a plain servlet filter at the lowest precedence, so it runs after Spring Security's
- *       chain has added its headers.
+ *   <li>Client API, actuator and the OpenAPI document: an OAuth2 resource server (ADR 0010). Bearer
+ *       JWTs are validated locally by {@link ApiTokens}; {@link ApiAccess} is the complete route
+ *       table; 401 and 403 are {@link ApiProblems}. Stateless, no CSRF: there are no cookies to
+ *       forge. After the chain, three servlet filters on {@code /v1/*} in a fixed order: {@link
+ *       ClientIdFilter}, {@link RateLimitFilter}, {@link RequestSizeFilter}. They sit outside
+ *       Spring Security so their order is a number set here, and requests the chain refuses never
+ *       reach them.
  *   <li>Everything else, the admin console included: form login, CSRF on every state-changing
  *       request, and {@link ConsoleAccess} as the complete route table (unknown paths denied).
  *       Error dispatches are let through so a 403 or 404 page can render.
@@ -40,25 +44,55 @@ class SecurityConfiguration {
     static final String CONSOLE_CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self';"
             + " object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
-    @Bean
-    FilterRegistrationBean<BearerTokenFilter> bearerTokenFilter(ApiClientProperties properties) {
-        FilterRegistrationBean<BearerTokenFilter> registration =
-                new FilterRegistrationBean<>(new BearerTokenFilter(properties));
-        registration.addUrlPatterns("/v1/*");
-        return registration;
-    }
+    /** After Spring Security's chain, which Boot registers at {@code -100}; in this order. */
+    static final int CLIENT_ID_ORDER = 0;
 
-    // SKELETON: completed by T-036 (resource server with JWTs; actuator exposure locked down)
+    static final int RATE_LIMIT_ORDER = 1;
+    static final int REQUEST_SIZE_ORDER = 2;
+
     @Bean
     @Order(1)
-    SecurityFilterChain api(HttpSecurity http) {
+    SecurityFilterChain api(HttpSecurity http, ApiAuthProperties auth) {
         // /v3/api-docs.yaml is springdoc's YAML form of the same document.
         return http.securityMatcher("/v1/**", "/actuator/**", "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml")
-                .authorizeHttpRequests(requests -> requests.anyRequest().permitAll())
+                .authorizeHttpRequests(requests -> requests.anyRequest().access(new ApiAccess()))
+                .oauth2ResourceServer(server -> server.jwt(jwt -> jwt.decoder(ApiTokens.decoder(auth))
+                                .jwtAuthenticationConverter(ApiTokens.converter(auth)))
+                        .authenticationEntryPoint(ApiProblems.ENTRY_POINT)
+                        .accessDeniedHandler(ApiProblems.ACCESS_DENIED))
+                .exceptionHandling(errors -> errors.authenticationEntryPoint(ApiProblems.ENTRY_POINT)
+                        .accessDeniedHandler(ApiProblems.ACCESS_DENIED))
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(cache -> cache.disable())
                 .build();
+    }
+
+    @Bean
+    FilterRegistrationBean<ClientIdFilter> clientIdFilter() {
+        return onClientApi(new ClientIdFilter(), CLIENT_ID_ORDER);
+    }
+
+    @Bean
+    RateLimiter rateLimiter(ApiLimitProperties limits) {
+        return new RateLimiter(limits.rateLimits(), System::nanoTime, RateLimiter.MAX_BUCKETS);
+    }
+
+    @Bean
+    FilterRegistrationBean<RateLimitFilter> rateLimitFilter(RateLimiter limiter) {
+        return onClientApi(new RateLimitFilter(limiter), RATE_LIMIT_ORDER);
+    }
+
+    @Bean
+    FilterRegistrationBean<RequestSizeFilter> requestSizeFilter(ApiLimitProperties limits) {
+        return onClientApi(new RequestSizeFilter(limits.maxRequestSize()), REQUEST_SIZE_ORDER);
+    }
+
+    private static <F extends Filter> FilterRegistrationBean<F> onClientApi(F filter, int order) {
+        FilterRegistrationBean<F> registration = new FilterRegistrationBean<>(filter);
+        registration.addUrlPatterns("/v1/*");
+        registration.setOrder(order);
+        return registration;
     }
 
     @Bean

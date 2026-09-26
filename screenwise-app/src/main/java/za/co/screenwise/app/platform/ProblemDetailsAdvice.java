@@ -45,6 +45,16 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
     @Override
     protected @Nullable ResponseEntity<Object> handleHttpMessageNotReadable(
             HttpMessageNotReadableException e, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        for (Throwable cause = e.getCause(); cause != null; cause = cause.getCause()) {
+            if (cause instanceof RequestTooLargeException tooLarge) {
+                return fixed(
+                        e,
+                        headers,
+                        HttpStatus.CONTENT_TOO_LARGE,
+                        request,
+                        RequestTooLargeException.detail(tooLarge.limitBytes()));
+            }
+        }
         return fixed(e, headers, status, request, "The request body is not valid JSON of the expected shape.");
     }
 

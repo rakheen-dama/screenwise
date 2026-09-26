@@ -5,17 +5,26 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterProperties;
 import org.springframework.mock.env.MockEnvironment;
 
 class SecurityConfigurationTest {
 
     @Test
-    void theBearerFilterGuardsTheClientApiAndNothingElse() {
-        // Actuator probes and /v3/api-docs must stay reachable without a client token.
-        var registration = new SecurityConfiguration().bearerTokenFilter(new ApiClientProperties(List.of()));
+    void theClientFiltersGuardTheClientApiOnlyAfterSpringSecurityInAFixedOrder() {
+        var configuration = new SecurityConfiguration();
+        var limits = new ApiLimitProperties(null, null);
+        var clientId = configuration.clientIdFilter();
+        var rateLimit = configuration.rateLimitFilter(configuration.rateLimiter(limits));
+        var size = configuration.requestSizeFilter(limits);
 
-        assertThat(registration.getUrlPatterns()).containsExactly("/v1/*");
-        assertThat(registration.getFilter()).isInstanceOf(BearerTokenFilter.class);
+        // Actuator probes and /v3/api-docs must not need a client id.
+        for (var registration : List.of(clientId, rateLimit, size)) {
+            assertThat(registration.getUrlPatterns()).containsExactly("/v1/*");
+            assertThat(registration.getOrder()).isGreaterThan(SecurityFilterProperties.DEFAULT_FILTER_ORDER);
+        }
+        assertThat(clientId.getOrder()).isLessThan(rateLimit.getOrder());
+        assertThat(rateLimit.getOrder()).isLessThan(size.getOrder());
     }
 
     @Test
