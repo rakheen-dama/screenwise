@@ -36,10 +36,10 @@ Note: `sqlWrite` (a write-capable `e2e/tests/fixtures.ts` helper) is created by 
 
 ## Acceptance criteria
 
-- [ ] Unit tests for the reload state machine and listener: notify, poll, failure, retry, reconnect with backoff, metrics recorded.
-- [ ] `e2e/tests/api/reload.spec.ts` (skipped outside prof-test): the spec restarts the database (`docker compose -f docker-compose.test.yml restart postgres`), waits for readiness UP, makes a lexicon change through `sqlWrite` (an ACTIVE synthetic row plus a `lexicon_version` row) and polls `/v1/screen` until the new term is BLOCK under a higher lexicon version, asserting well under 5 minutes; `/actuator/info` shows the reload.
-- [ ] p99 of `/v1/screen` during a rebuild is within budget on `e2e/load/p99.mjs`; numbers in the PR.
-- [ ] Every `SKELETON` marker naming T-032 is removed; `./scripts/verify.sh` and `./scripts/e2e.sh` pass.
+- [x] Unit tests for the reload state machine and listener: notify, poll, failure, retry, reconnect with backoff, metrics recorded. (`SnapshotReloaderTest`, `VersionListenerTest`, `SnapshotRefreshTest`, `BackoffTest`, `SnapshotStatusReportingTest`)
+- [x] `e2e/tests/api/reload.spec.ts` (skipped outside prof-test): the spec restarts the database (`docker compose -f docker-compose.test.yml restart --no-deps postgres`; without `--no-deps` compose restarts the app too), waits for readiness UP, makes a lexicon change through `sqlWrite` (an ACTIVE synthetic row plus a `lexicon_version` row) and polls `/v1/screen` until the new term is BLOCK under a higher lexicon version, asserting well under 5 minutes (the whole spec ran in 4.9 s); `/actuator/info` shows the reload and an unchanged `loadedAt` before the write proves the app was not restarted.
+- [x] p99 of `/v1/screen` during a rebuild is within budget on `e2e/load/p99.mjs`; numbers in the PR. (baseline p99 6.25 ms; with a `lexicon_version` row inserted every second for 40 s, 42 reloads, p99 5.11 ms, max 9.62 ms)
+- [x] Every `SKELETON` marker naming T-032 is removed; `./scripts/verify.sh` and `./scripts/e2e.sh` pass.
 
 ## Plan
 
@@ -69,3 +69,9 @@ Challenged by the `architect` subagent; its changes: the listener gets a dedicat
 **Risks:** the named volume slows the stack start a little on macOS; Awaitility-based listener tests must use short backoffs (10 to 20 ms) to stay fast; the restart spec adds about 15 s to the e2e run.
 
 ## Follow-ups
+
+- **T-043:** the change check compares one `long`; when policy versions join it, `SnapshotSource.currentVersion()` becomes a tuple and `screenwise.snapshot.lexicon.version` keeps its meaning. The listener's channel already carries every `lexicon_version` insert; T-043's trigger on `policy_profile` notifies the same channel.
+- **T-037:** `docs/runbook/metrics.md` now exists with every registered metric; `/actuator/prometheus` is 404 on prof-test because no Prometheus registry is on the classpath although the e2e profile exposes it (`management.endpoints.web.exposure.include`). T-037 adds the dependency and the registry-versus-document test.
+- **T-034:** the pool comment in `application.yml` leaves Hikari's `connection-timeout` at its 30 s default for T-034 to decide with the writer's paused-database spec; readiness (`db-extensions`) also waits that long after a restart.
+- **T-036:** `lastFailure` (an exception class) stays out of `/actuator/info` until the endpoint is authenticated; add it there then.
+- **T-030 / T-034:** `sqlWrite` and `composeTest` in `e2e/tests/fixtures.ts` are the shared helpers those specs use (`pause`/`unpause` through `composeTest`).

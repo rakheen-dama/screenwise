@@ -18,7 +18,7 @@ node e2e/load/p99.mjs --method GET --path /actuator/health/liveness     # any ot
 
 | Path | Purpose |
 | --- | --- |
-| `tests/fixtures.ts` | Credentials for the `e2e` profile, synthetic fixture texts, `screen()` helper, `sql()` to prove a row was persisted (prof-test only) |
+| `tests/fixtures.ts` | Credentials for the `e2e` profile, synthetic fixture texts, `screen()` helper, `sql()` to prove a row was persisted, `sqlWrite()` for state a spec cannot create through the API, `composeTest()` to disturb the stack on purpose (all three prof-test only) |
 | `tests/api/*.spec.ts` | API contract through `request`; no browser |
 | `tests/console/*.spec.ts` | Admin console flows in Chromium |
 | `load/p99.mjs` | Latency probe: sequential requests, p50/p95/p99/max; exits 1 on any non-2xx. Not the benchmark (T-038) |
@@ -28,6 +28,6 @@ node e2e/load/p99.mjs --method GET --path /actuator/health/liveness     # any ot
 
 - Specs use the synthetic tokens from `data/examples` and `fixtures.ts`. No real offensive terms, ever.
 - A spec for a feature that does not exist yet is committed with `test.fixme(true, "T-0xx: ...")`, and the task that builds the feature removes the fixme. That keeps the suite green while showing the contract ahead of time.
-- Specs that change state (lexicon add, queue actions) use unique synthetic terms so they can run in any order; `workers: 1` keeps them from interleaving.
+- Specs that change state (lexicon add, queue actions) use unique synthetic terms so they can run in any order; `workers: 1` keeps them from interleaving. A spec that disturbs the stack (`@reload` restarts postgres) waits for readiness and one successful query before it ends, so the next spec finds a healthy stack.
 - Console specs find elements by label, role or `data-testid`; never by CSS class.
 - Every task that touches a request path, persistence, the console or the LLM tier adds or extends a spec here (definition of done).
