@@ -48,6 +48,12 @@ export SPRING_DATASOURCE_PASSWORD=screenwise   # local prof-dev only, as in dock
 curl -s localhost:8080/actuator/health/readiness
 ```
 
+A fresh prof-dev database has an empty lexicon, and readiness stays DOWN until data is imported. Either import the synthetic examples (`docs/runbook/import.md`), or allow it for development:
+
+```bash
+export SCREENWISE_SNAPSHOT_ALLOW_EMPTY_LEXICON=true
+```
+
 ### Admin console users on prof-dev
 
 Nobody can sign in to `/admin` until users are configured, and a password must name its encoding. `{noop}` (plain text) is refused outside the `e2e` profile, so hash it first. `htpasswd` ships with macOS and most Linux distributions, and Spring accepts its `$2y$` bcrypt:
