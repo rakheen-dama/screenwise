@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * The {@code e2e} start-up seed: when {@code screenwise.seed.path} is set, imports that data root
- * with {@link DataImport} before the first snapshot loads, as actor {@value DataImport#SEED}. Test
+ * with {@link DataImport} before the first snapshot loads, as actor {@code seed}, which may import rows marked unreviewed. Test
  * stacks only: a seed path outside the {@code e2e} profile stops start-up rather than being honoured
  * or silently ignored (the environment variable binds in any profile); elsewhere data arrives through
  * the import command (docs/runbook/import.md). Any problem stops start-up before anything is
@@ -46,7 +46,7 @@ public final class SeedImport {
         if (!environment.matchesProfiles(PROFILE)) {
             throw new IllegalStateException("screenwise.seed.path is set but the e2e profile is not active");
         }
-        ImportReport report = dataImport.run(Path.of(path), false, DataImport.SEED);
+        ImportReport report = dataImport.run(Path.of(path), false, DataImport.Caller.SEED);
         log.info("Seed: {}", String.join("; ", report.lines()));
     }
 }

@@ -56,7 +56,7 @@ class DataImportTest {
     }
 
     private ImportReport run() {
-        return dataImport.run(root, false, DataImport.COMMAND);
+        return dataImport.run(root, false, DataImport.Caller.COMMAND);
     }
 
     private void append(String file, String line) throws IOException {
@@ -206,7 +206,7 @@ class DataImportTest {
 
     @Test
     void aDryRunWritesNothingAndPrintsCountsWithoutAnyText() {
-        ImportReport report = dataImport.run(root, true, DataImport.COMMAND);
+        ImportReport report = dataImport.run(root, true, DataImport.Caller.COMMAND);
 
         assertThat(store.writes).isEmpty();
         assertThat(store.versions).isEmpty();
@@ -228,6 +228,37 @@ class DataImportTest {
                 .isInstanceOf(DataValidationException.class)
                 .hasMessageContaining("duplicate id");
         assertThat(store.transactions).isZero();
+    }
+
+    @Test
+    void theCommandRefusesRowsMarkedUnreviewedNamingThemAndReadsNothing() throws IOException {
+        replace(
+                "lexicon-synthetic.csv",
+                "ACTIVE,synthetic fixture,mild colloquialism",
+                "ACTIVE,LLM draft (Claude) 2026-09-26 unreviewed,mild colloquialism");
+        replace(
+                "restricted-names-synthetic.csv",
+                "synthetic fixture,engineering,2027-01-01,ACTIVE\nRN-0002",
+                "synthetic fixture unreviewed,engineering,2027-01-01,ACTIVE\nRN-0002");
+        replace("benign-vocab-synthetic.txt", "# source: synthetic fixture", "# source: synthetic fixture, Unreviewed");
+
+        assertThatThrownBy(this::run).isInstanceOfSatisfying(ImportRefusedException.class, refused -> {
+            assertThat(refused.ids()).containsExactly("LEX-zz-0003", "RN-0001", "examples/benign-vocab-synthetic.txt");
+            assertThat(refused.getMessage()).contains("unreviewed").doesNotContain("zzmild", "zzbrand");
+        });
+        assertThat(store.transactions).isZero();
+    }
+
+    @Test
+    void theE2eSeedMayImportUnreviewedRowsBecauseItRunsOnTestStacksOnly() throws IOException {
+        replace(
+                "lexicon-synthetic.csv",
+                "ACTIVE,synthetic fixture,mild colloquialism",
+                "ACTIVE,LLM draft (Claude) 2026-09-26 unreviewed,mild colloquialism");
+
+        dataImport.run(root, false, DataImport.Caller.SEED);
+
+        assertThat(store.lexicon).containsKey("LEX-zz-0003");
     }
 
     @Test
@@ -256,7 +287,7 @@ class DataImportTest {
 
     @Test
     void aPathThatIsNotADirectoryIsRefused() {
-        assertThatThrownBy(() -> dataImport.run(root.resolve("missing"), false, DataImport.COMMAND))
+        assertThatThrownBy(() -> dataImport.run(root.resolve("missing"), false, DataImport.Caller.COMMAND))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("the data root is not a directory");
     }

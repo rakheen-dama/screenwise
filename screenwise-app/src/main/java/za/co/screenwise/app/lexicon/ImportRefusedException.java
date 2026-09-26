@@ -3,8 +3,9 @@ package za.co.screenwise.app.lexicon;
 import java.util.List;
 
 /**
- * The import would overwrite lexicon rows it did not create (the console's, for example); nothing
- * was written. Names the ids, never their text.
+ * The import was refused before anything was written: rows marked unreviewed, or lexicon ids that
+ * belong to rows the importer did not create (the console's, for example). Names the ids (and
+ * vocabulary file paths), never their text.
  */
 final class ImportRefusedException extends RuntimeException {
 
@@ -12,9 +13,8 @@ final class ImportRefusedException extends RuntimeException {
 
     private final List<String> ids;
 
-    ImportRefusedException(List<String> ids) {
-        super("these lexicon ids exist but were not created by the importer: " + String.join(", ", ids)
-                + "; give the file rows new ids, nothing was written");
+    ImportRefusedException(String reason, List<String> ids) {
+        super(reason + ": " + String.join(", ", ids) + "; nothing was written");
         this.ids = List.copyOf(ids);
     }
 

@@ -131,7 +131,7 @@ class JdbcLexiconEditStore implements LexiconEditStore {
             }
             setStatus(id, EntryStatus.ACTIVE);
             long version = jdbc.sql(NEW_VERSION)
-                    .param("creator", draft.createdBy() == null ? DataImport.SEED : draft.createdBy())
+                    .param("creator", draft.createdBy() == null ? DataImport.Caller.SEED.actor() : draft.createdBy())
                     .param("approver", approver)
                     .param("summary", "console: " + id + " activated")
                     .query(Long.class)

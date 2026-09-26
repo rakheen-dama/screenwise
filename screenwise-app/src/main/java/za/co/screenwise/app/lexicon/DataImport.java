@@ -15,6 +15,7 @@ import java.util.OptionalLong;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 import za.co.screenwise.app.lexicon.ImportRows.LexiconRow;
@@ -47,6 +48,10 @@ import za.co.screenwise.core.data.RestrictedNameLoader;
  *       {@value #PROVENANCE_PREFIX}, and a stored row with an imported id and any other provenance
  *       (the console writes {@code console:<user>}) fails the import with
  *       {@link ImportRefusedException}, writing nothing.
+ *   <li>The command refuses rows marked {@code unreviewed} (a lexicon provenance, a restricted
+ *       name's legal basis, a vocabulary source), naming them and writing nothing: a production
+ *       import needs the reviewer's provenance first (data/lexicon/README.md, ADR 0006). The
+ *       {@code e2e} seed may import them, since it runs on test stacks only.
  *   <li>A dry run reads and compares the same way and writes nothing.
  * </ul>
  */
@@ -55,10 +60,28 @@ public final class DataImport {
 
     /** Marks a lexicon row as the importer's. */
     static final String PROVENANCE_PREFIX = "import:";
-    /** The actor of an import run from the command line. */
-    static final String COMMAND = "import";
-    /** The actor of the {@code e2e} start-up seed. */
-    static final String SEED = "seed";
+
+    private static final Pattern UNREVIEWED = Pattern.compile("\\bunreviewed\\b", Pattern.CASE_INSENSITIVE);
+
+    /** Who is importing: the actor recorded on the version and audit row, and what it may import. */
+    enum Caller {
+        /** The command line: production data. */
+        COMMAND("import", false),
+        /** The {@code e2e} start-up seed: test stacks only. */
+        SEED("seed", true);
+
+        private final String actor;
+        private final boolean allowsUnreviewed;
+
+        Caller(String actor, boolean allowsUnreviewed) {
+            this.actor = actor;
+            this.allowsUnreviewed = allowsUnreviewed;
+        }
+
+        String actor() {
+            return actor;
+        }
+    }
 
     private final ImportStore store;
 
@@ -69,14 +92,14 @@ public final class DataImport {
     /**
      * Imports {@code root}, or with {@code dryRun} reports what an import would do.
      *
-     * @param actor who is importing, recorded on the version and the audit row
+     * @param caller who is importing
      * @throws IllegalArgumentException if {@code root} is not a directory
      * @throws DataValidationException if any file breaks a rule; nothing is written
-     * @throws ImportRefusedException if an imported lexicon id belongs to a row the importer did not
-     *     create; nothing is written
+     * @throws ImportRefusedException if the caller may not import unreviewed rows and there are some,
+     *     or an imported lexicon id belongs to a row the importer did not create; nothing is written
      * @throws UncheckedIOException if a file cannot be read
      */
-    public ImportReport run(Path root, boolean dryRun, String actor) {
+    public ImportReport run(Path root, boolean dryRun, Caller caller) {
         if (!Files.isDirectory(root)) {
             throw new IllegalArgumentException("the data root is not a directory");
         }
@@ -86,6 +109,11 @@ public final class DataImport {
         } catch (IOException e) {
             throw new UncheckedIOException("could not read the data root", e);
         }
+        if (!caller.allowsUnreviewed && !data.unreviewed().isEmpty()) {
+            throw new ImportRefusedException(
+                    "these rows are marked unreviewed; a production import needs the reviewer's provenance first",
+                    data.unreviewed());
+        }
         List<LexiconRow> lexicon =
                 data.lexicon().stream().map(ImportRows::lexicon).toList();
         List<RestrictedRow> restricted =
@@ -93,7 +121,7 @@ public final class DataImport {
         List<TokenRow> tokens = data.vocabularies().stream()
                 .flatMap(vocabulary -> ImportRows.tokens(vocabulary).stream())
                 .toList();
-        return store.locked(tx -> apply(tx, data, lexicon, restricted, tokens, dryRun, actor));
+        return store.locked(tx -> apply(tx, data, lexicon, restricted, tokens, dryRun, caller.actor()));
     }
 
     private static ImportReport apply(
@@ -112,7 +140,9 @@ public final class DataImport {
                 .sorted()
                 .toList();
         if (!foreign.isEmpty()) {
-            throw new ImportRefusedException(foreign);
+            throw new ImportRefusedException(
+                    "these lexicon ids exist but were not created by the importer; give the file rows new ids",
+                    foreign);
         }
         Diff<LexiconRow> lexiconDiff = Diff.of(lexicon, storedLexicon, LexiconRow::id);
         Diff<RestrictedRow> restrictedDiff = Diff.of(
@@ -244,20 +274,41 @@ public final class DataImport {
         List<LexiconEntry> lexicon = new ArrayList<>();
         List<RestrictedName> restrictedNames = new ArrayList<>();
         List<BenignVocabulary> vocabularies = new ArrayList<>();
+        List<String> unreviewedVocabularies = new ArrayList<>();
         for (Path file : files) {
             String name = relative(root, file);
             try (Reader in = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
                 switch (DataFileKind.classify(name)) {
                     case LEXICON -> lexicon.addAll(LexiconLoader.load(name, in));
                     case RESTRICTED_NAMES -> restrictedNames.addAll(RestrictedNameLoader.load(name, in));
-                    case BENIGN_VOCABULARY -> vocabularies.add(BenignVocabularyLoader.load(name, in));
+                    case BENIGN_VOCABULARY -> {
+                        BenignVocabulary vocabulary = BenignVocabularyLoader.load(name, in);
+                        vocabularies.add(vocabulary);
+                        if (unreviewed(vocabulary.source())) {
+                            unreviewedVocabularies.add(name);
+                        }
+                    }
                     default -> {
                         // Candidates, golden sets and documentation are not engine data.
                     }
                 }
             }
         }
-        return new ImportData(lexicon, restrictedNames, vocabularies);
+        List<String> unreviewed = new ArrayList<>();
+        lexicon.stream()
+                .filter(entry -> unreviewed(entry.provenance()))
+                .map(LexiconEntry::id)
+                .forEach(unreviewed::add);
+        restrictedNames.stream()
+                .filter(name -> unreviewed(name.legalBasis()))
+                .map(RestrictedName::id)
+                .forEach(unreviewed::add);
+        unreviewed.addAll(unreviewedVocabularies);
+        return new ImportData(lexicon, restrictedNames, vocabularies, unreviewed);
+    }
+
+    private static boolean unreviewed(String provenance) {
+        return UNREVIEWED.matcher(provenance).find();
     }
 
     /** The path relative to the data root with {@code /} separators, as {@link DataFileKind} expects. */

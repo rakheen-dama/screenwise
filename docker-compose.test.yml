@@ -47,6 +47,8 @@ services:
     volumes:
       # /seed is a data root; files are recognised by their path under it (examples/...).
       - ./data/examples:/seed/examples:ro
+      # A second data root for the import spec, run as a one-off container (T-031).
+      - ./e2e/fixtures/seed-v2:/seed-v2:ro
     ports:
       - "127.0.0.1:8081:8080"
     healthcheck:

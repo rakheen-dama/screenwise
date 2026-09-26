@@ -113,7 +113,7 @@ class DataImportCommandTest {
     void anOwnershipRefusalExitsOneNamingTheIds() {
         int code = execute(
                 (root, dryRun) -> {
-                    throw new ImportRefusedException(List.of("LEX-en-0007"));
+                    throw new ImportRefusedException("not the importer's", List.of("LEX-en-0007"));
                 },
                 "--screenwise.import=/data");
 

@@ -18,7 +18,7 @@ import za.co.screenwise.core.data.DataValidationException;
  *
  * <p>Starts only what an import needs ({@link ImportContext}: the database, no web server, engine,
  * listener, writer, migrations or scheduled jobs), runs {@link DataImport} as actor
- * {@value DataImport#COMMAND}, prints the {@link ImportReport} and exits:
+ * {@code import}, prints the {@link ImportReport} and exits:
  *
  * <ul>
  *   <li>{@value #OK}: imported, or nothing to change;
@@ -100,7 +100,7 @@ public final class DataImportCommand {
                             // Default properties rank lowest, so an operator can still turn logging up.
                             .properties("logging.level.root=WARN", "logging.level." + OUTPUT + "=INFO")
                             .run(args)) {
-                        return context.getBean(DataImport.class).run(root, dryRun, DataImport.COMMAND);
+                        return context.getBean(DataImport.class).run(root, dryRun, DataImport.Caller.COMMAND);
                     }
                 },
                 new LogOutput());
