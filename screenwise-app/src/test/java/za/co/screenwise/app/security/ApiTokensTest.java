@@ -210,7 +210,7 @@ class ApiTokensTest {
                         .build(),
                 claims -> {});
 
-        assertThatThrownBy(() -> decoder.decode(idToken)).isInstanceOf(JwtValidationException.class);
+        assertThatThrownBy(() -> decoder.decode(dpop)).isInstanceOf(JwtValidationException.class);
     }
 
     @Test
