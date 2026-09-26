@@ -7,7 +7,7 @@ owner: agent
 model: fable
 depends_on: []
 human_gate: true
-design_refs: [docs/adr/0006-sensitive-data-human-owned.md, docs/standards/sensitive-content.md, data/README.md]
+design_refs: [ docs/adr/0006-human-owned-sensitive-data.md, docs/standards/sensitive-content.md, data/README.md]
 ---
 
 ## Goal
