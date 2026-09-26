@@ -2,24 +2,30 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { test as base, expect, type APIRequestContext } from "@playwright/test";
-import { mintToken } from "../scripts/jwt.mjs";
 
-/** Every client-API scope; a spec that tests scopes mints its own token. */
+/** Every client-API scope; a spec that tests scopes asks Keycloak for its own token. */
 export const API_SCOPES = ["screenwise.screen", "screenwise.read", "screenwise.appeal"];
 
-/** Tokens live an hour (jwt.mjs); mint a fresh one well before, for long interactive sessions. */
-const TOKEN_REUSE_MS = 45 * 60 * 1000;
+/** Where global-setup.ts leaves the tokens it fetched, for every worker. */
+export const TOKENS_ENV = "E2E_TOKENS";
 
-/** A client whose token is minted on use with the run's test key (e2e/scripts/keygen.mjs). */
-function client(id: string, scopes: string[]) {
-  let token: string | undefined;
-  let mintedAt = 0;
+export type ClientName = "a" | "b" | "ops" | "limited";
+
+/** Keycloak client ids (keycloak/screenwise-realm.json). */
+export const CLIENT_IDS: Record<ClientName, string> = {
+  a: "client-a",
+  b: "client-b",
+  ops: "screenwise-ops",
+  limited: "client-limited",
+};
+
+function client(name: ClientName) {
   return {
-    id,
+    id: CLIENT_IDS[name],
     get token(): string {
-      if (token === undefined || Date.now() - mintedAt > TOKEN_REUSE_MS) {
-        token = mintToken(id, scopes);
-        mintedAt = Date.now();
+      const token = (JSON.parse(process.env[TOKENS_ENV] ?? "{}") as Partial<Record<ClientName, string>>)[name];
+      if (!token) {
+        throw new Error(`no Keycloak token for ${CLIENT_IDS[name]}: is the stack's Keycloak up? (global-setup.ts)`);
       }
       return token;
     },
@@ -27,14 +33,14 @@ function client(id: string, scopes: string[]) {
 }
 
 /**
- * Callers for the e2e profile's test issuer (application-e2e.yml). `ops` reads the actuator;
- * `limited` has a tiny rate limit for security.spec.ts. Never real.
+ * Callers, with tokens Keycloak issued at the start of the run. `ops` reads the actuator; `limited`
+ * has a tiny rate limit for security.spec.ts (application-e2e.yml). Never real.
  */
 export const CLIENTS = {
-  a: client("client-a", API_SCOPES),
-  b: client("client-b", API_SCOPES),
-  ops: client("screenwise-ops", ["screenwise.ops"]),
-  limited: client("client-limited", API_SCOPES),
+  a: client("a"),
+  b: client("b"),
+  ops: client("ops"),
+  limited: client("limited"),
 };
 
 /** Headers for an actuator call other than the two probes. */

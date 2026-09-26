@@ -14,12 +14,14 @@ screenwise:
     schedule: "*/2 * * * * *"
     salt: e2e-retention-salt-public-never-a-real-one
   api:
-    # A test issuer whose key pair e2e/scripts/keygen.mjs makes for each run; e2e/scripts/jwt.mjs
-    # mints tokens with the private half, which never enters the repository or the image (T-036).
+    # Keycloak in the same stack issues the tokens (T-046, keycloak/screenwise-realm.json). Tokens
+    # name the host-facing issuer; the app fetches keys over the stack's own network.
     auth:
-      issuer: https://issuer.prof-test.invalid
+      issuer: http://localhost:8181/realms/screenwise
       audience: screenwise-api
-      public-key-location: file:/jwt/public.pem
+      jwk-set-uri: http://keycloak:8080/realms/screenwise/protocol/openid-connect/certs
+      # Keycloak names the client of a client-credentials token in azp.
+      client-id-claim: azp
     # Generous limits so specs and the p99 probe never trip them; client-limited has a tiny bucket
     # for the spec that trips and recovers the limit (security.spec.ts).
     rate-limits:

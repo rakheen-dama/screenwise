@@ -1,4 +1,4 @@
-# prof-dev: local development database. The app runs from your IDE or ./mvnw spring-boot:run.
+# prof-dev: local development database and token issuer. The app runs from your IDE or ./mvnw spring-boot:run.
 # Start:  docker compose up --wait        Stop: docker compose down        Reset: docker compose down -v
 # Containers are prefixed prof-dev-; the test stack (docker-compose.test.yml) is prof-test- and uses other ports.
 name: prof-dev
@@ -22,6 +22,31 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
+
+  # Local token issuer (T-046): Keycloak in dev mode, realm imported from keycloak/ on every start
+  # (no database of its own, so it always matches the file). Issuer: http://localhost:8180/realms/screenwise.
+  # Admin console: http://localhost:8180 (admin / admin, local only).
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.7.4
+    container_name: prof-dev-keycloak
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      # Tokens name this issuer however they were fetched, so the host's and the app's URLs agree.
+      KC_HOSTNAME: http://localhost:8180
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "127.0.0.1:8180:8080"
+    volumes:
+      - ./keycloak/screenwise-realm.json:/opt/keycloak/data/import/screenwise-realm.json:ro
+    healthcheck:
+      # No curl in the image: ask the management port for readiness over bash's /dev/tcp.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+      start_period: 10s
 
 volumes:
   prof-dev-pgdata:

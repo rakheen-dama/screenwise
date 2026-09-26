@@ -1,11 +1,33 @@
 import http from "node:http";
 import type { APIResponse } from "@playwright/test";
 import { test, expect, API_SCOPES, CLIENTS, FIXTURE, PROF_TEST_URL, asOps, screen } from "../fixtures";
-import { mintToken } from "../../scripts/jwt.mjs";
+import { createSign, generateKeyPairSync } from "node:crypto";
+import { requestToken } from "../keycloak";
 
-// T-036: tokens, scopes, tenancy, rate limits, the body cap and the actuator, against the real chain.
+// T-036: tokens, scopes, tenancy, rate limits, the body cap and the actuator, against the real chain,
+// with tokens from the stack's Keycloak (T-046). Expired, foreign-issuer and foreign-audience tokens
+// need the issuer's key to forge, so ApiTokensTest covers them.
 
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+function part(value: object): string {
+  return Buffer.from(JSON.stringify(value)).toString("base64url");
+}
+
+/** A real token with its claims changed: the signature no longer matches. */
+function tampered(token: string, change: Record<string, unknown>): string {
+  const [header, payload, signature] = token.split(".");
+  const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+  return `${header}.${part({ ...claims, ...change })}.${signature}`;
+}
+
+/** A well-formed token signed by a key Keycloak never published, naming a key id of its own. */
+function foreign(token: string): string {
+  const [, payload] = token.split(".");
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const input = `${part({ alg: "RS256", typ: "JWT", kid: "not-a-keycloak-key" })}.${payload}`;
+  return `${input}.${createSign("RSA-SHA256").update(input).sign(privateKey).toString("base64url")}`;
+}
 const body = { text: FIXTURE.benign, textType: "GROUP_NAME", policyProfile: "default" };
 
 test.describe("API security", () => {
@@ -25,12 +47,13 @@ test.describe("API security", () => {
     expect(none.headers()["content-type"]).toContain("application/problem+json");
     expect((await none.json()).detail).toBe("A valid bearer token is required.");
 
+    const real = CLIENTS.a.token;
     const rejected = [
       "not-a-jwt",
-      mintToken("client-a", API_SCOPES, { exp: Math.floor(Date.now() / 1000) - 3600, iat: Math.floor(Date.now() / 1000) - 7200 }),
-      mintToken("client-a", API_SCOPES, { iss: "https://elsewhere.invalid" }),
-      mintToken("client-a", API_SCOPES, { aud: "another-api" }),
-      mintToken("client-a", API_SCOPES, { client_id: null }),
+      tampered(real, { aud: "another-api" }),
+      tampered(real, { azp: "client-b" }),
+      tampered(real, { exp: Math.floor(Date.now() / 1000) - 3600 }),
+      foreign(real),
     ];
     for (const token of rejected) {
       const res = await request.post("/v1/screen", { headers: bearer(token), data: body });
@@ -38,13 +61,13 @@ test.describe("API security", () => {
       expect(res.headers()["www-authenticate"]).toBe('Bearer error="invalid_token"');
       const text = await res.text();
       expect(text).toContain("A valid bearer token is required.");
-      expect(text).not.toMatch(/expired|issuer|audience|client_id/i);
+      expect(text).not.toMatch(/expired|issuer|audience|signature|client/i);
     }
   });
 
   test("a token without the call's scope is 403 insufficient_scope", async ({ request }) => {
-    const readOnly = mintToken("client-a", ["screenwise.read"]);
-    const screenOnly = mintToken("client-a", ["screenwise.screen"]);
+    const readOnly = await requestToken("client-a", ["screenwise.read"]);
+    const screenOnly = await requestToken("client-a", ["screenwise.screen"]);
 
     const cannotScreen = await request.post("/v1/screen", { headers: bearer(readOnly), data: body });
     expect(cannotScreen.status()).toBe(403);

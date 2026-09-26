@@ -1,0 +1,237 @@
+{
+  "realm": "screenwise",
+  "enabled": true,
+  "sslRequired": "none",
+  "accessTokenLifespan": 3600,
+  "roles": {
+    "realm": [
+      {
+        "name": "reviewer"
+      },
+      {
+        "name": "lexicon_editor"
+      },
+      {
+        "name": "legal_editor"
+      },
+      {
+        "name": "approver"
+      },
+      {
+        "name": "auditor"
+      }
+    ]
+  },
+  "defaultDefaultClientScopes": [],
+  "defaultOptionalClientScopes": [],
+  "clientScopes": [
+    {
+      "name": "screenwise.screen",
+      "description": "Screen text and ask for deep review",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "screenwise.read",
+      "description": "Read decisions and the taxonomy",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "screenwise.appeal",
+      "description": "Appeal a decision",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "screenwise.ops",
+      "description": "Actuator and metrics",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "screenwise-api-audience",
+      "description": "Puts the API in the token's aud",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "screenwise-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "screenwise-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "client-a",
+      "name": "client-a",
+      "description": "API client A (tests and local use)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "client-a-local-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [
+        "screenwise-api-audience"
+      ],
+      "optionalClientScopes": [
+        "screenwise.screen",
+        "screenwise.read",
+        "screenwise.appeal"
+      ]
+    },
+    {
+      "clientId": "client-b",
+      "name": "client-b",
+      "description": "API client B, for cross-tenant checks",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "client-b-local-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [
+        "screenwise-api-audience"
+      ],
+      "optionalClientScopes": [
+        "screenwise.screen",
+        "screenwise.read",
+        "screenwise.appeal"
+      ]
+    },
+    {
+      "clientId": "client-limited",
+      "name": "client-limited",
+      "description": "API client with a tiny rate limit (application-e2e.yml)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "client-limited-local-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [
+        "screenwise-api-audience"
+      ],
+      "optionalClientScopes": [
+        "screenwise.screen",
+        "screenwise.read",
+        "screenwise.appeal"
+      ]
+    },
+    {
+      "clientId": "screenwise-ops",
+      "name": "screenwise-ops",
+      "description": "Operators and the metrics scraper",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "screenwise-ops-local-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [
+        "screenwise-api-audience"
+      ],
+      "optionalClientScopes": [
+        "screenwise.ops"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "reviewer",
+      "enabled": true,
+      "email": "reviewer@screenwise.invalid",
+      "emailVerified": true,
+      "firstName": "Reviewer",
+      "lastName": "Local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "reviewer",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "reviewer"
+      ]
+    },
+    {
+      "username": "editor",
+      "enabled": true,
+      "email": "editor@screenwise.invalid",
+      "emailVerified": true,
+      "firstName": "Editor",
+      "lastName": "Local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "editor",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "lexicon_editor"
+      ]
+    },
+    {
+      "username": "approver",
+      "enabled": true,
+      "email": "approver@screenwise.invalid",
+      "emailVerified": true,
+      "firstName": "Approver",
+      "lastName": "Local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "approver",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "approver",
+        "lexicon_editor"
+      ]
+    }
+  ]
+}
