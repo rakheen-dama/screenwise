@@ -2,7 +2,7 @@
 id: T-042
 title: "Two-person lexicon activation in the console"
 phase: 1
-status: in_progress
+status: done
 owner: agent
 model: opus
 depends_on: [T-015]
