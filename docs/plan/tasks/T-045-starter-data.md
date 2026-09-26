@@ -2,7 +2,7 @@
 id: T-045
 title: "Starter data: LLM-drafted lexicon, restricted names, vocabulary and golden set for the owner to edit"
 phase: 1
-status: in_progress
+status: done
 owner: agent
 model: fable
 depends_on: []
@@ -30,9 +30,9 @@ Give the human data tasks a starting point instead of a blank page, under the su
 
 ## Acceptance criteria
 
-- [ ] `./scripts/verify.sh` validates every new file (`DataDirectoryValidationTest`), and the golden-set files load through the harness.
-- [ ] Every drafted row carries the LLM-draft provenance; every SEVERE row's note says it needs two-person confirmation.
-- [ ] `docker compose -f docker-compose.test.yml -f docker-compose.data.yml up --build --wait` seeds the real data and `/v1/screen` answers from it.
+- [x] `./scripts/verify.sh` validates every new file (`DataDirectoryValidationTest`), and the golden-set files load through the harness. (verify green: 7,339 core and 270 app tests)
+- [x] Every drafted row carries the LLM-draft provenance; every SEVERE row's note says it needs two-person confirmation. (grep: 105 lexicon rows, 20 restricted rows, 3 vocabulary headers, 96 golden-set notes)
+- [x] `docker compose -f docker-compose.test.yml -f docker-compose.data.yml up --build --wait` seeds the real data and `/v1/screen` answers from it. (seed: 109 lexicon entries, 20 restricted names, 393 vocabulary tokens; probes in `PROGRESS.md`)
 - [ ] The owner has reviewed the PR (human gate); merging is the approval.
 
 ## Plan
