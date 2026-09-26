@@ -8,6 +8,9 @@ Every metric the app registers, with its tags and what a bad value means. T-037 
 | `screenwise.decisions.dropped` | counter | `reason` = `queue_full`, `write_failed`, `stopped` | Decisions lost before they were stored | Any rise; `queue_full` means the database cannot keep up |
 | `screenwise.decisions.write.lag` | timer | | Submit to commit | Growing: the database is slow or away |
 | `screenwise.decisions.queue.depth` | gauge | | Decisions waiting to be written | Near `screenwise.decisions.queue-capacity` |
+| `screenwise.partitions.failures` | counter | | Daily runs that could not ensure this and next month's `decision` partitions | Any rise: fix before month end or the writer's batches fail. See `operations.md` |
+| `screenwise.retention.hashed` | counter | | Decision texts replaced by their salted hash | Flat for days while retention is on and decisions age past the period |
+| `screenwise.retention.failures` | counter | | Retention runs that stopped on an error | Any rise: text is being kept past the period |
 | `screenwise.snapshot.reloads` | counter | | Snapshots built and swapped in since start | Flat after an activation the others reloaded: this instance missed it |
 | `screenwise.snapshot.reload.failures` | counter | `stage` = `check`, `load`, `build` | Reload attempts that failed, by where | `check`: the database is away; `load`: a row cannot be mapped or the read failed; `build`: the engine rejected the data set. See `operations.md` |
 | `screenwise.snapshot.reload.duration` | timer | | Load, build and swap of a successful reload | Approaching the five-minute freshness target (ADR 0003) |
