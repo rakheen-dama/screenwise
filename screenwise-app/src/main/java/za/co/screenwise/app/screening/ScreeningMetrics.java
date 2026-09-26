@@ -43,7 +43,8 @@ class ScreeningMetrics {
                     type,
                     Timer.builder("screenwise.screen.engine")
                             .tag("text_type", type.name())
-                            // 10 µs to 1 s, not the default 1 ms to 30 s: the engine runs in microseconds, and under the
+                            // 10 µs to 1 s, not the default 1 ms to 30 s: the engine runs in microseconds, and under
+                            // the
                             // default every sample would land in the first bucket.
                             .publishPercentileHistogram()
                             .minimumExpectedValue(Duration.ofNanos(10_000))
