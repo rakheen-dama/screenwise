@@ -23,8 +23,8 @@ services:
       timeout: 3s
       retries: 20
 
-  # Local token issuer (T-046): Keycloak in dev mode, realm imported from keycloak/ on every start
-  # (no database of its own, so it always matches the file). Issuer: http://localhost:8180/realms/screenwise.
+  # Local token issuer (T-046): Keycloak in dev mode with an in-memory store, so the realm is
+  # imported from keycloak/ on every start and always matches the file. Issuer: http://localhost:8180/realms/screenwise.
   # Admin console: http://localhost:8180 (admin / admin, local only).
   keycloak:
     image: quay.io/keycloak/keycloak:26.7.4
@@ -36,6 +36,9 @@ services:
       # Tokens name this issuer however they were fetched, so the host's and the app's URLs agree.
       KC_HOSTNAME: http://localhost:8180
       KC_HEALTH_ENABLED: "true"
+      # In-memory: the default dev-file store would survive a restart, and the import skips a realm
+      # that already exists, so an edited realm file would be ignored.
+      KC_DB: dev-mem
     ports:
       - "127.0.0.1:8180:8080"
     volumes:

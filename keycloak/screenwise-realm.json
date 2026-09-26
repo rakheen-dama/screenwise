@@ -2,7 +2,7 @@
   "realm": "screenwise",
   "enabled": true,
   "sslRequired": "none",
-  "accessTokenLifespan": 3600,
+  "accessTokenLifespan": 36000,
   "roles": {
     "realm": [
       {
