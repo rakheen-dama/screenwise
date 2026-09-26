@@ -93,6 +93,25 @@ class RateLimiterTest {
     }
 
     @Test
+    void atTheCapTheMapIsSweptAtMostOncePerIntervalSoNewClientsCannotForceAScanEachTime() {
+        var fastRefill =
+                new ApiLimitProperties.RateLimits(new TokenBucket.Limit(1, 10), new TokenBucket.Limit(1, 10), Map.of());
+        var limiter = limiter(fastRefill, 2);
+        limiter.take(A, Kind.SCREEN);
+        limiter.take(B, Kind.SCREEN);
+        long start = now.get();
+        assertThat(limiter.take(new ClientId("client-c"), Kind.SCREEN)).isPositive(); // swept: none full
+
+        now.set(start + SECOND / 2); // both full again, but the last sweep was half a second ago
+        assertThat(limiter.take(new ClientId("client-d"), Kind.SCREEN)).isPositive();
+        assertThat(limiter.buckets()).isEqualTo(2);
+
+        now.set(start + RateLimiter.SWEEP_EVERY_NANOS);
+        assertThat(limiter.take(new ClientId("client-d"), Kind.SCREEN)).isZero();
+        assertThat(limiter.buckets()).isEqualTo(1);
+    }
+
+    @Test
     void underConcurrencyExactlyTheCapacitySucceeds() throws Exception {
         var limiter = limiter(limits(50, 1, Map.of()), 100);
         var start = new CountDownLatch(1);

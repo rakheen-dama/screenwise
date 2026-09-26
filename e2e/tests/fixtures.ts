@@ -7,13 +7,20 @@ import { mintToken } from "../scripts/jwt.mjs";
 /** Every client-API scope; a spec that tests scopes mints its own token. */
 export const API_SCOPES = ["screenwise.screen", "screenwise.read", "screenwise.appeal"];
 
-/** A client whose token is minted on first use with the run's test key (e2e/scripts/keygen.mjs). */
+/** Tokens live an hour (jwt.mjs); mint a fresh one well before, for long interactive sessions. */
+const TOKEN_REUSE_MS = 45 * 60 * 1000;
+
+/** A client whose token is minted on use with the run's test key (e2e/scripts/keygen.mjs). */
 function client(id: string, scopes: string[]) {
   let token: string | undefined;
+  let mintedAt = 0;
   return {
     id,
     get token(): string {
-      token ??= mintToken(id, scopes);
+      if (token === undefined || Date.now() - mintedAt > TOKEN_REUSE_MS) {
+        token = mintToken(id, scopes);
+        mintedAt = Date.now();
+      }
       return token;
     },
   };

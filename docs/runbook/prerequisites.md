@@ -38,23 +38,23 @@ The `db-extensions` health indicator queries `pg_extension` and belongs to the r
 
 ## Running the app on prof-dev
 
-The app has no default datasource, so it fails to start rather than guess a database. With `prof-dev` up:
+The app has no default datasource and no default token issuer (ADR 0010), so without them it stops at start-up rather than guess. For prof-dev, make a local key pair and point the app at it; `e2e/scripts/jwt.mjs` signs tokens with the same pair and uses the prof-test issuer name, so set that. With `prof-dev` up:
 
 ```bash
 export SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/screenwise
 export SPRING_DATASOURCE_USERNAME=screenwise
 export SPRING_DATASOURCE_PASSWORD=screenwise   # local prof-dev only, as in docker-compose.yml
-./mvnw -pl screenwise-app spring-boot:run
-curl -s localhost:8080/actuator/health/readiness
-```
-
-The app also needs a token issuer (ADR 0010): without `screenwise.api.auth.issuer`, `audience` and `public-key-location` it stops at start-up. For prof-dev, make a local key pair and point the app at it; `e2e/scripts/jwt.mjs` signs tokens with the same pair (it uses the prof-test issuer name, so set that):
-
-```bash
-node e2e/scripts/keygen.mjs --keep                    # e2e/.jwt/{public,private}.pem, git-ignored
+node e2e/scripts/keygen.mjs --keep             # e2e/.jwt/{public,private}.pem, git-ignored
 export SCREENWISE_API_AUTH_ISSUER=https://issuer.prof-test.invalid
 export SCREENWISE_API_AUTH_AUDIENCE=screenwise-api
 export SCREENWISE_API_AUTH_PUBLIC_KEY_LOCATION="file:$PWD/e2e/.jwt/public.pem"   # absolute: spring-boot:run starts in screenwise-app/
+./mvnw -pl screenwise-app spring-boot:run
+```
+
+Then, from another shell in the repository root:
+
+```bash
+curl -s localhost:8080/actuator/health/readiness
 TOKEN=$(node -e 'import("./e2e/scripts/jwt.mjs").then(m => console.log(m.mintToken("client-a", ["screenwise.screen", "screenwise.read"])))')
 curl -s -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"text":"Riverbank Runners Club","textType":"GROUP_NAME"}' localhost:8080/v1/screen

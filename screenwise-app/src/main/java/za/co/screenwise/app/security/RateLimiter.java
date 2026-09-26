@@ -2,6 +2,7 @@ package za.co.screenwise.app.security;
 
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,6 +21,7 @@ final class RateLimiter {
 
     private static final Logger log = LoggerFactory.getLogger(RateLimiter.class);
     private static final long REFUSED_WAIT = TimeUnit.SECONDS.toNanos(1);
+    static final long SWEEP_EVERY_NANOS = TimeUnit.SECONDS.toNanos(1);
 
     /** Kinds of call, each with its own limit. */
     enum Kind {
@@ -33,6 +35,8 @@ final class RateLimiter {
     private final LongSupplier nanoClock;
     private final int maxBuckets;
     private final ConcurrentHashMap<Key, TokenBucket> buckets = new ConcurrentHashMap<>();
+    private final AtomicLong lastSweep = new AtomicLong();
+    private volatile boolean swept;
 
     RateLimiter(ApiLimitProperties.RateLimits limits, LongSupplier nanoClock, int maxBuckets) {
         this.limits = limits;
@@ -49,10 +53,7 @@ final class RateLimiter {
         long now = nanoClock.getAsLong();
         Key key = new Key(client, kind);
         if (!buckets.containsKey(key) && buckets.size() >= maxBuckets) {
-            // Each removal is atomic with its check, so a bucket someone just took from stays.
-            for (Key held : buckets.keySet()) {
-                buckets.computeIfPresent(held, (k, bucket) -> bucket.isFull(now) ? null : bucket);
-            }
+            sweep(now);
             if (buckets.size() >= maxBuckets) {
                 log.warn("Rate limiter holds {} active buckets; refusing a client without one", buckets.size());
                 return REFUSED_WAIT;
@@ -65,6 +66,22 @@ final class RateLimiter {
             return current;
         });
         return wait[0];
+    }
+
+    /**
+     * Drops full buckets, at most once per {@link #SWEEP_EVERY_NANOS}: a stream of new clients at the
+     * cap must not buy a full scan each. Each removal is atomic with its check, so a bucket someone
+     * just took from stays.
+     */
+    private void sweep(long now) {
+        long last = lastSweep.get();
+        if ((swept && now - last < SWEEP_EVERY_NANOS) || !lastSweep.compareAndSet(last, now)) {
+            return;
+        }
+        swept = true;
+        for (Key held : buckets.keySet()) {
+            buckets.computeIfPresent(held, (k, bucket) -> bucket.isFull(now) ? null : bucket);
+        }
     }
 
     /** Buckets held, for tests. */
