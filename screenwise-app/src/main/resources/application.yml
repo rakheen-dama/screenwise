@@ -62,9 +62,6 @@ screenwise:
   #   - username: <name>
   #     password: "{bcrypt}<hash>"
   #     roles: [reviewer]   # reviewer, lexicon_editor, legal_editor, approver, auditor
-  # One-step add-and-activate of lexicon terms, bypassing two-person approval (skeleton until
-  # T-042). Off unless a profile or the environment switches it on; only e2e does.
-  # console.lexicon.activate-immediately: false
   # Deep-review provider. Unset: every deep review escalates to the human queue. Only the e2e
   # profile sets "fake"; the Anthropic provider arrives in Phase 2.
   # deep-review.provider:

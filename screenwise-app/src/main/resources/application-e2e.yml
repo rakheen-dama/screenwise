@@ -13,18 +13,20 @@ screenwise:
       token: e2e-token-client-a
     - id: client-b
       token: e2e-token-client-b
-  # Console users for the skeleton (T-013), and the one-step lexicon add the e2e flow uses; both
-  # are off by default (no users; activate-immediately false).
+  # Console users (T-013; none by default). The editor cannot approve, so the feedback-loop spec
+  # proves the hand-off between two people; the approver can also draft, so the same spec proves
+  # the store refuses them their own draft (T-042).
   console:
-    lexicon:
-      activate-immediately: true
     users:
       - username: reviewer
         password: "{noop}reviewer"
         roles: [reviewer]
       - username: editor
         password: "{noop}editor"
-        roles: [lexicon_editor, approver]
+        roles: [lexicon_editor]
+      - username: approver
+        password: "{noop}approver"
+        roles: [approver, lexicon_editor]
 
 management:
   endpoints:

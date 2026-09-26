@@ -12,6 +12,8 @@ export const CLIENTS = {
 export const CONSOLE_USERS = {
   reviewer: { username: "reviewer", password: "reviewer" },
   editor: { username: "editor", password: "editor" },
+  // Also a lexicon_editor, so a spec can prove the store refuses an approver their own draft.
+  approver: { username: "approver", password: "approver" },
 } as const;
 
 /** Synthetic tokens from data/examples. Tests never contain real offensive terms. */

@@ -60,6 +60,6 @@ export SCREENWISE_CONSOLE_USERS_0_ROLES_0=reviewer
 export SCREENWISE_CONSOLE_USERS_0_ROLES_1=lexicon_editor
 ```
 
-To add lexicon terms from the console in prof-dev, also `export SCREENWISE_CONSOLE_LEXICON_ACTIVATE_IMMEDIATELY=true`. It is off by default because it skips two-person approval (until T-042).
+A lexicon term added from the console is a draft until a different user with the `approver` role activates it on the drafts page, so to try the whole flow in prof-dev configure two users (`..._USERS_1_...`).
 
-Roles: `reviewer` (review queue), `lexicon_editor` (lexicon list and add), `legal_editor`, `approver` and `auditor` (no pages yet). The `e2e` profile does not start outside prof-test (`TestProfileGuard`), so its test users are not an option here.
+Roles: `reviewer` (review queue), `lexicon_editor` (lexicon list and add), `approver` (lexicon drafts: activate or reject), `legal_editor` and `auditor` (no pages yet). The `e2e` profile does not start outside prof-test (`TestProfileGuard`), so its test users are not an option here.
