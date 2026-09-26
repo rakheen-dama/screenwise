@@ -46,38 +46,40 @@ Turn signals into ALLOW, BLOCK or REVIEW exactly as section 10 describes, from a
 
 ## Plan
 
+Challenged by the `architect` subagent before coding; its changes are marked *(architect)*.
+
 **Model (core `policy` package, records with a builder, validated at construction):**
 
-- `Thresholds(OptionalDouble review, OptionalDouble block)`: two thresholds on a combined score in [0, 1]. A score at or above `review` sends the category to REVIEW; at or above `block` blocks; an absent threshold never fires, so `Thresholds.NONE` is "always pass". Invariant `review <= block`. Factories `of(review, block)`, `reviewFrom(x)`, `blockFrom(x)`.
-- `SeverityThresholds(Map<Severity, Thresholds>)`: thresholds by severity; a missing severity passes; `NONE` may not have thresholds (a clean signal never decides).
-- `CategoryRule(SeverityThresholds defaults, Map<TargetGroup, SeverityThresholds> byTargetGroup)`: per category, with optional target-group overrides (hate speech by protected ground). Lookup is `EnumMap` reads, no allocation.
-- `Uncertainty(double minimumCoverage, double modelConfidence)`: rule 5's parameters.
-- `PolicyProfile(String name, long version, Map<Category, CategoryRule> rules, Uncertainty uncertainty)`: rules for every category except `RESTRICTED_NAME` (rule 1 owns it; a rule for it is rejected). `PolicyProfile.builder(name, version)`. Unknown category names can only arrive through T-043's parser, since `Category` is an enum; the constructor rejects a missing or extra category by name.
+- `Thresholds(double review, double block)`: two thresholds on a combined score in [0, 1]. A score above `review` sends the category to REVIEW; above `block` blocks; at a threshold the lenient side applies, so 1.0 means never (scores never exceed 1.0) and `Thresholds.PASS` is `(1.0, 1.0)`. Invariant `review <= block`. *(architect: exclusive on plain doubles instead of `OptionalDouble` with absent = never; T-043's JSON is then two required numbers per severity.)*
+- `SeverityThresholds(Map<Severity, Thresholds>)`: thresholds for LOW, MEDIUM, HIGH and SEVERE, all four required so a mistyped key cannot silently pass; NONE never has thresholds. Factories `all(Thresholds)`, `from(Severity floor, Thresholds band)` (the band at and above the floor, PASS below) and `of(low, medium, high, severe)`. *(architect: require every severity.)*
+- `Uncertainty(double minimumCoverage, double modelConfidence)`: rule 5's parameters. A model is confident when its certainty, `max(score, 1 - score)`, reaches `modelConfidence`, so a confidently clean model counts. *(architect: the plan's "score at or above the threshold" only ever matched a model that had already blocked.)*
+- `PolicyProfile(String name, long version, Map<Category, SeverityThresholds> rules, Uncertainty uncertainty, Set<String> verifiedOwners)`: rules for every category except `RESTRICTED_NAME` (rule 1 owns it; a rule for it is rejected); `verifiedOwners` is section 8's allow-list of restricted-name ids the profile permits a claim for. `PolicyProfile.builder(name, version)`. Unknown category names can only arrive through T-043's parser, since `Category` is an enum; the constructor rejects a missing or extra category by name. Rule maps are stored as unmodifiable `EnumMap`s so lookups are array reads and equality stays structural. *(architect: verified owners on the profile, per section 8.)*
 - `PolicyInput(signals, coverage, Set<String> verifiedOwnerClaims)`: claims are restricted-name ids; a two-argument constructor keeps the skeleton's shape for T-023 to extend.
 - `PolicyDecision(verdict, confidence, reasonCodes, List<EvidenceRef> claimedRestrictedNames)`: the skip is recorded; a three-argument constructor keeps the skeleton's shape.
-- Built-ins `PolicyProfile.defaultProfile()`, `strictProfile()`, `lenientProfile()` and `builtIn()`, from the section 10 table, marked placeholders. Categories the table does not name get a pattern: profanity-like (PROFANITY, INSULT, SEXUAL, GRAPHIC) follows the PROFANITY column; the rest follow the HATE_SPEECH column. Placeholder bands: a "Block" cell is review from 0.5 and block from 0.8; a "Review" cell is review from 0.5; model confidence 0.9.
+- `SignalSource.PAST_DECISION`: the similarity stage's exact match to a past human decision, kept apart from `SIMILARITY` so rule 3 never rests on a floating-point score being exactly 1.0. Severity NONE means the human allowed; anything else, the category and severity they assigned. Additive; the column is text. *(architect.)*
+- Built-ins `PolicyProfile.defaultProfile()`, `strictProfile()`, `lenientProfile()` and `builtIn()`, from the section 10 table, marked placeholders. Categories the table does not name get a pattern: profanity-like (PROFANITY, INSULT, SEXUAL, GRAPHIC) follows the PROFANITY column; the rest follow the HATE_SPEECH column; the full table goes into section 10 and one non-blocking inbox item asks a human to confirm the grouping. Placeholder bands: a "Block" cell is review above 0.5 and block above 0.8; a "Review" cell is review above 0.5; model confidence 0.9.
+- Target-group overrides: dropped; no example profile needs one and nothing defines "where it matters". Under Follow-ups. *(architect.)*
 
-**Rules in `decide`, one pass over the signals, primitives only until the decision is built:**
+**Rules in `decide`, one pass over the signals on locals (no per-category accumulator: the maximum per category crosses a threshold exactly when some signal does, so T-026 replaces the combination without touching the loop):**
 
-1. `RESTRICTED_NAME` source: blocks unless its evidence id is claimed; a claimed hit is recorded and takes no further part (rule 4 skips the `RESTRICTED_NAME` category).
+1. `RESTRICTED_NAME` source: blocks unless its evidence id is both claimed by the request and in the profile's `verifiedOwners`; a skipped hit is recorded and takes no further part. Rule 4 ignores the `RESTRICTED_NAME` category from any source.
 2. `LEXICON` or `LEXICON_FUZZY` at SEVERE: blocks.
-3. `SIMILARITY` at score exactly 1.0 is an exact match to a past human decision: severity NONE means the human allowed, anything else means they blocked. It outranks rules 4 and 5 (that is what "follows that decision" means) but not rules 1 and 2. Two exact matches that disagree: block wins. Non-exact similarity signals go to rule 4.
-4. Every other signal: combined score is the maximum per category and severity (T-026 replaces this); compared with the profile's thresholds for its category, target group and severity.
-5. Coverage below `minimumCoverage` and no `MODEL` signal at or above `modelConfidence`: REVIEW.
+3. `PAST_DECISION`: follows the human. It outranks rules 4 and 5 (that is what "follows that decision" means) but not rules 1 and 2. Two exact matches that disagree: block wins.
+4. Every other signal (including `SIMILARITY` and `MODEL`): its score against the profile's thresholds for its category and severity.
+5. Coverage below `minimumCoverage` and no confident `MODEL` signal: REVIEW.
 
 Strictest verdict wins; every rule that reached it adds its code. A past ALLOW pre-empted by rule 1 or 2 adds no code.
 
 **Confidence (documented in section 10, `ScreeningResult` points there):**
 
-- BLOCK by rule 1, 2 or 3: 1.0. BLOCK by rule 4 alone: the highest score that crossed a block threshold.
-- ALLOW by rule 3: 1.0.
-- ALLOW or REVIEW otherwise: the engine's grasp of the text, the larger of the coverage ratio and the best confident model score. So an ALLOW is never below `minimumCoverage`, and a REVIEW says how much of the text was understood.
+- BLOCK, or ALLOW by rule 3: the highest score among the signals that produced the verdict (a restricted name and an exact past decision score 1.0 by construction; a fuzzy SEVERE hit reports its own score).
+- Otherwise (ALLOW or REVIEW): the engine's grasp of the text, the larger of the coverage ratio and the certainty of the most certain confident model. An ALLOW is therefore never below `minimumCoverage`; for a REVIEW the number says how much of the text was understood, not how sure the review is.
 
-**ArchUnit:** `STAGES_NEVER_DEPEND_ON_VERDICTS`, parameterised by root like `packagesFreeOfCycles`, over `data`, `match`, `normalise` and `vocab`: no dependency on `Verdict`, `PolicyDecision` or `..policy..`. Fixture `archfixture/stages/match/ReturnsVerdict`.
+**ArchUnit:** done. `STAGES_NEVER_DEPEND_ON_VERDICTS` over `data`, `match`, `normalise` and `vocab` (no `Verdict`, no `..policy..`), fixtures `archfixture/stages/match/ReturnsVerdict` and `archfixture/stages/vocab/UsesPolicy`.
 
-**Tests:** `ThresholdsTest`, `SeverityThresholdsTest`, `CategoryRuleTest`, `PolicyProfileValidationTest` (messages name fields, never values), `PolicyProfileTest` rewritten: boundaries (0.49/0.5/0.51, 0.79/0.8/0.81), rule order with conflicting signals, strictest wins, each table row as a parameterised case for all three profiles, rule 3 synthetic signal both ways, verified-owner skip, confidence boundaries, an allocation-light check (no stream, no boxing: by inspection and a loop-based timing sanity test is not needed).
+**Tests:** `ThresholdsTest`, `SeverityThresholdsTest`, `UncertaintyTest`, `PolicyProfileValidationTest` (messages name fields, never values), `PolicyProfileTest` rewritten: boundaries (0.49/0.5/0.51, 0.79/0.8/0.81), rule order with conflicting signals, strictest wins, each table row as a parameterised case for all three profiles, rule 3 synthetic signal both ways, verified-owner skip (claim alone, allow-list alone, both), confidence boundaries.
 
-**Docs:** section 10 gains the model, the boundary semantics, the placeholder combination, the rule 3 convention, the rule 5 model clause, the claim skip and the confidence definition. `screenwise-core/CLAUDE.md` gets one line on the policy package. `ScreeningResult` Javadoc points at section 10.
+**Docs:** section 10 gains the model, the boundary semantics, the placeholder combination, the rule 3 convention, the rule 5 model clause, the claim skip, the confidence definition and the full built-in table. `screenwise-core/CLAUDE.md` gets one line on the policy package. `ScreeningResult` Javadoc points at section 10. `Checks` becomes public so `policy` shares the unit-interval check.
 
 **Risks:** `ScreeningEngineTest` builds a profile with the old three-argument constructor (update); e2e `screen.spec` expects `CATEGORY_THRESHOLD` on the HIGH fixture, unchanged under the default profile. Serving `strict` and `lenient` from the snapshot stays T-043's.
 
