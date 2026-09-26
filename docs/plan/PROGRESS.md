@@ -12,7 +12,7 @@ Newest entry first. One entry per task session. Keep entries short and factual: 
 - **e2e:** `schema.spec.ts` covers the audit trigger, the two-person check, retention (old REVIEW decision hashed within seconds, `normalised_text` kept, a recent decision untouched, its deep review 409) and concurrent deep reviews. `sqlWrite` now passes `-q` so a `RETURNING` value comes back without the command tag.
 - **Reviews:** `security-reviewer` APPROVE; its should-fixes (the hash reaching a provider, the privacy doc overclaiming, the trigger's limits against owner and superuser) are fixed in code and docs. `code-reviewer` asked for the same deep-review guard, a true reason in the data-model doc for no keys on review tables, the task file, and an update-count check so a missed update fails the batch instead of spinning the job; all taken.
 - **Trap:** `./mvnw -pl screenwise-app test` resolves core from `~/.m2`, which can be stale; enum and normaliser tests then fail for no reason. Use `./scripts/verify.sh`, or install core first.
-- **Verify:** 319 app tests plus core, coverage met. e2e: 34 passed.
+- **Verify:** 7,339 core and 321 app tests, coverage met. e2e: 34 passed.
 - **Follow-ups** in the task file: console label for hashed text, exemplar retention, production role split, review-table retention, salt key id, signal partitioning, two constraints waiting on other tasks.
 
 ## 2026-09-26: T-042 two-person lexicon activation in the console
