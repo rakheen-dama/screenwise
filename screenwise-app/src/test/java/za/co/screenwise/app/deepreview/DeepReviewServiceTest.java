@@ -214,6 +214,17 @@ class DeepReviewServiceTest {
     }
 
     @Test
+    void aDecisionWhoseTextWasHashedAfterRetentionIs409AndNothingIsAsked() {
+        DecisionRecord decision = decisions.submitReview(A.value());
+        decisions.flush();
+        decisions.hashText(decision.id());
+
+        assertProblem(() -> service.review(decision.id(), A), 409);
+        assertThat(provider.requests).isEmpty();
+        assertThat(reviews.recorded).isEmpty();
+    }
+
+    @Test
     void latencyIsMeasuredWithTheClock() {
         TickingClock clock = new TickingClock(Duration.ofMillis(120));
         DeepReviewService timed = new DeepReviewService(decisions.lookup(), reviews, Optional.of(provider), clock);

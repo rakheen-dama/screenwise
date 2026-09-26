@@ -35,7 +35,10 @@ test.describe("schema hardening", () => {
     expect(sql(`select max(version) from lexicon_version`)).toBe(before);
   });
 
-  test("retention hashes original_text of an old decision and keeps normalised_text", async ({ screenText }) => {
+  test("retention hashes original_text of an old decision, keeps normalised_text, and stops its deep review", async ({
+    request,
+    screenText,
+  }) => {
     // The e2e profile keeps text for one day and runs the job every two seconds.
     const recent = uuid((await screenText(FIXTURE.benign)).decisionId);
     await expect.poll(() => sql(`select count(*) from decision where id = '${recent}'`)).toBe("1");
@@ -47,7 +50,7 @@ test.describe("schema hardening", () => {
       `insert into decision (id, client_id, text_type, policy_profile, original_text, normalised_text, verdict,
                              confidence, reason_codes, lexicon_version, model_version, policy_version, created_at)
          values ('${old}', '${CLIENTS.a.id}', 'GROUP_NAME', 'default', '${FIXTURE.benign}', 'riverbank runners club',
-                 'ALLOW', 1, '{}', 1, 'none', 1, now() - interval '2 days')`,
+                 'REVIEW', 0, '{UNCERTAIN}', 1, 'none', 1, now() - interval '2 days')`,
     );
 
     await expect
@@ -58,6 +61,12 @@ test.describe("schema hardening", () => {
     ).toBe("riverbank runners club/true");
     // Inside the period nothing changes.
     expect(sql(`select original_text from decision where id = '${recent}'`)).toBe(FIXTURE.benign);
+
+    // No provider or person can judge a hash: the deep review is refused and nothing is queued.
+    const review = await request.post(`/v1/decisions/${old}/deep-review?mode=sync`, { headers: asA });
+    expect(review.status()).toBe(409);
+    expect((await review.json()).detail).toContain("retention");
+    expect(sql(`select count(*) from deep_review where decision_id = '${old}'`)).toBe("0");
   });
 
   test("two concurrent deep reviews of one decision store and queue it once", async ({ request, screenText }) => {

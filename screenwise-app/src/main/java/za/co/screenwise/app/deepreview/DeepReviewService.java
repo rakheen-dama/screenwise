@@ -27,6 +27,8 @@ import za.co.screenwise.core.engine.Verdict;
  *   <li>A decision already reviewed returns the stored outcome, so a retry queues nothing twice.
  *       Two concurrent calls may both ask the provider, but only the first to commit is stored and
  *       queued, and both answer with it.
+ *   <li>A decision whose text retention has replaced by its hash is not reviewed (409): no provider
+ *       or person could judge the hash, and an answer about it must never read as an ALLOW.
  *   <li>No provider configured, or a provider that throws, gives ESCALATED, never ALLOW.
  *   <li>ESCALATED puts the item on the human queue; the rule lives here, not in any provider.
  * </ul>
@@ -86,6 +88,9 @@ public class DeepReviewService {
         }
         if (decision.verdict() != Verdict.REVIEW || hasRestrictedName(decision)) {
             throw ApiProblem.conflict("Only a REVIEW decision can be deep-reviewed.");
+        }
+        if (decision.textHashed()) {
+            throw ApiProblem.conflict("The decision is past its retention period, so its text is no longer held.");
         }
         Instant start = clock.instant();
         DeepReviewOutcome outcome = ask(decision);

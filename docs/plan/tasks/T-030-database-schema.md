@@ -2,7 +2,7 @@
 id: T-030
 title: "Schema hardening: constraints, partition maintenance, audit immutability, retention"
 phase: 1
-status: in_progress
+status: done
 owner: agent
 model: opus
 depends_on: [T-015]
@@ -36,12 +36,12 @@ The skeleton schema (T-011) has the tables. Make them safe to run for a year.
 
 ## Acceptance criteria
 
-- [ ] Unit tests cover the retention and partition services with the database behind an interface, and the deep-review conflict handling.
-- [ ] `e2e/tests/api/schema.spec.ts`: an UPDATE and a DELETE on an `audit_log` row through psql are rejected. `fixtures.ts` gains a write-capable helper (`sqlWrite`, separate from the read-only `sql()`), used by specs only to set up state, skipped outside prof-test like `sql()`.
-- [ ] Same spec: the `e2e` profile sets a short retention period and a frequent schedule; the spec inserts a decision dated before the period through `sqlWrite` and polls until `original_text` is a hash while `normalised_text` is unchanged.
-- [ ] The migration checksum test fails when a listed migration's content changes (shown in the PR with a scratch edit, then reverted).
-- [ ] `prof-test` starts from empty with all migrations applied (the smoke spec).
-- [ ] `./scripts/verify.sh` and `./scripts/e2e.sh` pass.
+- [x] Unit tests cover the retention and partition services with the database behind an interface, and the deep-review conflict handling.
+- [x] `e2e/tests/api/schema.spec.ts`: an UPDATE and a DELETE on an `audit_log` row through psql are rejected. `fixtures.ts` gains a write-capable helper (`sqlWrite`, separate from the read-only `sql()`), used by specs only to set up state, skipped outside prof-test like `sql()`.
+- [x] Same spec: the `e2e` profile sets a short retention period and a frequent schedule; the spec inserts a decision dated before the period through `sqlWrite` and polls until `original_text` is a hash while `normalised_text` is unchanged.
+- [x] The migration checksum test fails when a listed migration's content changes (shown in the PR with a scratch edit, then reverted).
+- [x] `prof-test` starts from empty with all migrations applied (the smoke spec).
+- [x] `./scripts/verify.sh` and `./scripts/e2e.sh` pass.
 
 ## Plan
 
@@ -61,6 +61,9 @@ Migrations (one concern each):
 4. `review_queue_status_index`: index on `review_queue_item (status, created_at)`.
 5. `audit_log_append_only`: statement trigger rejecting UPDATE, DELETE and TRUNCATE.
 6. `decision_retention`: `original_text_hashed_at` and a partial index on `created_at` where it is null.
+7. `lexicon_version_two_person`: `approved_by` differs from `created_by` (added during the build: T-042 follow-up 3 assigned it here).
+
+Added after review: `StoredDecision.textHashed`, and `DeepReviewService` refuses (409) a decision whose text retention has hashed, so no provider is shown a hash (both reviewers).
 
 Code:
 
@@ -73,3 +76,14 @@ Code:
 Risks: a check constraint that misses a value written today (the enum test covers it); the unique index on a prof-dev database with duplicates (the migration removes them); cron zone (jobs use UTC).
 
 ## Follow-ups
+
+Proposed tasks, none started:
+
+1. **Console label for hashed text:** the queue selects `d.original_text`, so an item older than the period shows `hmac-sha256:...`; show "text removed after retention" from `original_text_hashed_at` instead (deep review already refuses such a decision).
+2. **Exemplar retention:** implement the answer to the inbox question (recommendation: delete ALLOW exemplars after the period, keep BLOCK ones) in `RetentionJob`.
+3. **Production database roles:** Flyway as the owning role, the application as a role that is neither owner nor superuser, with INSERT and SELECT only on `audit_log`; both Compose stacks connect as the superuser today, so the audit trigger is not tamper-proof against stolen app credentials (security review).
+4. **Review-table retention:** `deep_review.output` will hold an LLM rationale once a real provider arrives (Phase 2) and may quote the text; decide its retention with the provider task.
+5. **Salt rotation:** the hash format has no key id (`hmac-sha256:<hex>`), so the salt cannot be rotated after a leak while telling old hashes from new; decide `hmac-sha256:k1:` and whether `client_id` goes into the HMAC input (hashes currently link identical names across clients) before retention is turned on in production.
+6. **Partition `decision_signal` by month** on `decision_created_at` when deleting a month's signals gets slow, so a month detaches as a pair (runbook step 2 becomes a detach).
+7. **`policy_profile.status` check** once T-043 defines its values; `EnumCheckConstraintTest` gains the line.
+8. **`lexicon_entry.created_by` constraint** per the answer to T-042's inbox question.

@@ -1,6 +1,7 @@
 package za.co.screenwise.app.decision;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
@@ -87,6 +88,18 @@ class JdbcRetentionStoreTest {
         assertThat(row.getValue("id")).isEqualTo(id);
         assertThat(row.getValue("createdAt")).isEqualTo(createdAt);
         assertThat(row.getValue("hash")).isEqualTo("hash-of-22");
+    }
+
+    @Test
+    void anUpdateThatMissesARowFailsTheBatchInsteadOfLettingTheJobSpin() {
+        when(query.list())
+                .thenReturn(List.of(new JdbcRetentionStore.Expired(
+                        UUID.randomUUID(), OffsetDateTime.parse("2025-01-02T03:04:05Z"), "Riverbank Runners Club")));
+        when(batch.batchUpdate(anyString(), any(SqlParameterSource[].class))).thenReturn(new int[] {0});
+
+        assertThatIllegalStateException()
+                .isThrownBy(() -> store.hashOriginalText(CUTOFF, 50, text -> "#"))
+                .withMessageNotContaining("Riverbank");
     }
 
     @Test

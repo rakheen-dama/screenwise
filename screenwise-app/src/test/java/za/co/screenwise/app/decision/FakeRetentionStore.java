@@ -3,6 +3,7 @@ package za.co.screenwise.app.decision;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.UnaryOperator;
 
 /** Holds decision texts in memory and hashes them as the SQL does; can fail every call. */
@@ -27,7 +28,7 @@ final class FakeRetentionStore implements RetentionStore {
     boolean fail;
 
     Row add(Instant createdAt, String text) {
-        Row row = new Row(createdAt, text, text.toLowerCase(java.util.Locale.ROOT));
+        Row row = new Row(createdAt, text, text.toLowerCase(Locale.ROOT));
         rows.add(row);
         return row;
     }

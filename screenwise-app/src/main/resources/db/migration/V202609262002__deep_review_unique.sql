@@ -1,6 +1,8 @@
 -- One deep review per client and decision, so two concurrent calls cannot both store and queue;
 -- JdbcDeepReviewRepository.record inserts with ON CONFLICT DO NOTHING and returns the stored row.
 -- A database that already holds duplicates keeps the first, which is the one the API returned.
+-- Their review_queue_item rows stay: only a development database can hold duplicates, and a
+-- reviewer resolving an extra item does no harm.
 DELETE FROM deep_review later
 USING deep_review earlier
 WHERE later.client_id = earlier.client_id

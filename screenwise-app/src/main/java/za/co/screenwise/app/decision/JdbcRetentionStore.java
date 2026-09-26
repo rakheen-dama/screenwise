@@ -3,6 +3,7 @@ package za.co.screenwise.app.decision;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -67,8 +68,14 @@ class JdbcRetentionStore implements RetentionStore {
                             .addValue("createdAt", row.createdAt())
                             .addValue("hash", hash.apply(row.originalText())))
                     .toArray(SqlParameterSource[]::new);
-            batch.batchUpdate(HASH, rows);
-            return expired.size();
+            int updated = Arrays.stream(batch.batchUpdate(HASH, rows)).sum();
+            if (updated != expired.size()) {
+                // Rolls the batch back. Were it to commit, the same rows would come back next time and
+                // the job would loop without end; this way the failure is counted.
+                throw new IllegalStateException(
+                        "Retention updated " + updated + " of " + expired.size() + " locked decisions");
+            }
+            return updated;
         });
         return Objects.requireNonNull(hashed, "hashed");
     }

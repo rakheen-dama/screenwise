@@ -40,7 +40,8 @@ class JdbcDecisionRepository implements DecisionRepository {
     private static final String FIND_DECISION = """
             select id, client_id, original_text, verdict, confidence,
                    array_to_string(reason_codes, ',') as reason_codes,
-                   lexicon_version, model_version, policy_version
+                   lexicon_version, model_version, policy_version,
+                   original_text_hashed_at is not null as text_hashed
             from decision
             where id = :id and client_id = :clientId
             """;

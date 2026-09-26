@@ -55,7 +55,7 @@ Nothing detaches partitions automatically. To archive a month, for example Septe
 
 1. Make sure no retention or reporting job still needs it in place, and that its text is already hashed if retention is on (`select count(*) from decision_2025_09 where original_text_hashed_at is null;`).
 2. Remove or archive its signals first: the foreign key from `decision_signal` refuses the detach while rows reference the partition. `create table decision_signal_2025_09 as select * from decision_signal where decision_created_at >= '2025-09-01 00:00+00' and decision_created_at < '2025-10-01 00:00+00';` then delete those rows.
-3. `alter table decision detach partition decision_2025_09 concurrently;`
+3. `alter table decision detach partition decision_2025_09 concurrently;` (outside any `begin` block: `concurrently` cannot run in a transaction).
 4. Archive the detached table (`pg_dump -t decision_2025_09 -t decision_signal_2025_09`), then drop both.
 
 Review rows (`deep_review`, `human_review`, `review_queue_item`) carry `decision_id` without a key and are not touched; their own retention is not yet decided.
@@ -70,5 +70,16 @@ Review rows (`deep_review`, `human_review`, `review_queue_item`) carry `decision
 
 Start-up fails if either is missing and logs `Decision text retention: original text hashed after <period>` when it is on. The job runs at 02:30 UTC (`screenwise.retention.schedule`) on every instance; `for update skip locked` shares the rows between them. Watch `screenwise.retention.hashed` and `screenwise.retention.failures` (`metrics.md`). After the first run on a long history, expect one long run; later runs handle a day's decisions.
 
-After retention a decision's text reads as its hash wherever it is shown: the console queue and a deep review of a decision older than the period.
+What retention does not reach, for the information officer:
+
+- `normalised_text` in the same row, kept by the owner's decision; it is close to what was typed.
+- Backups, WAL and point-in-time archives, and replicas: they hold the original text until they age out, so their retention must not exceed the period.
+- Old row versions until vacuum reclaims them.
+- `exemplar.normalised_text` (open inbox question) and, once a real deep-review provider exists, `deep_review.output`, which may quote the text.
+
+After retention, a deep review of the decision is refused with 409 (no one could judge the hash, and an answer about it must never read as ALLOW). The console queue still shows the hash as the text; a follow-up labels it.
+
+## Audit log
+
+`audit_log` is append-only: a trigger rejects UPDATE, DELETE and TRUNCATE whoever connects. The trigger stops the application and an operator's mistake; it does not stop the table's owner or a superuser, who can drop or disable it (a superuser also with `set session_replication_role = replica`). Both Compose stacks connect as the database superuser, which is fine for development only. In production, run Flyway as the owning role and the application as a separate role that is neither owner nor superuser, with INSERT and SELECT on `audit_log`. A follow-up task sets up that split.
 

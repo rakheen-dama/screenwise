@@ -91,7 +91,8 @@ final class DecisionRows {
                 row.confidence(),
                 reasonCodes,
                 new Versions(row.lexiconVersion(), row.modelVersion(), row.policyVersion()),
-                signals.stream().map(signal -> signal(signal, where)).toList());
+                signals.stream().map(signal -> signal(signal, where)).toList(),
+                row.textHashed());
     }
 
     private static Signal signal(SignalRow row, String where) {
@@ -125,7 +126,8 @@ final class DecisionRows {
             String reasonCodes,
             long lexiconVersion,
             String modelVersion,
-            long policyVersion) {}
+            long policyVersion,
+            boolean textHashed) {}
 
     /** One {@code decision_signal} row as {@link JdbcDecisionRepository} selects it. */
     record SignalRow(

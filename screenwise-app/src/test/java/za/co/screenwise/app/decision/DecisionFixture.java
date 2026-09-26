@@ -66,6 +66,11 @@ public final class DecisionFixture {
         }
     }
 
+    /** Marks a written decision's text as replaced by its hash, as the retention job does. */
+    public void hashText(UUID id) {
+        repository.hashedTexts.add(id);
+    }
+
     public List<DecisionRecord> written() {
         return repository.written();
     }

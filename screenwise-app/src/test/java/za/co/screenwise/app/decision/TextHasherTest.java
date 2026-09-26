@@ -16,6 +16,13 @@ class TextHasherTest {
     }
 
     @Test
+    void theTextIsHashedAsUtf8WhateverThePlatformCharset() {
+        // printf %s 'Vhoṱho Mašobane Klêin 😀' | openssl dgst -sha256 -hmac '<SALT>'
+        assertThat(new TextHasher(SALT).hash("Vho\u1E71ho Ma\u0161obane Kl\u00EAin \uD83D\uDE00"))
+                .isEqualTo("hmac-sha256:" + "e1d22dcdb6add9ece798afac7cada8f59ab3eaf12ef1d019fa26374246ff4ef3");
+    }
+
+    @Test
     void theSameTextGivesTheSameHashAndTheSaltChangesIt() {
         TextHasher hasher = new TextHasher(SALT);
 
