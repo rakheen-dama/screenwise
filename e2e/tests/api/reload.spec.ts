@@ -1,4 +1,4 @@
-import { composeTest, expect, hasProfTestDb, screen, sql, sqlWrite, test } from "../fixtures";
+import { composeTest, expect, hasProfTestDb, screen, sql, sqlWrite, test, asOps } from "../fixtures";
 
 // Phase 1 exit criterion (T-032): a lexicon change is live on a running instance, without a restart,
 // after the database itself has been restarted. Only prof-test can restart its database, so the whole
@@ -18,7 +18,7 @@ test.describe("reload after a database restart @reload", () => {
   test("a lexicon change is live within minutes after postgres restarts, and the app was not restarted", async ({
     request,
   }) => {
-    const before = (await (await request.get("/actuator/info")).json()) as Info;
+    const before = (await (await request.get("/actuator/info", { headers: asOps() })).json()) as Info;
     const term = "zzreloadterm";
     expect((await (await screen(request, `${term} gathering`)).json()).verdict).not.toBe("BLOCK");
 
@@ -36,7 +36,7 @@ test.describe("reload after a database restart @reload", () => {
     // psql inside the container works before the app's pool has recovered; wait for both.
     await expect.poll(() => sql("select 1"), { timeout: 30_000, intervals: [1_000] }).toBe("1");
 
-    const restarted = (await (await request.get("/actuator/info")).json()) as Info;
+    const restarted = (await (await request.get("/actuator/info", { headers: asOps() })).json()) as Info;
     expect(restarted.screenwise.snapshot.loadedAt).toBe(before.screenwise.snapshot.loadedAt);
 
     const started = Date.now();
@@ -61,7 +61,7 @@ test.describe("reload after a database restart @reload", () => {
     const after = (await (await screen(request, `${term} gathering`)).json()) as { versions: { lexicon: number } };
     expect(after.versions.lexicon).toBeGreaterThan(before.screenwise.versions.lexicon);
 
-    const info = (await (await request.get("/actuator/info")).json()) as Info;
+    const info = (await (await request.get("/actuator/info", { headers: asOps() })).json()) as Info;
     expect(info.screenwise.versions.lexicon).toBe(after.versions.lexicon);
     expect(info.screenwise.snapshot.state).toBe("CURRENT");
     expect(info.screenwise.snapshot.loadedAt).not.toBe(before.screenwise.snapshot.loadedAt);

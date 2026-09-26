@@ -32,7 +32,7 @@ You are building this largely on your own. Humans steer, review, merge and own t
 ./mvnw -pl screenwise-app -am test  # one module plus what it depends on
 ./mvnw -pl screenwise-core test -Dtest=ClassNameTest
 docker compose up --wait            # prof-dev: local Postgres with pg_trgm and vector created at start
-docker compose -f docker-compose.test.yml up --build --wait   # prof-test by hand (scripts/e2e.sh does this for you)
+node e2e/scripts/keygen.mjs --keep && docker compose -f docker-compose.test.yml up --build --wait   # prof-test by hand (scripts/e2e.sh does this for you)
 python3 scripts/tasks.py status | next | show T-020 | set T-020 in_progress | validate
 ```
 

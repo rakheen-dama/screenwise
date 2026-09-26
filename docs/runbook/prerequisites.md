@@ -48,6 +48,18 @@ export SPRING_DATASOURCE_PASSWORD=screenwise   # local prof-dev only, as in dock
 curl -s localhost:8080/actuator/health/readiness
 ```
 
+The app also needs a token issuer (ADR 0010): without `screenwise.api.auth.issuer`, `audience` and `public-key-location` it stops at start-up. For prof-dev, make a local key pair and point the app at it; `e2e/scripts/jwt.mjs` signs tokens with the same pair (it uses the prof-test issuer name, so set that):
+
+```bash
+node e2e/scripts/keygen.mjs --keep                    # e2e/.jwt/{public,private}.pem, git-ignored
+export SCREENWISE_API_AUTH_ISSUER=https://issuer.prof-test.invalid
+export SCREENWISE_API_AUTH_AUDIENCE=screenwise-api
+export SCREENWISE_API_AUTH_PUBLIC_KEY_LOCATION=file:e2e/.jwt/public.pem
+TOKEN=$(node -e 'import("./e2e/scripts/jwt.mjs").then(m => console.log(m.mintToken("client-a", ["screenwise.screen", "screenwise.read"])))')
+curl -s -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"text":"Riverbank Runners Club","textType":"GROUP_NAME"}' localhost:8080/v1/screen
+```
+
 A fresh prof-dev database has an empty lexicon, and readiness stays DOWN until data is imported. Either import the synthetic examples (`docs/runbook/import.md`), or allow it for development:
 
 ```bash

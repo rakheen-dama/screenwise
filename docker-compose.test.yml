@@ -49,6 +49,9 @@ services:
       - ./data/examples:/seed/examples:ro
       # A second data root for the import spec, run as a one-off container (T-031).
       - ./e2e/fixtures/seed-v2:/seed-v2:ro
+      # The test issuer's public key, made fresh by e2e/scripts/keygen.mjs for each run (T-036).
+      # Without it the app does not start: scripts/e2e.sh makes it, or run that script by hand.
+      - ./e2e/.jwt/public.pem:/jwt/public.pem:ro
     ports:
       - "127.0.0.1:8081:8080"
     healthcheck:

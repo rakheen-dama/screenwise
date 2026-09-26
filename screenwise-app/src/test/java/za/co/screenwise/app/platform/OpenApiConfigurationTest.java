@@ -16,6 +16,11 @@ class OpenApiConfigurationTest {
         assertThat(api.getComponents().getSecuritySchemes()).hasEntrySatisfying("bearer", bearer -> {
             assertThat(bearer.getType()).isEqualTo(SecurityScheme.Type.HTTP);
             assertThat(bearer.getScheme()).isEqualTo("bearer");
+            assertThat(bearer.getBearerFormat()).isEqualTo("JWT");
+            assertThat(bearer.getDescription())
+                    .contains("screenwise.screen", "screenwise.read", "screenwise.appeal")
+                    .contains("429")
+                    .contains("413");
         });
         assertThat(api.getSecurity())
                 .singleElement()

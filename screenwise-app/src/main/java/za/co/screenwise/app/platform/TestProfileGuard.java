@@ -6,7 +6,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Stops start-up when the {@code e2e} profile is active anywhere but the prof-test stack. That
- * profile carries static API tokens, console passwords and the fake deep-review provider, all
+ * profile carries console passwords, a test token issuer and the fake deep-review provider,
  * committed to the repository, so switching it on elsewhere would open the service to anyone who
  * has read the repo. It needs {@code SCREENWISE_STACK=prof-test}, which only
  * docker-compose.test.yml sets, and it must be the only active profile.

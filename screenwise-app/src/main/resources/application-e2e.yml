@@ -13,13 +13,30 @@ screenwise:
     period: 1d
     schedule: "*/2 * * * * *"
     salt: e2e-retention-salt-public-never-a-real-one
-  # Static clients for the API skeleton (T-012). Replaced by JWTs in T-036, which then issues
-  # test tokens for the same two client ids.
-  clients:
-    - id: client-a
-      token: e2e-token-client-a
-    - id: client-b
-      token: e2e-token-client-b
+  api:
+    # A test issuer whose key pair e2e/scripts/keygen.mjs makes for each run; e2e/scripts/jwt.mjs
+    # mints tokens with the private half, which never enters the repository or the image (T-036).
+    auth:
+      issuer: https://issuer.prof-test.invalid
+      audience: screenwise-api
+      public-key-location: file:/jwt/public.pem
+    # Generous limits so specs and the p99 probe never trip them; client-limited has a tiny bucket
+    # for the spec that trips and recovers the limit (security.spec.ts).
+    rate-limits:
+      screen:
+        capacity: 100000
+        per-second: 100000
+      deep-review:
+        capacity: 100000
+        per-second: 100000
+      clients:
+        client-limited:
+          screen:
+            capacity: 2
+            per-second: 1
+          deep-review:
+            capacity: 1
+            per-second: 1
   # Console users (T-013; none by default). The editor cannot approve, so the feedback-loop spec
   # proves the hand-off between two people; the approver can also draft, so the same spec proves
   # the store refuses them their own draft (T-042).

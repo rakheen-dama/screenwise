@@ -49,6 +49,16 @@ Spans are not yet safe to export as they stand: the tracing bridge records a fai
 
 Every trace starts in the app: incoming `traceparent`, `b3` and `X-B3-*` headers are ignored (`management.tracing.propagation.consume: []`), so a client cannot choose the trace id our logs carry or force sampling, and baggage is off, so nothing a client sends is forwarded to a provider. `redaction.spec.ts` proves the first.
 
+## API tokens and limits
+
+Client calls carry OAuth2 client-credentials JWTs, validated in the process against the issuer's RSA public key (`screenwise.api.auth.*`, ADR 0010); nothing is fetched from the identity provider. The service does not start without an issuer, audience and key.
+
+- **Key rotation:** until ADR 0010's key fetching is approved, a new issuer key means a new `public-key-location` file and a rolling restart, done before the IdP starts signing with the new key. Tokens signed with a key the service does not hold are 401 `invalid_token`.
+- **401 or 403 for a client that should work:** 401 `invalid_token` is a token the service rejected (expired, wrong issuer or audience, no `client_id` claim, unknown key); the reason is deliberately not in the response, so decode the token and compare with the configuration. 403 `insufficient_scope` is a valid token without the call's scope (`03-api.md`).
+- **Actuator:** only `/actuator/health/liveness` and `/readiness` are open; `info`, `prometheus` and the rest need a token with `screenwise.ops`, so the metrics scraper needs a client-credentials client of its own. Readiness reuses the Postgres extension check for 5 s.
+- **Rate limits** (`screenwise.api.rate-limits`): a token bucket per client for screening and one for deep review, per instance, so N instances allow a client N times the configured rate. `clients.<id>` overrides one client. Over the limit is 429 with `Retry-After`. The limiter holds at most 10,000 buckets; at the cap it drops full ones (which loses nothing) and refuses clients without a bucket if none is full, logging `Rate limiter holds ... active buckets`.
+- **Body cap** (`screenwise.api.max-request-size`, 8 KB): over it is 413, whether declared in `Content-Length` or found while reading a chunked body. Two neighbours are Tomcat's: `server.max-http-request-header-size` (8 KB; a large JWT lives in a header, and typical ones are 1 to 2 KB) and `server.tomcat.max-swallow-size` (2 MB of a refused body drained before the connection closes; T-039 may lower it).
+
 ## Connection pool
 
 `spring.datasource.hikari.maximum-pool-size` is 10 and is logged at start-up (`Connection pool: 10 connections at most ...`). The decision writer takes one connection per batch, the health checks one, the console and decision lookups a few, and a snapshot reload one repeatable-read transaction. The version listener is not counted: it connects outside the pool with the same URL and credentials, so anything set under `spring.datasource.hikari.*` (for example `data-source-properties.sslmode`) never reaches it. Connection options such as `sslmode` go in the JDBC URL, where both see them. Raise the pool only if `HikariPool` logs connection timeouts under the console's load; the screening path never uses it.

@@ -2,12 +2,38 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { test as base, expect, type APIRequestContext } from "@playwright/test";
+import { mintToken } from "../scripts/jwt.mjs";
 
-/** Credentials for the e2e profile (application-e2e.yml). Never real. */
+/** Every client-API scope; a spec that tests scopes mints its own token. */
+export const API_SCOPES = ["screenwise.screen", "screenwise.read", "screenwise.appeal"];
+
+/** A client whose token is minted on first use with the run's test key (e2e/scripts/keygen.mjs). */
+function client(id: string, scopes: string[]) {
+  let token: string | undefined;
+  return {
+    id,
+    get token(): string {
+      token ??= mintToken(id, scopes);
+      return token;
+    },
+  };
+}
+
+/**
+ * Callers for the e2e profile's test issuer (application-e2e.yml). `ops` reads the actuator;
+ * `limited` has a tiny rate limit for security.spec.ts. Never real.
+ */
 export const CLIENTS = {
-  a: { id: "client-a", token: "e2e-token-client-a" },
-  b: { id: "client-b", token: "e2e-token-client-b" },
-} as const;
+  a: client("client-a", API_SCOPES),
+  b: client("client-b", API_SCOPES),
+  ops: client("screenwise-ops", ["screenwise.ops"]),
+  limited: client("client-limited", API_SCOPES),
+};
+
+/** Headers for an actuator call other than the two probes. */
+export function asOps() {
+  return { Authorization: `Bearer ${CLIENTS.ops.token}` };
+}
 
 export const CONSOLE_USERS = {
   reviewer: { username: "reviewer", password: "reviewer" },

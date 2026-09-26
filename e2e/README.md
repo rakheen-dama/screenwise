@@ -12,15 +12,18 @@ KEEP_STACK=1 ./scripts/e2e.sh --grep @smoke && node e2e/load/p99.mjs   # p99 of 
 node e2e/load/p99.mjs --method GET --path /actuator/health/liveness     # any other endpoint
 ```
 
+API calls carry JWTs from a test issuer whose RSA key pair `e2e/scripts/keygen.mjs` makes for each run into `e2e/.jwt/` (git-ignored, kept out of the Docker context and the CI artefacts); the stack reads the public half and `e2e/scripts/jwt.mjs` signs with the private half (`mintToken(clientId, scopes, claims)`). To start prof-test by hand, run `node e2e/scripts/keygen.mjs --keep` first, or the app does not start.
+
 `scripts/e2e.sh` always tears `prof-test` down (volumes included) unless `KEEP_STACK=1`, writes the app container log to `output/app.log`, and exits with Playwright's status. It is safe to rerun after an interrupted run. Dependencies are pinned by `package-lock.json`; `npm ci` reruns when it changes.
 
 ## Layout
 
 | Path | Purpose |
 | --- | --- |
-| `tests/fixtures.ts` | Credentials for the `e2e` profile, synthetic fixture texts, `screen()` helper, `sql()` to prove a row was persisted, `sqlWrite()` for state a spec cannot create through the API, `composeTest()` to disturb the stack on purpose (all three prof-test only) |
+| `tests/fixtures.ts` | Clients with minted tokens (`CLIENTS.a`, `.b`, `.ops` for the actuator, `.limited` with a tiny rate limit), console users for the `e2e` profile, synthetic fixture texts, `screen()` helper, `sql()` to prove a row was persisted, `sqlWrite()` for state a spec cannot create through the API, `composeTest()` to disturb the stack on purpose (all three prof-test only) |
 | `tests/api/*.spec.ts` | API contract through `request`; no browser |
 | `tests/console/*.spec.ts` | Admin console flows in Chromium |
+| `scripts/keygen.mjs`, `scripts/jwt.mjs` | The run's test key pair, and minting tokens with it |
 | `load/p99.mjs` | Latency probe: sequential requests, p50/p95/p99/max; exits 1 on any non-2xx. Not the benchmark (T-038) |
 | `output/` | Traces, screenshots, app container log from the last run (git-ignored) |
 

@@ -5,10 +5,12 @@
 //   node e2e/load/p99.mjs --method GET --path /actuator/health/liveness
 //   node e2e/load/p99.mjs --requests 1000 --warmup 200 --base http://localhost:8081
 //
-// Defaults use the e2e profile's static client-a token and a synthetic benign name. Exits 1 if any
+// Defaults mint a client-a token with the run's test key (e2e/scripts/keygen.mjs) and use a
+// synthetic benign name. Exits 1 if any
 // measured request is not 2xx, so a broken endpoint cannot pass for a fast one.
 
 import { parseArgs } from "node:util";
+import { mintToken } from "../scripts/jwt.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -17,7 +19,7 @@ const { values } = parseArgs({
     method: { type: "string", default: "POST" },
     requests: { type: "string", default: "1000" },
     warmup: { type: "string", default: "100" },
-    token: { type: "string", default: "e2e-token-client-a" },
+    token: { type: "string" },
     text: { type: "string", default: "Riverbank Runners Club" },
   },
 });
@@ -28,13 +30,14 @@ if (!Number.isInteger(requests) || requests < 1 || !Number.isInteger(warmup) || 
   console.error("--requests must be a positive integer and --warmup a non-negative one");
   process.exit(2);
 }
+const token = values.token ?? mintToken("client-a", ["screenwise.screen", "screenwise.read"]);
 const url = new URL(values.path, values.base).toString();
 const post = values.method.toUpperCase() === "POST";
 const init = {
   method: values.method.toUpperCase(),
   headers: {
     Accept: "application/json",
-    Authorization: `Bearer ${values.token}`,
+    Authorization: `Bearer ${token}`,
     ...(post ? { "Content-Type": "application/json" } : {}),
   },
   ...(post ? { body: JSON.stringify({ text: values.text, textType: "GROUP_NAME", policyProfile: "default" }) } : {}),

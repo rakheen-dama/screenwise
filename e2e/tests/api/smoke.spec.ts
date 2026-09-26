@@ -1,4 +1,4 @@
-import { test, expect } from "../fixtures";
+import { test, expect, asOps } from "../fixtures";
 
 // @smoke: a quick check that the stack is up, readiness included; `./scripts/e2e.sh --grep @smoke`.
 test.describe("smoke @smoke", () => {
@@ -15,7 +15,7 @@ test.describe("smoke @smoke", () => {
   });
 
   test("info exposes the snapshot versions (T-011)", async ({ request }) => {
-    const res = await request.get("/actuator/info");
+    const res = await request.get("/actuator/info", { headers: asOps() });
     expect(res.status()).toBe(200);
     const body = await res.json();
     // Version 1 is the empty initial data set; the start-up seed from data/examples bumps it.

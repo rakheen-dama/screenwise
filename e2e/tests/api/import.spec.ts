@@ -1,4 +1,4 @@
-import { composeTest, expect, hasProfTestDb, screen, sql, test } from "../fixtures";
+import { composeTest, expect, hasProfTestDb, screen, sql, test, asOps } from "../fixtures";
 
 // T-031: the importer is a command-line mode of the same jar. The spec runs it as a one-off container
 // of the prof-test app image against a second synthetic data root (e2e/fixtures/seed-v2, mounted at
@@ -28,7 +28,7 @@ test.describe("data import command", () => {
   test("a dry run changes nothing, an import is live without a restart, and a second import is a no-op", async ({
     request,
   }) => {
-    const before = ((await (await request.get("/actuator/info")).json()) as Info).screenwise.versions.lexicon;
+    const before = ((await (await request.get("/actuator/info", { headers: asOps() })).json()) as Info).screenwise.versions.lexicon;
     expect((await (await screen(request, `${TERM} gathering`)).json()).verdict).not.toBe("BLOCK");
 
     const dryRun = runImport("/seed-v2", "--dry-run");

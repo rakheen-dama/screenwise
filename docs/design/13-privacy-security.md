@@ -12,7 +12,7 @@ Group names often contain personal names, so stored decisions are personal infor
 | Client isolation | Every row carries `client_id`; clients never see each other's decisions; exemplar sharing across clients is opt-in |
 | Access control | Roles: reviewer, lexicon editor, legal editor, approver, auditor. The lexicon itself is sensitive and is not exposed by any client API |
 | Audit | Append-only log of lexicon, policy, model and review actions |
-| API security | OAuth2 client credentials, per-client rate limits, request size cap, TLS only |
+| API security | OAuth2 client credentials (JWTs validated locally, ADR 0010), per-client rate limits held per instance, request size cap, TLS only |
 
 **Abuse of the service itself.** An attacker can probe the screen endpoint to map what passes. Rate limits, the absence of matched terms in responses, and monitoring for bursts of near-identical inputs from one client reduce this.
 

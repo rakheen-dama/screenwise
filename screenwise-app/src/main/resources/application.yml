@@ -54,11 +54,31 @@ screenwise:
     # nothing is wrongly allowed, but nothing is settled either. A fresh prof-dev database sets this
     # to true or imports data first (docs/runbook/import.md).
     allow-empty-lexicon: false
-  # API clients with static bearer tokens (T-012 skeleton; OAuth2 in T-036). None by default, so
-  # every /v1 call is 401 until a profile configures some; the e2e profile does.
-  # clients:
-  #   - id: <client id>
-  #     token: <at least 16 characters, from the environment>
+  api:
+    # Client API tokens: OAuth2 client-credentials JWTs validated locally (ADR 0010). Required: the
+    # service does not start without an issuer. The key is the issuer's RSA public key as a PEM
+    # file, rotated by configuration until ADR 0010's key fetching is approved. Claim names follow
+    # RFC 9068 and can be changed for providers that differ (docs/runbook/prerequisites.md).
+    auth:
+      # issuer: https://<issuer>
+      # audience: screenwise-api
+      # public-key-location: file:/run/secrets/issuer-public.pem
+      client-id-claim: client_id
+      authorities-claim: scope
+    # Largest /v1 request body; a larger one is 413.
+    max-request-size: 8KB
+    # Per client and per instance: with N instances a client gets N times these (docs/design/03-api.md).
+    # Production numbers are a human decision (inbox, T-036).
+    rate-limits:
+      screen:
+        capacity: 100
+        per-second: 50
+      deep-review:
+        capacity: 20
+        per-second: 5
+      # clients:
+      #   <client id>:
+      #     screen: { capacity: 200, per-second: 100 }
   # Admin console users (T-013 skeleton; OIDC has no task yet). None by default, so nobody can sign
   # in. Passwords name their encoding; {noop} is refused outside the e2e profile. For prof-dev, see
   # docs/runbook/prerequisites.md.
