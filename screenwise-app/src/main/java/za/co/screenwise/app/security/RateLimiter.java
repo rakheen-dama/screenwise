@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory;
  */
 final class RateLimiter {
 
+    /** About this many: concurrent first calls from new clients can pass the check together. */
     static final int MAX_BUCKETS = 10_000;
 
     private static final Logger log = LoggerFactory.getLogger(RateLimiter.class);

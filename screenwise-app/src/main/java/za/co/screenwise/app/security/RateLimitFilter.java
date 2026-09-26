@@ -11,6 +11,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.server.PathContainer;
+import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
@@ -39,7 +40,13 @@ final class RateLimitFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         RateLimiter.Kind kind = kind(request);
-        if (kind != null && request.getAttribute(ClientId.ATTRIBUTE) instanceof ClientId client) {
+        if (kind != null) {
+            if (!(request.getAttribute(ClientId.ATTRIBUTE) instanceof ClientId client)) {
+                // Registered before ClientIdFilter by mistake: refuse rather than stop limiting.
+                ApiProblems.ENTRY_POINT.commence(
+                        request, response, new InsufficientAuthenticationException("no client id to limit"));
+                return;
+            }
             long wait = limiter.take(client, kind);
             if (wait > 0) {
                 response.setStatus(429);

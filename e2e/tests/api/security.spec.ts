@@ -85,9 +85,13 @@ test.describe("API security", () => {
     const second = await request.post(`/v1/decisions/${review.decisionId}/deep-review`, { headers: limited });
     expect(second.status()).toBe(429);
 
-    await new Promise((resolve) => setTimeout(resolve, retryAfter * 1000));
-    const recovered = await request.post("/v1/screen", { headers: limited, data: body });
-    expect(recovered.status()).toBe(200);
+    // Recovers within Retry-After (plus slack for a slow stack), not before it is due.
+    await expect
+      .poll(async () => (await request.post("/v1/screen", { headers: limited, data: body })).status(), {
+        timeout: retryAfter * 1000 + 3000,
+        intervals: [retryAfter * 1000, 250],
+      })
+      .toBe(200);
   });
 
   test("API responses carry the security headers", async ({ request }) => {
@@ -132,6 +136,60 @@ test.describe("API security", () => {
     });
     expect(streamed.status).toBe(413);
     expect(JSON.parse(streamed.body).detail).toBe("The request body must be at most 8192 bytes.");
+  });
+
+  test("an anonymous form body is refused before it is read, whatever the method or path", async () => {
+    // Boot's FormContentFilter would read a PUT, PATCH or DELETE form body whole, before Spring
+    // Security and before the body cap: memory for anyone (security review, T-036). Stream a body
+    // far larger than anything the service reads and require the answer long before it is sent.
+    const base = new URL(process.env.E2E_BASE_URL ?? PROF_TEST_URL);
+    test.skip(base.protocol !== "http:", "raw streamed request needs plain http");
+    const total = 64 * 1024 * 1024;
+    for (const [method, path] of [
+      ["DELETE", "/v1/screen"],
+      ["PUT", "/admin/queue"],
+    ]) {
+      const outcome = await new Promise<{ status: number; sentBeforeAnswer: number }>((resolve) => {
+        let sent = 0;
+        let settled = false;
+        const settle = (status: number) => {
+          if (!settled) {
+            settled = true;
+            resolve({ status, sentBeforeAnswer: sent });
+          }
+        };
+        const req = http.request(
+          {
+            host: base.hostname,
+            port: base.port,
+            method,
+            path,
+            headers: { "Content-Type": "application/x-www-form-urlencoded", "Content-Length": String(total) },
+          },
+          (res) => {
+            settle(res.statusCode ?? 0);
+            res.resume();
+            req.destroy();
+          },
+        );
+        // A reset while still sending also means the server stopped reading.
+        req.on("error", () => settle(-1));
+        const chunk = Buffer.alloc(64 * 1024, "a");
+        const pump = () => {
+          while (!settled && sent < total) {
+            sent += chunk.length;
+            if (!req.write(chunk)) {
+              req.once("drain", pump);
+              return;
+            }
+          }
+          if (!settled) req.end();
+        };
+        pump();
+      });
+      expect(outcome.sentBeforeAnswer, `${method} ${path}`).toBeLessThan(total / 2);
+      expect([401, 403, 302, -1], `${method} ${path}`).toContain(outcome.status);
+    }
   });
 
   test("the actuator needs an operator token except the two probes", async ({ request }) => {

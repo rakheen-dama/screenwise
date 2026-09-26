@@ -8,7 +8,7 @@ Every instance serves screening from an in-memory snapshot of the lexicon, restr
 
 ### States
 
-`/actuator/health` (details shown on prof-test only until T-036 authenticates the endpoint) and `/actuator/info` report the reload state under `snapshot`.
+`/actuator/health` (details shown on prof-test only) and `/actuator/info`, both behind a `screenwise.ops` token (see API tokens and limits), report the reload state under `snapshot`.
 
 | State | Meaning | Action |
 | --- | --- | --- |

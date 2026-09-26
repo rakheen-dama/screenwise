@@ -7,6 +7,16 @@ spring:
   threads:
     virtual:
       enabled: true
+  # Nothing here takes form bodies on PUT, PATCH or DELETE, or uploads. Boot's form-content filter
+  # would read such a body whole before Spring Security and the /v1 body cap run, and multipart
+  # parsing reads Tomcat's own stream past the cap: both off (T-036 security review).
+  mvc:
+    formcontent:
+      filter:
+        enabled: false
+  servlet:
+    multipart:
+      enabled: false
   datasource:
     hikari:
       # Hikari's default, set on purpose so the accounting is visible: the decision writer holds one

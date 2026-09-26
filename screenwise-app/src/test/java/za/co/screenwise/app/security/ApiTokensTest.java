@@ -4,10 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JOSEObjectType;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.PlainJWT;
 import com.nimbusds.jwt.SignedJWT;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
@@ -59,6 +62,10 @@ class ApiTokensTest {
 
     /** A token that passes every check, adjusted by {@code change}. */
     static String token(KeyPair key, Consumer<JWTClaimsSet.Builder> change) {
+        return token(key, new JWSHeader(JWSAlgorithm.RS256), change);
+    }
+
+    static String token(KeyPair key, JWSHeader header, Consumer<JWTClaimsSet.Builder> change) {
         Instant now = Instant.now();
         JWTClaimsSet.Builder claims = new JWTClaimsSet.Builder()
                 .issuer(ISSUER)
@@ -69,7 +76,7 @@ class ApiTokensTest {
                 .issueTime(Date.from(now))
                 .expirationTime(Date.from(now.plusSeconds(300)));
         change.accept(claims);
-        SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.RS256), claims.build());
+        SignedJWT jwt = new SignedJWT(header, claims.build());
         try {
             jwt.sign(new RSASSASigner(key.getPrivate()));
         } catch (JOSEException e) {
@@ -153,6 +160,70 @@ class ApiTokensTest {
         String forged = token(OTHER_KEY, claims -> {});
 
         assertThatThrownBy(() -> decoder.decode(forged)).isInstanceOf(BadJwtException.class);
+    }
+
+    @Test
+    void anHmacTokenKeyedWithThePublicKeyIsRefused() throws JOSEException {
+        // Algorithm confusion: HS256 with the public key's bytes as the secret.
+        var claims = new JWTClaimsSet.Builder()
+                .issuer(ISSUER)
+                .audience(AUDIENCE)
+                .claim("client_id", "client-a")
+                .expirationTime(Date.from(Instant.now().plusSeconds(300)))
+                .build();
+        var jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
+        jwt.sign(new MACSigner(KEY.getPublic().getEncoded()));
+
+        assertThatThrownBy(() -> decoder.decode(jwt.serialize())).isInstanceOf(BadJwtException.class);
+    }
+
+    @Test
+    void anotherRsaAlgorithmWithTheRightKeyIsRefused() {
+        for (JWSAlgorithm other : List.of(JWSAlgorithm.RS384, JWSAlgorithm.RS512, JWSAlgorithm.PS256)) {
+            String token = token(KEY, new JWSHeader(other), claims -> {});
+
+            assertThatThrownBy(() -> decoder.decode(token)).as(other.getName()).isInstanceOf(BadJwtException.class);
+        }
+    }
+
+    @Test
+    void accessTokensTypedJwtOrAtJwtOrUntypedAreAccepted() {
+        for (JOSEObjectType type :
+                List.of(JOSEObjectType.JWT, new JOSEObjectType("at+jwt"), new JOSEObjectType("application/at+jwt"))) {
+            String token = token(
+                    KEY, new JWSHeader.Builder(JWSAlgorithm.RS256).type(type).build(), claims -> {});
+
+            assertThat(decoder.decode(token).getClaimAsString("client_id"))
+                    .as(type.getType())
+                    .isEqualTo("client-a");
+        }
+        assertThat(decoder.decode(token(claims -> {})).getClaimAsString("client_id"))
+                .isEqualTo("client-a");
+    }
+
+    @Test
+    void anotherTokenTypeIsRefused() {
+        String idToken = token(
+                KEY,
+                new JWSHeader.Builder(JWSAlgorithm.RS256)
+                        .type(new JOSEObjectType("dpop+jwt"))
+                        .build(),
+                claims -> {});
+
+        assertThatThrownBy(() -> decoder.decode(idToken)).isInstanceOf(JwtValidationException.class);
+    }
+
+    @Test
+    void anUnsignedTokenIsRefused() {
+        var claims = new JWTClaimsSet.Builder()
+                .issuer(ISSUER)
+                .audience(AUDIENCE)
+                .claim("client_id", "client-a")
+                .expirationTime(Date.from(Instant.now().plusSeconds(300)))
+                .build();
+        String none = new PlainJWT(claims).serialize();
+
+        assertThatThrownBy(() -> decoder.decode(none)).isInstanceOf(BadJwtException.class);
     }
 
     @Test

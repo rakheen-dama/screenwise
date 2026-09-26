@@ -12,7 +12,7 @@ KEEP_STACK=1 ./scripts/e2e.sh --grep @smoke && node e2e/load/p99.mjs   # p99 of 
 node e2e/load/p99.mjs --method GET --path /actuator/health/liveness     # any other endpoint
 ```
 
-API calls carry JWTs from a test issuer whose RSA key pair `e2e/scripts/keygen.mjs` makes for each run into `e2e/.jwt/` (git-ignored, kept out of the Docker context and the CI artefacts); the stack reads the public half and `e2e/scripts/jwt.mjs` signs with the private half (`mintToken(clientId, scopes, claims)`). To start prof-test by hand, run `node e2e/scripts/keygen.mjs --keep` first, or the app does not start.
+API calls carry JWTs from a test issuer whose RSA key pair `e2e/scripts/keygen.mjs` makes for each run into `e2e/.jwt/` (git-ignored, kept out of the Docker context and the CI artefacts); the stack reads the public half and `e2e/scripts/jwt.mjs` signs with the private half (`mintToken(clientId, scopes, claims)`). To start prof-test by hand, run `node e2e/scripts/keygen.mjs --keep` first, or the app does not start. If compose ran without it, Docker made `e2e/.jwt/public.pem` a root-owned directory: `rm -rf e2e/.jwt` (with `sudo` if needed) and run keygen again.
 
 `scripts/e2e.sh` always tears `prof-test` down (volumes included) unless `KEEP_STACK=1`, writes the app container log to `output/app.log`, and exits with Playwright's status. It is safe to rerun after an interrupted run. Dependencies are pinned by `package-lock.json`; `npm ci` reruns when it changes.
 

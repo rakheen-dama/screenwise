@@ -6,13 +6,14 @@ import java.io.UncheckedIOException;
 import java.security.interfaces.RSAPublicKey;
 import java.util.List;
 import org.springframework.security.converter.RsaKeyConverters;
-import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimNames;
 import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
+import org.springframework.security.oauth2.jwt.JwtTypeValidator;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
@@ -39,13 +40,19 @@ final class ApiTokens {
 
     static OAuth2TokenValidator<Jwt> validator(ApiAuthProperties properties) {
         String audience = properties.audience();
-        return new DelegatingOAuth2TokenValidator<>(
-                JwtValidators.createDefaultWithIssuer(properties.issuer()),
+        // Access tokens are typed JWT by most providers and at+jwt under RFC 9068; either, or none.
+        JwtTypeValidator type = new JwtTypeValidator("JWT", "at+jwt", "application/at+jwt");
+        type.setAllowEmpty(true);
+        // Spring's defaults (timestamps, certificate binding) are added around these; our type rule
+        // replaces its own.
+        return JwtValidators.createDefaultWithValidators(List.<OAuth2TokenValidator<Jwt>>of(
+                new JwtIssuerValidator(properties.issuer()),
+                type,
                 new JwtClaimValidator<Object>(JwtClaimNames.EXP, expiry -> expiry != null),
                 new JwtClaimValidator<List<String>>(
                         JwtClaimNames.AUD, audiences -> audiences != null && audiences.contains(audience)),
                 new JwtClaimValidator<Object>(
-                        properties.clientIdClaim(), id -> id instanceof String value && !value.isBlank()));
+                        properties.clientIdClaim(), id -> id instanceof String value && !value.isBlank())));
     }
 
     /** Names the principal by the client-id claim and turns the authorities claim into {@code SCOPE_*}. */

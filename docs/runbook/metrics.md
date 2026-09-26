@@ -1,6 +1,6 @@
 # Metrics
 
-Every metric the app registers, with its tags and what a bad value means. `MetricsCatalogTest` compares this table with the registry, names and tag keys both, so a metric added without a row here fails the build; T-034 adds the writer's durability metrics and the cache hit rate. Names follow Micrometer's dotted form; Prometheus renders `screenwise.snapshot.age` as `screenwise_snapshot_age_seconds` and a counter with a `_total` suffix. Scrape at `/actuator/prometheus` where a profile exposes it (the `e2e` profile does; T-036 decides who may read it elsewhere).
+Every metric the app registers, with its tags and what a bad value means. `MetricsCatalogTest` compares this table with the registry, names and tag keys both, so a metric added without a row here fails the build; T-034 adds the writer's durability metrics and the cache hit rate. Names follow Micrometer's dotted form; Prometheus renders `screenwise.snapshot.age` as `screenwise_snapshot_age_seconds` and a counter with a `_total` suffix. Scrape at `/actuator/prometheus` where a profile exposes it (the `e2e` profile does), with a token carrying `screenwise.ops`; the text and OpenMetrics formats alike (`operations.md`, API tokens and limits).
 
 Tag values come from enums or fixed strings only, never from a request: the test holds tag keys to an allow-list (`category`, `reason`, `stage`, `target_group`, `text_type`, `verdict`). In the Tags column, keys are separated by semicolons.
 

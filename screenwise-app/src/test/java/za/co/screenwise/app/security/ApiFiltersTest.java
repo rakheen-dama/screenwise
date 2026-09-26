@@ -126,6 +126,16 @@ class ApiFiltersTest {
     }
 
     @Test
+    void aLimitedCallWithoutAClientIdIsRefusedNotLetThroughUnmetered() throws Exception {
+        var request = new MockHttpServletRequest("POST", "/v1/screen");
+
+        rateLimit(1, 1).doFilter(request, response, (req, res) -> passed.incrementAndGet());
+
+        assertThat(passed).hasValue(0);
+        assertThat(response.getStatus()).isEqualTo(401);
+    }
+
+    @Test
     void readsAreNotRateLimited() throws Exception {
         var filter = rateLimit(1, 1);
         for (int i = 0; i < 5; i++) {
