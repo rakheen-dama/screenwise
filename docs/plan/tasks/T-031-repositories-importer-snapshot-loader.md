@@ -2,7 +2,7 @@
 id: T-031
 title: "Data importer: command-line import with validation, idempotence, audit and the empty-lexicon readiness rule"
 phase: 1
-status: todo
+status: in_progress
 owner: agent
 model: opus
 depends_on: [T-015]
