@@ -160,6 +160,23 @@ class PolicyProfileTest {
         }
 
         @Test
+        void anHonouredClaimWeakensNoOtherRule() {
+            PolicyInput severe = new PolicyInput(List.of(RESTRICTED, SEVERE), FULL, Set.of("RN-1"));
+            PolicyInput past = new PolicyInput(List.of(RESTRICTED, pastDecision(Severity.HIGH)), FULL, Set.of("RN-1"));
+            PolicyInput threshold = new PolicyInput(List.of(RESTRICTED, lexicon(Severity.HIGH)), FULL, Set.of("RN-1"));
+
+            assertThat(permitting.decide(severe))
+                    .isEqualTo(
+                            new PolicyDecision(Verdict.BLOCK, 1.0, List.of(ReasonCode.LEXICON_SEVERE), List.of(RN_1)));
+            assertThat(permitting.decide(past))
+                    .isEqualTo(
+                            new PolicyDecision(Verdict.BLOCK, 1.0, List.of(ReasonCode.PAST_DECISION), List.of(RN_1)));
+            assertThat(permitting.decide(threshold))
+                    .isEqualTo(new PolicyDecision(
+                            Verdict.BLOCK, 1.0, List.of(ReasonCode.CATEGORY_THRESHOLD), List.of(RN_1)));
+        }
+
+        @Test
         void aNameFromAnyOtherSourceIsNotRuleOnesAndRuleFourIgnoresIt() {
             Signal fromLexicon = signal(SignalSource.LEXICON, Category.RESTRICTED_NAME, Severity.HIGH, 1.0);
             Signal fromModel = signal(SignalSource.MODEL, Category.RESTRICTED_NAME, Severity.HIGH, 1.0);

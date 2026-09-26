@@ -35,14 +35,14 @@ Turn signals into ALLOW, BLOCK or REVIEW exactly as section 10 describes, from a
 
 ## Acceptance criteria
 
-- [ ] Boundary tests: just below, at and just above each threshold; rule order proven with conflicting signals; strictest verdict wins.
-- [ ] Each row of the example-profile table in section 10 is a test (`default`, `strict`, `lenient` against PROFANITY LOW and HIGH, HATE_SPEECH by severity, coverage thresholds).
-- [ ] The uncertainty rule sends low-coverage, low-signal input to REVIEW; rule 3 follows a synthetic past-decision signal with `PAST_DECISION`.
-- [ ] A restricted-name hit blocks unless a verified-owner claim covers it; the skip is recorded.
-- [ ] Confidence is defined in `docs/design/09-policy-profiles.md` and tested at its boundaries; evaluation is pure and allocation-light.
-- [ ] Invalid profiles fail to build with precise messages that never echo a value.
-- [ ] ArchUnit rule (stages never depend on verdicts) with a fixture that proves it fails.
-- [ ] Every `SKELETON` marker in `screenwise-core` naming T-025 is removed (the one in `SnapshotReloader` is T-043's); `./scripts/verify.sh` passes.
+- [x] Boundary tests: just below, at and just above each threshold; rule order proven with conflicting signals; strictest verdict wins. (`ThresholdsTest`, `PolicyProfileTest.RuleFourThresholds`, `RuleOrderAndStrictestVerdict`)
+- [x] Each row of the example-profile table in section 10 is a test (`default`, `strict`, `lenient` against PROFANITY LOW and HIGH, HATE_SPEECH by severity, coverage thresholds). (`eachRowOfTheExampleTableHolds`, `theCoverageThresholdIsInclusive`)
+- [x] The uncertainty rule sends low-coverage, low-signal input to REVIEW; rule 3 follows a synthetic past-decision signal with `PAST_DECISION`. (`RuleFiveUncertainty`, `RuleThreePastDecisions`)
+- [x] A restricted-name hit blocks unless a verified-owner claim covers it; the skip is recorded. (`RuleOneRestrictedNames`: claim and permission both required, `claimedRestrictedNames`)
+- [x] Confidence is defined in `docs/design/09-policy-profiles.md` and tested at its boundaries; evaluation is pure and allocation-light. (section 10 "Confidence"; `decide` runs on locals and allocates the decision, its code list and, only when a claim is honoured, one list)
+- [x] Invalid profiles fail to build with precise messages that never echo a value. (`PolicyProfileValidationTest`, `ThresholdsTest`, `SeverityThresholdsTest`, `UncertaintyTest`)
+- [x] ArchUnit rule (stages never depend on verdicts) with a fixture that proves it fails. (`STAGES_NEVER_DEPEND_ON_VERDICTS`; `ArchitectureRulesTest.stagesRule*`)
+- [x] Every `SKELETON` marker in `screenwise-core` naming T-025 is removed (the one in `SnapshotReloader` is T-043's); `./scripts/verify.sh` passes.
 
 ## Plan
 
@@ -84,3 +84,9 @@ Strictest verdict wins; every rule that reached it adds its code. A past ALLOW p
 **Risks:** `ScreeningEngineTest` builds a profile with the old three-argument constructor (update); e2e `screen.spec` expects `CATEGORY_THRESHOLD` on the HIGH fixture, unchanged under the default profile. Serving `strict` and `lenient` from the snapshot stays T-043's.
 
 ## Follow-ups
+
+- **T-023 / T-026:** `PolicyDecision.claimedRestrictedNames` is not yet carried into `ScreeningResult`; T-023's criterion "the skip is visible in the result's evidence" needs a component there, and `ScreeningRequest` needs the claimed ids for `EngineSnapshot` to pass into `PolicyInput`.
+- **T-043:** `Thresholds`, `SeverityThresholds`, `Uncertainty` and `verifiedOwners` are the JSON shape; two required numbers per severity, no nulls. The seeded rows must equal `PolicyProfile.builtIn()` by record equality (rule maps are `EnumMap`s, `-0.0` is normalised).
+- **Target-group overrides** in a category's thresholds (the scope's "and target group where it matters") were dropped: no example profile needs one and nothing defines where it matters. When a profile does, add an optional `Map<TargetGroup, SeverityThresholds>` to the category rule and one JSON key.
+- **Phase 3 (similarity):** the exemplar stage must emit `SignalSource.PAST_DECISION` for an identical normalised text and decide which `Category` an allowed exemplar carries; the inbox asks whether a past ALLOW is profile-independent.
+- **Inbox:** the category grouping of the built-ins and the meaning of a verified-owner claim are open questions from this task; neither blocks.
