@@ -54,7 +54,7 @@ The app also needs a token issuer (ADR 0010): without `screenwise.api.auth.issue
 node e2e/scripts/keygen.mjs --keep                    # e2e/.jwt/{public,private}.pem, git-ignored
 export SCREENWISE_API_AUTH_ISSUER=https://issuer.prof-test.invalid
 export SCREENWISE_API_AUTH_AUDIENCE=screenwise-api
-export SCREENWISE_API_AUTH_PUBLIC_KEY_LOCATION=file:e2e/.jwt/public.pem
+export SCREENWISE_API_AUTH_PUBLIC_KEY_LOCATION="file:$PWD/e2e/.jwt/public.pem"   # absolute: spring-boot:run starts in screenwise-app/
 TOKEN=$(node -e 'import("./e2e/scripts/jwt.mjs").then(m => console.log(m.mintToken("client-a", ["screenwise.screen", "screenwise.read"])))')
 curl -s -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"text":"Riverbank Runners Club","textType":"GROUP_NAME"}' localhost:8080/v1/screen
