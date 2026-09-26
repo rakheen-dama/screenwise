@@ -223,6 +223,7 @@ test.describe("admin console CSRF", () => {
     await expect(page.getByText("zzcsrfterm")).toHaveCount(0);
 
     await login(page, "approver");
+    // The id need not exist: without the token the answer is 403 from CSRF; with it, it would be 409.
     for (const action of ["activate", "reject"]) {
       const res = await page.request.post(`/admin/lexicon/drafts/LEX-zz-0001/${action}`, { maxRedirects: 0 });
       expect(res.status(), action).toBe(403);

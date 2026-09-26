@@ -27,9 +27,6 @@ import za.co.screenwise.core.data.MatchMode;
 @Component
 class JdbcLexiconEditStore implements LexiconEditStore {
 
-    // The literal JdbcSeedStore writes as a version's creator, for rows that have no console creator.
-    static final String SEED = "seed";
-
     // Ids are unique across languages, so the number is the highest in the whole table plus one.
     private static final String NEXT_NUMBER = """
             select coalesce(max((regexp_match(id, '-([0-9]+)$'))[1]::bigint), 0) + 1 from lexicon_entry
@@ -134,7 +131,7 @@ class JdbcLexiconEditStore implements LexiconEditStore {
             }
             setStatus(id, EntryStatus.ACTIVE);
             long version = jdbc.sql(NEW_VERSION)
-                    .param("creator", draft.createdBy() == null ? SEED : draft.createdBy())
+                    .param("creator", draft.createdBy() == null ? JdbcSeedStore.SEED : draft.createdBy())
                     .param("approver", approver)
                     .param("summary", "console: " + id + " activated")
                     .query(Long.class)

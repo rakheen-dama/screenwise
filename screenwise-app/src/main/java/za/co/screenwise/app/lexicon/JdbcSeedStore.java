@@ -22,6 +22,9 @@ import za.co.screenwise.core.data.RestrictedName;
 @Component
 class JdbcSeedStore implements SeedStore {
 
+    /** The actor a seed import writes on its lexicon version; console users may not take the name. */
+    static final String SEED = "seed";
+
     private static final String UPSERT_LEXICON = """
             insert into lexicon_entry (id, term, variants, languages, category, target_group, severity,
                                        match_mode, fuzzy_tolerance, status, provenance, notes, updated_at)
@@ -95,9 +98,10 @@ class JdbcSeedStore implements SeedStore {
                                     vocabulary.tokens().stream().map(token -> token(vocabulary, token)))));
             return jdbc.sql("""
                             insert into lexicon_version (version, created_by, change_summary)
-                            select max(version) + 1, 'seed', :summary from lexicon_version
+                            select max(version) + 1, :creator, :summary from lexicon_version
                             returning version
                             """)
+                    .param("creator", SEED)
                     .param("summary", changeSummary)
                     .query(Long.class)
                     .single();

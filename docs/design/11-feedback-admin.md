@@ -38,7 +38,7 @@ The random sample is non-negotiable. Without it the false-allow rate is unknown,
 
 Items arrive pre-labelled by the LLM with its rationale, so most reviews are a confirm or a correction.
 
-A lexicon term added from the console is a DRAFT that records who added it. A user with the `approver` role decides on it from the drafts page: activation writes a new lexicon version carrying both names, rejection retires the entry so its id is never reused, and both are audited. The store refuses activation by the person who drafted the entry, whatever roles they hold. The replay check below goes in front of activation when it arrives.
+A lexicon term added from the console is a DRAFT that records who added it. A user with the `approver` role decides on it from the drafts page: activation writes a new lexicon version carrying both names, rejection retires the entry so its id is never reused, and both are audited. The store refuses activation by the person who drafted the entry, whatever roles they hold; rejection is open to them, so a drafter can withdraw their own draft. A DRAFT that came from the seed import has no recorded creator and may, for now, be activated by any approver (open inbox question, 2026-09-26). The replay check below goes in front of activation when it arrives.
 
 ## 12.3 Replay and diff
 
