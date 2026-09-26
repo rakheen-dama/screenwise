@@ -24,6 +24,17 @@ test.describe("schema hardening", () => {
     expect(sql(`select actor || '/' || action from audit_log where id = ${id}`)).toBe("e2e/schema.check");
   });
 
+  test("a lexicon version approved by its own creator is rejected", () => {
+    const before = sql(`select max(version) from lexicon_version`);
+    expect(() =>
+      sqlWrite(
+        `insert into lexicon_version (version, created_by, approved_by, change_summary)
+           select max(version) + 1, 'editor', 'editor', 'e2e two-person check' from lexicon_version`,
+      ),
+    ).toThrow(/lexicon_version_two_person/);
+    expect(sql(`select max(version) from lexicon_version`)).toBe(before);
+  });
+
   test("retention hashes original_text of an old decision and keeps normalised_text", async ({ screenText }) => {
     // The e2e profile keeps text for one day and runs the job every two seconds.
     const recent = uuid((await screenText(FIXTURE.benign)).decisionId);
