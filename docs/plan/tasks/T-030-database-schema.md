@@ -45,4 +45,31 @@ The skeleton schema (T-011) has the tables. Make them safe to run for a year.
 
 ## Plan
 
+Decisions (recorded in `docs/design/10-data-model.md` and the runbook):
+
+- **Foreign key from `decision_signal`: yes.** Add `decision_created_at` (backfilled from `decision`) and a composite key to `decision (id, created_at)`. It costs one timestamp per signal; it makes the relation explicit, stops a partition being detached while its signals remain, and is the column a later partitioning of `decision_signal` needs. Surrogate `id` identity as the primary key (signals have no natural key).
+- **No DEFAULT partition.** Rows in a default partition block creating the month they belong to until someone moves them by hand; a missing partition instead fails the batch loudly (`screenwise.decisions.dropped{reason=write_failed}`). The partition job runs daily and at start-up, and always creates next month, so it has to fail for about a month before a write fails; its failures are counted (`screenwise.partitions.failures`).
+- **Retention hashes in Java with HMAC-SHA256** keyed by `screenwise.retention.salt` (from the environment, at least 32 characters), stored as `hmac-sha256:<hex>`, and marks the row with `original_text_hashed_at`, so the job never re-hashes and a text that looks like a hash is still hashed. Batches use `for update skip locked`, so instances share the work. Off by default; `period` has no default (the information officer sets it); `enabled` without `period` or `salt` stops start-up.
+- **Exemplars excluded** from retention: inbox question raised; the job touches `decision.original_text` only.
+- **Check constraints mirror the enums**; a unit test compares each `CHECK (<col> IN (...))` with its Java enum so a new constant without a migration fails `verify` instead of dropping decisions at run time. `policy_profile.status` is left to T-043, `provenance` is free text.
+
+Migrations (one concern each):
+
+1. `enum_checks`: check constraints on lexicon, restricted-name, vocabulary, decision, signal and review columns (and range checks on confidence, score, latency, fuzzy tolerance).
+2. `decision_signal_keys`: `id` primary key, `decision_created_at`, foreign key.
+3. `deep_review_unique`: remove duplicates (keep the first, as `find` returns), unique index on `(client_id, decision_id)`.
+4. `review_queue_status_index`: index on `review_queue_item (status, created_at)`.
+5. `audit_log_append_only`: statement trigger rejecting UPDATE, DELETE and TRUNCATE.
+6. `decision_retention`: `original_text_hashed_at` and a partial index on `created_at` where it is null.
+
+Code:
+
+- `deepreview`: `DeepReviewRepository.record` returns the stored outcome; insert with `on conflict do nothing`; on conflict nothing is queued and the stored row is returned; `DeepReviewService` answers with it.
+- `decision`: `DecisionRows.signals` carries `decisionCreatedAt`; `PartitionMaintenance` (scheduled, daily); `RetentionProperties`, `RetentionStore` + `JdbcRetentionStore`, `TextHasher`, `RetentionJob` (scheduled).
+- `platform`: `@EnableScheduling`.
+- Tests: `MigrationChecksumTest` with `src/test/resources/db/migration.sha256`; `EnumCheckConstraintTest`; unit tests for the jobs, hasher, properties and the deep-review conflict.
+- e2e: `e2e/tests/api/schema.spec.ts` (audit log rejects UPDATE/DELETE/TRUNCATE; retention hashes an old decision and leaves `normalised_text`); `application-e2e.yml` sets retention on with period 1 day and a 2-second schedule (only decisions inserted two days back are old enough, so other specs are unaffected).
+
+Risks: a check constraint that misses a value written today (the enum test covers it); the unique index on a prof-dev database with duplicates (the migration removes them); cron zone (jobs use UTC).
+
 ## Follow-ups
