@@ -6,8 +6,8 @@
 <main>
   <h1>Lexicon</h1>
   <p th:if="${added}" class="notice" data-testid="lexicon-added">
-    Added <span th:text="${added.id}">LEX-en-0001</span>.
-    Lexicon version <span th:text="${added.version}">2</span> is live; screening picks it up within seconds.
+    Added <span th:text="${added.id}">LEX-en-0001</span> as a draft.
+    Screening does not use it until someone else, with the approver role, activates it.
   </p>
   <p><a th:href="@{/admin/lexicon/new}" data-testid="link-add-term">Add a term</a></p>
   <p class="hint">Severe terms are blurred; click one to read it.</p>
@@ -19,7 +19,7 @@
         <td><span th:text="${entry.term}" th:classappend="${entry.severe} ? 'severe'" data-testid="lexicon-term">term</span></td>
         <td th:text="${entry.category}">category</td>
         <td th:text="${entry.severity}">severity</td>
-        <td th:text="${entry.status}">status</td>
+        <td th:text="${entry.status}" data-testid="lexicon-status">status</td>
       </tr>
     </tbody>
   </table>

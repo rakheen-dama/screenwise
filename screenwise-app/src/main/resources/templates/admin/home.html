@@ -8,6 +8,7 @@
   <ul>
     <li th:if="${reviewer}"><a th:href="@{/admin/queue}" data-testid="link-queue">Review queue</a></li>
     <li th:if="${editor}"><a th:href="@{/admin/lexicon}" data-testid="link-lexicon">Lexicon</a></li>
+    <li th:if="${approver}"><a th:href="@{/admin/lexicon/drafts}" data-testid="link-drafts">Lexicon drafts</a></li>
   </ul>
 </main>
 </body>

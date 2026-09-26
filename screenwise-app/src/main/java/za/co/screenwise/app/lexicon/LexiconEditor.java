@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import za.co.screenwise.core.data.LanguageTag;
@@ -13,12 +14,12 @@ import za.co.screenwise.core.taxonomy.Severity;
 import za.co.screenwise.core.taxonomy.TargetGroup;
 
 /**
- * Adds a lexicon term from the admin console and makes it live. For the skeleton a term is
- * activated as soon as it is added, without the second approver docs/standards/security.md
- * requires, so this is refused unless {@link LexiconConsoleProperties} switches it on (only the
- * {@code e2e} profile does); the version row records the missing approval. The new version is picked up by every instance's snapshot reloader within seconds.
+ * Lexicon changes from the admin console under the two-person rule of docs/standards/security.md:
+ * an editor adds a term as a DRAFT, and a different person with the approver role activates or
+ * rejects it. Activation records a lexicon version, which every instance's snapshot reloader picks
+ * up within seconds; a rejected draft is RETIRED so its id is never reused. The creator check lives
+ * in the store, the only place that knows who drafted a row.
  */
-// SKELETON: completed by T-042 (DRAFT, review and two-person activation as separate steps)
 @Service
 public class LexiconEditor {
 
@@ -29,15 +30,19 @@ public class LexiconEditor {
             .filter(severity -> severity != Severity.NONE)
             .toList();
 
-    static final String SWITCHED_OFF =
-            "Adding and activating in one step is switched off here; two-person approval arrives with T-042.";
+    /** Why an activation was refused: the approver drafted the entry. Fixed, so it can be proven. */
+    public static final String OWN_DRAFT = "A draft must be activated by someone other than the person who added it.";
+
+    /** Why an action was refused: no DRAFT entry has that id (unknown, already decided, or malformed). */
+    public static final String NOT_A_DRAFT = "This entry is not a draft.";
+
+    // The curated-id rule of core's LexiconLoader; anything else never reaches the store.
+    private static final Pattern ID = Pattern.compile("LEX-" + LanguageTag.SHAPE + "-[0-9]{1,9}");
 
     private final LexiconEditStore store;
-    private final boolean activateImmediately;
 
-    LexiconEditor(LexiconEditStore store, LexiconConsoleProperties properties) {
+    LexiconEditor(LexiconEditStore store) {
         this.store = store;
-        this.activateImmediately = properties.activateImmediately();
     }
 
     /** A term as the form sent it, unvalidated. */
@@ -54,11 +59,24 @@ public class LexiconEditor {
         }
     }
 
-    /** The result of an add: the new entry's id and the lexicon version it went live in. */
-    public record Added(String id, long version) {}
+    /** The result of an add: the new draft's id. */
+    public record Added(String id) {}
 
-    /** One lexicon row for the console list. */
-    public record Entry(String id, String term, String category, String severity, String status) {
+    /** The result of an activation: the entry's id and the lexicon version it went live in. */
+    public record Activated(String id, long version) {}
+
+    /**
+     * One lexicon row for the console list.
+     *
+     * @param createdBy the console user who drafted it; null for rows from the seed import
+     */
+    public record Entry(
+            String id,
+            String term,
+            String category,
+            String severity,
+            String status,
+            @Nullable String createdBy) {
 
         /** SEVERE terms are blurred on screen until clicked. */
         public boolean severe() {
@@ -81,23 +99,58 @@ public class LexiconEditor {
         }
     }
 
-    /**
-     * Validates, stores, activates.
-     *
-     * @throws InvalidTerm if a field breaks a rule, or one-step activation is switched off; nothing
-     *     is stored
-     */
-    public Added addAndActivate(Form form, String editor) {
-        NewTerm term = validate(form);
-        if (!activateImmediately) {
-            throw new InvalidTerm(SWITCHED_OFF);
+    /** An activation or rejection that could not happen; the message is one of the fixed reasons. */
+    public static final class Refused extends RuntimeException {
+
+        private static final long serialVersionUID = 1L;
+
+        public Refused(String message) {
+            super(message, null, false, false);
         }
-        return store.addAndActivate(term, editor);
+    }
+
+    /**
+     * Validates and stores the term as a draft for an approver to decide on.
+     *
+     * @throws InvalidTerm if a field breaks a rule; nothing is stored
+     */
+    public Added add(Form form, String editor) {
+        return store.add(validate(form), editor);
+    }
+
+    /**
+     * Makes a draft live, on behalf of someone other than its creator.
+     *
+     * @throws Refused if the entry is not a draft or the approver drafted it; nothing changes
+     */
+    public Activated activate(String id, String approver) {
+        return store.activate(draftId(id), approver);
+    }
+
+    /**
+     * Turns a draft down; it stays as RETIRED so the id is not reused.
+     *
+     * @throws Refused if the entry is not a draft; nothing changes
+     */
+    public void reject(String id, String approver) {
+        store.reject(draftId(id), approver);
     }
 
     /** Every entry, newest first. */
     public List<Entry> list() {
         return store.list();
+    }
+
+    /** Drafts awaiting an approver, oldest first. */
+    public List<Entry> drafts() {
+        return store.drafts();
+    }
+
+    private static String draftId(String id) {
+        if (!ID.matcher(id).matches()) {
+            throw new Refused(NOT_A_DRAFT);
+        }
+        return id;
     }
 
     static NewTerm validate(Form form) {

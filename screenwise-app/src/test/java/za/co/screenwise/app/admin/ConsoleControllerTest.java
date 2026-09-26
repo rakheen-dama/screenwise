@@ -32,7 +32,9 @@ class ConsoleControllerTest {
         var reviewer = UsernamePasswordAuthenticationToken.authenticated(
                 "reviewer", "n/a", AuthorityUtils.createAuthorityList("ROLE_reviewer"));
         var editor = UsernamePasswordAuthenticationToken.authenticated(
-                "editor", "n/a", AuthorityUtils.createAuthorityList("ROLE_lexicon_editor", "ROLE_approver"));
+                "editor", "n/a", AuthorityUtils.createAuthorityList("ROLE_lexicon_editor"));
+        var approver = UsernamePasswordAuthenticationToken.authenticated(
+                "approver", "n/a", AuthorityUtils.createAuthorityList("ROLE_approver"));
 
         mvc.perform(get("/admin").principal(reviewer))
                 .andExpect(content().string(containsString("data-testid=\"link-queue\"")))
@@ -40,6 +42,10 @@ class ConsoleControllerTest {
         mvc.perform(get("/admin/").principal(editor))
                 .andExpect(content().string(containsString("data-testid=\"link-lexicon\"")))
                 .andExpect(content().string(not(containsString("data-testid=\"link-queue\""))))
+                .andExpect(content().string(not(containsString("data-testid=\"link-drafts\""))))
                 .andExpect(content().string(containsString(">editor</span>")));
+        mvc.perform(get("/admin").principal(approver))
+                .andExpect(content().string(containsString("data-testid=\"link-drafts\"")))
+                .andExpect(content().string(not(containsString("data-testid=\"link-lexicon\""))));
     }
 }
