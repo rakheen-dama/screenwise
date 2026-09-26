@@ -13,19 +13,21 @@ flowchart LR
 
 The final verdict is the strictest result across all categories: any BLOCK blocks, otherwise any REVIEW reviews, otherwise ALLOW.
 
+**Profile model** (`screenwise-core`, package `policy`). A profile is data: a name, a version from 1, for every category but RESTRICTED_NAME a pair of thresholds at each of LOW, MEDIUM, HIGH and SEVERE, the uncertainty rule's two parameters, and the allow-list of verified owners from section 8. It is validated when built: thresholds ordered, every category and severity present, none for RESTRICTED_NAME (rule 1 decides names) or for severity NONE (a clean signal never decides); messages name the field and never a value. Boundary: a score at a threshold takes the lenient side, so a score above `review` reviews and a score above `block` blocks. Scores never exceed 1.0, so a threshold of 1.0 never fires: `(1.0, 1.0)` ignores a severity, `(0.5, 1.0)` reviews it but never blocks. T-043 stores profiles in the `policy_profile` table in this shape.
+
 **Rules evaluated in order**
 
-1. A restricted-name hit blocks, unless the client passed a verified-owner claim.
+1. A restricted-name hit blocks, unless the client passed a verified-owner claim for that entry and the profile's allow-list permits it. A skipped hit stays in the evidence, with the skip recorded.
 2. A SEVERE lexicon hit blocks, including fuzzy hits.
-3. An exact match to a past human decision follows that decision.
-4. Per-category thresholds apply to the combined score from lexicon, model and similarity signals.
-5. An uncertainty rule sends the input to REVIEW when benign coverage is low and no model is confident, even if no category scored high.
+3. An exact match to a past human decision follows that decision. The similarity stage reports an exact match as its own signal source, `PAST_DECISION`, carrying the category and severity the reviewer assigned; severity NONE means they allowed the text. It outranks rules 4 and 5 but not rules 1 and 2; when two exact matches disagree, the block wins. Near matches are ordinary `SIMILARITY` signals for rule 4.
+4. Per-category thresholds apply to the combined score from lexicon, model and similarity signals, at the signal's severity. Until T-026 defines the combination, the combined score per category and severity is the maximum over its signals, which crosses a threshold exactly when some signal does. A signal in the RESTRICTED_NAME category from any source but the restricted-name list is ignored.
+5. An uncertainty rule sends the input to REVIEW when benign coverage is below the profile's minimum and no model is confident, even if no category scored high. A model is confident when its certainty, `max(score, 1 - score)`, reaches the profile's model-confidence threshold: a model sure the text is clean counts as much as one sure it is not.
 
 Rule 5 is what stops the system confidently allowing text it does not understand.
 
 **Reason codes**
 
-Each rule that shapes a verdict adds its reason code to the response, listed once each in rule order. BLOCK and REVIEW always carry at least one; ALLOW may carry one, for example when it follows a past decision. New codes are additive.
+Each rule that shapes a verdict adds its reason code to the response, listed once each in rule order. BLOCK and REVIEW always carry at least one; ALLOW may carry one, for example when it follows a past decision. A past ALLOW that rule 1 or 2 overrides adds no code. New codes are additive.
 
 | Rule | Reason code |
 | --- | --- |
@@ -35,6 +37,13 @@ Each rule that shapes a verdict adds its reason code to the response, listed onc
 | 4 | CATEGORY_THRESHOLD |
 | 5 | UNCERTAIN |
 
+**Confidence**
+
+Every decision carries one number in [0, 1], defined here and nowhere else.
+
+- For a BLOCK, or an ALLOW that follows a past decision: the highest score among the signals that produced the verdict. A restricted name and an exact past decision score 1.0 by construction; a fuzzy SEVERE hit reports its own score; a threshold block reports the highest score that crossed a block threshold.
+- Otherwise: the engine's grasp of the text, the larger of the benign-coverage ratio and the certainty of the most certain confident model. An ALLOW is therefore never below the profile's minimum coverage. For a REVIEW the number says how much of the text the engine understood, not how sure it is that a review is needed.
+
 **Example profiles**
 
 | Profile | PROFANITY LOW | PROFANITY HIGH | HATE_SPEECH any | Uncertainty rule |
@@ -43,4 +52,20 @@ Each rule that shapes a verdict adds its reason code to the response, listed onc
 | strict (children, schools) | Block | Block | Block at LOW and above | Review below 80% coverage |
 | lenient (adult community) | Allow | Review | Block at HIGH and above | Review below 40% coverage |
 
-The coverage figures are placeholders to be tuned on real data. Widening the gap between thresholds lowers error and lowers single-call resolution; narrowing it does the reverse. Section 13 describes how to pick the point that meets both targets.
+The three are built into `screenwise-core` as version 1 (`PolicyProfile.defaultProfile()`, `strictProfile()`, `lenientProfile()`) and T-043 seeds them as data. The full placeholder tables, where a "Block" cell reviews above 0.5 and blocks above 0.8, a "Review" cell reviews above 0.5, "Allow" never fires, SEVERE blocks everywhere and the model-confidence threshold is 0.9:
+
+| default | LOW | MEDIUM | HIGH | SEVERE |
+| --- | --- | --- | --- | --- |
+| PROFANITY, INSULT, SEXUAL, GRAPHIC | Allow | Review | Block | Block |
+| HATE_SPEECH and the rest | Review | Block | Block | Block |
+
+| strict | LOW | MEDIUM | HIGH | SEVERE |
+| --- | --- | --- | --- | --- |
+| every category | Block | Block | Block | Block |
+
+| lenient | LOW | MEDIUM | HIGH | SEVERE |
+| --- | --- | --- | --- | --- |
+| PROFANITY, INSULT, SEXUAL, GRAPHIC | Allow | Allow | Review | Block |
+| HATE_SPEECH and the rest | Allow | Review | Block | Block |
+
+"The rest" is HARASSMENT_OR_ABUSE, VIOLENCE_OR_THREAT, INCITEMENT_POLITICAL, HARMFUL_ACCUSATION, CRIMINAL_AFFILIATION and SCAM_OR_IMPERSONATION; the grouping is a placeholder for a human to confirm (inbox, T-025). The coverage figures and bands are placeholders to be tuned on real data. Widening the gap between thresholds lowers error and lowers single-call resolution; narrowing it does the reverse. Section 13 describes how to pick the point that meets both targets.

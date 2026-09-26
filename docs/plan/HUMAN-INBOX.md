@@ -15,6 +15,27 @@ Template:
 
 ---
 
+### [OPEN] Built-in profiles: which column do the unnamed categories follow? (from T-025, 2026-09-26)
+**Context:** Section 10's example table names PROFANITY and HATE_SPEECH only. T-025 needs thresholds for all eleven non-restricted categories in `default`, `strict` and `lenient`, and T-043 seeds those as live version 1. The built-ins now put INSULT, SEXUAL and GRAPHIC on the PROFANITY column and HARASSMENT_OR_ABUSE, VIOLENCE_OR_THREAT, INCITEMENT_POLITICAL, HARMFUL_ACCUSATION, CRIMINAL_AFFILIATION and SCAM_OR_IMPERSONATION on the HATE_SPEECH column, so under `default` a MEDIUM accusation or scam blocks and a MEDIUM insult reviews. The full table is in `docs/design/09-policy-profiles.md`; every number is a placeholder to tune in Phase 3.
+**Options:** A) Confirm the two groups as the version 1 seed. B) Name a different column for any category. C) Everything unnamed reviews at MEDIUM and blocks at HIGH until real data says otherwise.
+**Recommendation:** A: a threat, an accusation or a scam is closer to hate speech than to swearing, and Phase 3 retunes on measured error rates.
+**Blocks:** nothing; T-043 seeds whatever the answer is.
+**Answer:**
+
+### [OPEN] What is a verified-owner claim, and who verifies it? (from T-025, 2026-09-26; T-003 follow-up 3, never raised)
+**Context:** Section 8 says a policy profile "can carry an allow-list of verified owners, passed by the client as a claim". T-025 fixed the model: `PolicyProfile.verifiedOwners` holds restricted-name ids, the request carries claimed ids, and rule 1 skips a hit only when the id is in both, recording the skip. Nothing yet says how a client earns a place on that list (a contract? an operator adding the id to the client's profile in the console?) or how the API carries the claim (T-033 owns the field). T-023 refers to this question as open in the inbox, but it was never filed.
+**Options:** A) Per-client profile: the operator adds the restricted-name id to a profile only that client uses; the claim is the client asserting it on the request. B) Per-request evidence: the client sends a signed token from the name's owner; the API verifies it. C) No claims in Phase 1: the list stays empty, the seam stays inert, revisit with Phase 2's console.
+**Recommendation:** C for Phase 1 and A afterwards: A needs no new trust machinery, and a profile is already per-client configuration. Section 8 should then say "an operator adds the owner to the client's profile".
+**Blocks:** nothing now; T-033's API field waits for the answer.
+**Answer:**
+
+### [OPEN] Does a past human ALLOW outrank another profile's thresholds? (from T-025, 2026-09-26; Phase 3)
+**Context:** Rule 3 follows an exact match to a past human decision and outranks rules 4 and 5 (that is what "follows" means; otherwise a human's ALLOW of an unknown-language name would still go to REVIEW under the uncertainty rule). Exemplars are shared across clients, so a name a reviewer allowed while judging under `lenient` would also be allowed under `strict`, and one blocked under `strict` would block under `lenient`. Rules 1 and 2 still outrank a past ALLOW.
+**Options:** A) Profile-independent, as built: a human's word on the exact text stands everywhere. B) Exemplars record the profile they were judged under and rule 3 fires only for the same profile. C) A past ALLOW pre-empts rule 5 only; rule 4's thresholds still apply per profile.
+**Recommendation:** A until Phase 3 designs exemplars; B is a one-column change then if reviewers judge under different profiles.
+**Blocks:** nothing; Phase 3.
+**Answer:**
+
 ### [OPEN] Should `Versions` carry a normaliser version? (from T-020, 2026-09-26)
 **Context:** T-020 changes what the normaliser produces: the stored `normalised_text` and the future decision-cache key change for input with zero-width characters or mixed-script look-alikes, and the candidate set changes for everything. The rule "anything that changes behaviour is versioned" is met today only indirectly: the lexicon version changes with the data, the model and policy versions with theirs, and the normaliser rides on the code release. A stale cache entry is harmless because the key contains the text itself, but an exemplar or a stored decision cannot say which normaliser produced its `normalised_text`.
 **Options:** A) Add a fourth field to `Versions` (and to the API response, `decision` row, exemplar and cache key), bumped by hand when a normalisation step changes; touches T-030, T-033, T-034 and Phase 3. B) Record the normaliser version only in the `decision` row and exemplar, not in the API response. C) Leave it: the code release is the version, recorded by the image tag in the deployment.
