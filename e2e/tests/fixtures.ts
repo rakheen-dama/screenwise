@@ -92,6 +92,20 @@ export function sql(query: string): string {
   ).trim();
 }
 
+/**
+ * Runs one statement in the prof-test database with write access and returns the first column of the
+ * first row. Only for setting up state a spec cannot create through the API (a lexicon version, a
+ * decision dated in the past); specs still prove behaviour through the API. Needs the stack started
+ * by scripts/e2e.sh.
+ */
+export function sqlWrite(statement: string): string {
+  return execFileSync(
+    "docker",
+    ["exec", "prof-test-postgres", "psql", "-U", "screenwise", "-d", "screenwise", "-v", "ON_ERROR_STOP=1", "-tAc", statement],
+    { encoding: "utf8" },
+  ).trim();
+}
+
 /** A decision id as the API returns it; checked before it goes into SQL. */
 export function uuid(value: string): string {
   expect(value).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
