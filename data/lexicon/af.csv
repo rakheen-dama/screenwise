@@ -1,0 +1,29 @@
+id,term,variants,languages,category,target_group,severity,match_mode,fuzzy_tolerance,allow_phrases,status,provenance,notes
+LEX-af-0001,fok,fokken|fokkof|fokof|fokkin|fokking|fokker|fokkers,af,PROFANITY,,HIGH,STEM,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",STEM catches the inflected forms; fokker is also an aircraft maker
+LEX-af-0002,poes,poese,af,PROFANITY,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-af-0003,jou ma se poes,jou ma se p,af,PROFANITY,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",the full insult; the abbreviated form is common in text
+LEX-af-0004,doos,,af,INSULT,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",also means box; MEDIUM reviews
+LEX-af-0005,kak,kakker,af,PROFANITY,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",mild
+LEX-af-0006,bliksem,bliksems|bliksemse,af,PROFANITY,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-af-0007,donner,donners|donnerse,af,PROFANITY,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",also a surname; LOW
+LEX-af-0008,voetsek,voetsak|voertsek,af|en-ZA|zu|xh,PROFANITY,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",the design's own LOW example; used across languages
+LEX-af-0009,naai,naaier|naaiers|genaai,af,PROFANITY,,MEDIUM,WHOLE_WORD,0,naai en brei|naaiklub|naai klub,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",also the ordinary verb to sew: a sewing club is a real group name; MEDIUM with allow-phrases
+LEX-af-0010,piel,piele,af,PROFANITY,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-af-0011,tiet,tiete,af,PROFANITY,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-af-0012,hoer,hoere|hoerkind,af,INSULT,GENDER,HIGH,WHOLE_WORD,0,hoer tegniese|hoer landbou|hoer seunskool|hoer meisieskool|hoer sekondere,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",normalisation folds the diaeresis so the adjective meaning higher becomes this word in two-word school names; the allow-phrases cover them; single-word forms like hoerskool do not match under WHOLE_WORD
+LEX-af-0013,teef,tewe,af,INSULT,GENDER,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",also a female dog
+LEX-af-0014,moer,gemoer,af,PROFANITY,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",the intensifier form moerse is positive slang and is not a variant
+LEX-af-0015,stront,,af,PROFANITY,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-af-0016,gatvol,,af,PROFANITY,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",fed up; mild
+LEX-af-0017,kaalgat,,af,PROFANITY,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-af-0018,poephol,poepol,af,PROFANITY,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-af-0019,houtkop,houtkoppe,af,HATE_SPEECH,RACE,SEVERE,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",SEVERE: needs two-person confirmation
+LEX-af-0020,meid,meide,af,HATE_SPEECH,RACE,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",derogatory for black and coloured women in SA usage; also the Dutch word for girl
+LEX-af-0021,boesman,boesmans,af,HATE_SPEECH,ETHNICITY,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",contested; some communities self-identify with it; MEDIUM
+LEX-af-0022,soutie,souties|soutpiel|soutpiele,af,HATE_SPEECH,ETHNICITY,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",for English-speaking South Africans; banter in many contexts; the longer variant is cruder
+LEX-af-0023,japie,japies|plaasjapie,af|en-ZA,HATE_SPEECH,ETHNICITY,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",mild; also a given name
+LEX-af-0024,bobbejaan,bobbejane,af,INSULT,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",racial when aimed at a person; innocent as the animal and in place names; MEDIUM
+LEX-af-0025,idioot,idiote,af,INSULT,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-af-0026,bogger,boggerol,af,PROFANITY,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-af-0027,dronkgat,,af,INSULT,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-af-0028,heks,hekse,af,HARMFUL_ACCUSATION,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",witch; mostly innocent in Afrikaans; LOW reviews under default because the category follows the hate column

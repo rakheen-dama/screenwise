@@ -1,0 +1,8 @@
+id,term,variants,languages,category,target_group,severity,match_mode,fuzzy_tolerance,allow_phrases,status,provenance,notes
+LEX-xh-0001,umnqundu,mnqundu|nqundu,xh,PROFANITY,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",vulgar; confidence medium. Most Nguni terms shared with isiZulu are in zu.csv with languages zu|xh
+LEX-xh-0002,ikuku,kuku,xh,PROFANITY,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",confidence low; the short form means chicken elsewhere
+LEX-xh-0003,igqwirha,gqwirha|amagqwirha,xh,HARMFUL_ACCUSATION,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",witch accusation; confidence medium
+LEX-xh-0004,isidenge,sidenge|izidenge,xh,INSULT,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",fool; confidence medium
+LEX-xh-0005,ixoki,xoki|amaxoki,xh,INSULT,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",liar
+LEX-xh-0006,isiyatha,siyatha,xh,INSULT,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",fool; confidence low
+LEX-xh-0007,ikaka,kaka,xh|zu,PROFANITY,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",mild

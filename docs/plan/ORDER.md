@@ -4,7 +4,7 @@ The single place to see what to build next and why. **Start with T-041**, then g
 
 See it live with `python3 scripts/tasks.py order`: every task in this order, with its wave, and whether it is ready or what it waits for. `tasks.py next`, `/next-task` with no id, and the unattended loop all pick ready tasks in this order.
 
-Last revised: 2026-09-25 (T-015 skeleton gate).
+Last revised: 2026-09-26 (T-045 starter data).
 
 ## Where we are
 
@@ -50,6 +50,7 @@ Last revised: 2026-09-25 (T-015 skeleton gate).
 | --- | --- | --- | --- | --- |
 | 15 | **T-022** Bounded fuzzy matching for severe terms | fable | T-021 | Critical path. |
 | 16 | **T-044** Benign vocabulary importers for the approved sources | opus | T-024, **H-004** | Needs H-004 marked done: its source list is merged, so the task can be closed. |
+| 16a | **T-045** Starter data drafted by the model for the owner to edit | fable | none (owner's instruction, 2026-09-26) | Human gate: the owner's review of the PR is the approval. Gives H-002, H-003 and H-005 a starting point. |
 
 ### Wave 4
 

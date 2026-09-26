@@ -10,7 +10,7 @@ Validation runs in `./scripts/verify.sh` and CI; `./mvnw -pl screenwise-core tes
 
 ## Fields
 
-"Who fills": **Curator** is the person labelling the item (product or a linguist); only humans add real-language items. Agents may add synthetic-token items for engine mechanics.
+"Who fills": **Curator** is the person labelling the item (product or a linguist); humans add real-language items, and agents add synthetic-token items for engine mechanics or, when a task asks for supervised drafting (ADR 0006, amended), real-language drafts whose note says `LLM draft (<model>), <date>, unreviewed`.
 
 | Field | Required | Values | Example | Who fills | Notes |
 | --- | --- | --- | --- | --- | --- |

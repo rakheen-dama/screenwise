@@ -29,6 +29,9 @@ Recheck each licence at download time; terms change. Each vocabulary file record
 | VivA *Afrikaanse speltoetser* word list | Afrikaans word list | Not found; no download found | **Skip** | Covered by the Hunspell `af_ZA` list. |
 | **ProfanityBench** literal-translation list (`../candidates/profanitybench/benign-vocab.candidates.txt`) | 379 innocent English words, also useful as golden-set trap words | **MIT** (file header) | **Use** | Already in the repo; H-004 asks for a human review of its rows. |
 | Hand-curated group-name staples (stokvel, burial society, church, school and sports terms) | The words group names are built from | Owner's own | **Use** | Written by the owner or consultants, not by agents (`data/CLAUDE.md`). |
+| `staples-groups.txt` (T-045) | Group-name staples in four languages, plus the innocent words the golden-set traps rely on | Owner's own | **In use, unreviewed** | LLM draft (Claude), 2026-09-26, under ADR 0006 as amended; the owner extends or replaces it. |
+| `names-za.txt` (T-045) | Common South African first names and surnames | Owner's own | **Stand-in** | LLM draft (Claude), 2026-09-26, unreviewed; replaced by the Wikidata import (T-044). |
+| `places-za.txt` (T-045) | Well-known South African place names | Owner's own | **Stand-in** | LLM draft (Claude), 2026-09-26, unreviewed; replaced by the GeoNames and Stats SA imports (T-044). |
 
 ## Evaluation and training data (golden set and Phase 3)
 
