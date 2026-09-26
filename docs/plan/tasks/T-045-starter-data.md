@@ -32,7 +32,7 @@ Give the human data tasks a starting point instead of a blank page, under the su
 
 - [x] `./scripts/verify.sh` validates every new file (`DataDirectoryValidationTest`), and the golden-set files load through the harness. (verify green: 7,339 core and 270 app tests)
 - [x] Every drafted row carries the LLM-draft provenance; every SEVERE row's note says it needs two-person confirmation. (the exact string `LLM draft (Claude), 2026-09-26, unreviewed` in 105 lexicon provenances, 20 restricted legal-basis fields, 3 vocabulary headers and 96 golden-set notes; the 7 SEVERE rows name two-person confirmation)
-- [x] `docker compose -f docker-compose.test.yml -f docker-compose.data.yml up --build --wait` seeds the real data and `/v1/screen` answers from it. (seed: 109 lexicon entries, 20 restricted names, 393 vocabulary tokens; probes in `PROGRESS.md`)
+- [x] `docker compose -f docker-compose.test.yml -f docker-compose.data.yml up --build --wait` seeds the real data and `/v1/screen` answers from it. (seed: 105 lexicon entries, 18 ACTIVE restricted names, 388 vocabulary tokens; probes in `PROGRESS.md`)
 - [ ] The owner has reviewed the PR (human gate); merging is the approval.
 
 ## Plan
