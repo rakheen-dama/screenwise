@@ -1,5 +1,6 @@
 package za.co.screenwise.app.deepreview;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -13,18 +14,18 @@ class JdbcDeepReviewRepository implements DeepReviewRepository {
     static final String QUEUE_REASON = "DEEP_REVIEW_ESCALATED";
     static final String QUEUE_STATUS = "OPEN";
 
+    // At most one row: deep_review_client_decision is unique.
     private static final String FIND = """
             select verdict, output ->> 'rationale' as rationale
             from deep_review
             where decision_id = :decisionId and client_id = :clientId
-            order by created_at, id
-            limit 1
             """;
 
     private static final String INSERT_REVIEW = """
             insert into deep_review (id, decision_id, client_id, provider, model, output, verdict, latency_ms)
             values (:id, :decisionId, :clientId, :provider, :model,
                     jsonb_build_object('rationale', cast(:rationale as text)), :verdict, :latencyMs)
+            on conflict (client_id, decision_id) do nothing
             """;
 
     private static final String INSERT_QUEUE_ITEM = """
@@ -51,9 +52,9 @@ class JdbcDeepReviewRepository implements DeepReviewRepository {
     }
 
     @Override
-    public void record(DeepReviewRecord review) {
-        transaction.executeWithoutResult(status -> {
-            jdbc.sql(INSERT_REVIEW)
+    public DeepReviewOutcome record(DeepReviewRecord review) {
+        DeepReviewOutcome stored = transaction.execute(status -> {
+            int inserted = jdbc.sql(INSERT_REVIEW)
                     .param("id", review.id())
                     .param("decisionId", review.decisionId())
                     .param("clientId", review.clientId())
@@ -63,6 +64,11 @@ class JdbcDeepReviewRepository implements DeepReviewRepository {
                     .param("verdict", review.outcome().verdict().name())
                     .param("latencyMs", review.latencyMillis())
                     .update();
+            if (inserted == 0) {
+                // The insert waited for the other transaction and saw its commit, so the row is visible.
+                return find(review.decisionId(), review.clientId())
+                        .orElseThrow(() -> new IllegalStateException("Conflicting deep review not found"));
+            }
             if (review.outcome().verdict() == DeepReviewOutcome.Verdict.ESCALATED) {
                 jdbc.sql(INSERT_QUEUE_ITEM)
                         .param("id", UUID.randomUUID())
@@ -72,6 +78,8 @@ class JdbcDeepReviewRepository implements DeepReviewRepository {
                         .param("status", QUEUE_STATUS)
                         .update();
             }
+            return review.outcome();
         });
+        return Objects.requireNonNull(stored, "stored");
     }
 }

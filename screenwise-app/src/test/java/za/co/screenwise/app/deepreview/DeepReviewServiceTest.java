@@ -195,6 +195,22 @@ class DeepReviewServiceTest {
     }
 
     @Test
+    void whenAConcurrentCallStoredFirstItsOutcomeIsReturnedAndNothingIsStoredTwice() {
+        DecisionRecord decision = decisions.submitReview(A.value());
+        DeepReviewOutcome theirs = new DeepReviewOutcome(DeepReviewOutcome.Verdict.BLOCK, "Stored first.");
+        provider.next = new DeepReviewOutcome(DeepReviewOutcome.Verdict.ESCALATED, "Stored second.");
+        // The other call commits between this call's find and its record.
+        reviews.beforeRecord = () -> reviews.recorded.add(
+                new DeepReviewRecord(UUID.randomUUID(), decision.id(), A.value(), "fake", "fake-1", theirs, 1));
+
+        DecisionResponse response = service.review(decision.id(), A);
+
+        assertThat(response.verdict()).isEqualTo(DecisionVerdict.BLOCK);
+        assertThat(response.rationale()).isEqualTo("Stored first.");
+        assertThat(reviews.recorded).singleElement().extracting(DeepReviewRecord::outcome).isEqualTo(theirs);
+    }
+
+    @Test
     void latencyIsMeasuredWithTheClock() {
         TickingClock clock = new TickingClock(Duration.ofMillis(120));
         DeepReviewService timed = new DeepReviewService(decisions.lookup(), reviews, Optional.of(provider), clock);

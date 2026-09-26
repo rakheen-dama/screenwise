@@ -25,6 +25,8 @@ import za.co.screenwise.core.engine.Verdict;
  *   <li>Only a REVIEW decision is reviewed (409 otherwise). A restricted-name hit is never sent to
  *       a provider, whatever its verdict: it is deterministic and final.
  *   <li>A decision already reviewed returns the stored outcome, so a retry queues nothing twice.
+ *       Two concurrent calls may both ask the provider, but only the first to commit is stored and
+ *       queued, and both answer with it.
  *   <li>No provider configured, or a provider that throws, gives ESCALATED, never ALLOW.
  *   <li>ESCALATED puts the item on the human queue; the rule lives here, not in any provider.
  * </ul>
@@ -89,7 +91,7 @@ public class DeepReviewService {
         DeepReviewOutcome outcome = ask(decision);
         int latency = (int) Math.min(
                 Integer.MAX_VALUE, Duration.between(start, clock.instant()).toMillis());
-        reviews.record(new DeepReviewRecord(
+        DeepReviewOutcome stored = reviews.record(new DeepReviewRecord(
                 UUID.randomUUID(),
                 id,
                 client.value(),
@@ -97,7 +99,7 @@ public class DeepReviewService {
                 provider.map(DeepReviewProvider::model).orElse(NONE),
                 outcome,
                 latency));
-        return response(decision, outcome);
+        return response(decision, stored);
     }
 
     private DeepReviewOutcome ask(StoredDecision decision) {
