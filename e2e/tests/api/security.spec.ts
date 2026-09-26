@@ -50,6 +50,7 @@ test.describe("API security", () => {
     const real = CLIENTS.a.token;
     const rejected = [
       "not-a-jwt",
+      // Changed claims all fail on the signature; the claim checks themselves are ApiTokensTest's.
       tampered(real, { aud: "another-api" }),
       tampered(real, { azp: "client-b" }),
       tampered(real, { exp: Math.floor(Date.now() / 1000) - 3600 }),

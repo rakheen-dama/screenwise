@@ -71,9 +71,9 @@ screenwise:
     # follow RFC 9068 and can be changed for providers that differ; Keycloak, used in prof-dev and
     # prof-test, names the client in azp (docs/runbook/prerequisites.md).
     auth:
-      # issuer: http://localhost:8180/realms/screenwise
+      # issuer: https://<issuer>                 # prof-dev: http://localhost:8180/realms/screenwise
       # audience: screenwise-api
-      # jwk-set-uri: http://localhost:8180/realms/screenwise/protocol/openid-connect/certs
+      # jwk-set-uri: https://<issuer>/<jwks path>  # Keycloak: <issuer>/protocol/openid-connect/certs
       # public-key-location: file:/run/secrets/issuer-public.pem   # instead of jwk-set-uri
       client-id-claim: client_id
       authorities-claim: scope

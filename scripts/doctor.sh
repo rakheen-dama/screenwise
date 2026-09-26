@@ -47,7 +47,7 @@ listening() {
   elif command -v lsof >/dev/null; then lsof -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
   else return 2; fi
 }
-for p in 5432 5433 8081; do
+for p in 5432 5433 8081 8180 8181; do
   listening "$p"; rc=$?
   if [[ $rc -eq 2 ]]; then fail "port $p not checked (install lsof or ss)"
   elif [[ $rc -ne 0 ]]; then pass "port $p free"

@@ -16,9 +16,9 @@ import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.interfaces.RSAPublicKey;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -32,7 +32,7 @@ class ApiKeysTest {
     private static final KeyPair SECOND = ApiTokensTest.rsa();
     private static final ApiKeys.Fetch FAST = new ApiKeys.Fetch(Duration.ofMillis(500), Duration.ofMillis(500), false);
 
-    private final List<RSAKey> published = new ArrayList<>();
+    private final List<RSAKey> published = new CopyOnWriteArrayList<>();
     private final AtomicInteger fetches = new AtomicInteger();
     private volatile Duration delay = Duration.ZERO;
     private @Nullable HttpServer server;

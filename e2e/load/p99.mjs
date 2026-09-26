@@ -28,6 +28,8 @@ if (!Number.isInteger(requests) || requests < 1 || !Number.isInteger(warmup) || 
   console.error("--requests must be a positive integer and --warmup a non-negative one");
   process.exit(2);
 }
+// Same request as e2e/tests/keycloak.ts (the source of truth for the realm's local secrets); an
+// .mjs file cannot import the TypeScript one.
 async function keycloakToken() {
   const keycloak = process.env.E2E_KEYCLOAK_URL ?? "http://localhost:8181";
   const res = await fetch(`${keycloak}/realms/screenwise/protocol/openid-connect/token`, {

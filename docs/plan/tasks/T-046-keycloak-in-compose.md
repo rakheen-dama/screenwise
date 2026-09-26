@@ -2,7 +2,7 @@
 id: T-046
 title: Keycloak 26 in the Compose stacks as the token issuer
 phase: 1
-status: in_progress
+status: done
 owner: agent
 model: opus
 depends_on: [T-036]
@@ -29,12 +29,14 @@ Owner's request (2026-09-27): "Im not interested in security at this point. If w
 
 ## Acceptance criteria
 
-- [ ] Unit tests: a decoder over a JWKS endpoint (JDK `HttpServer` on loopback) accepts a token signed by a published key, refetches for a new key id, refuses (never allows) when the endpoint is down or slower than the timeout; properties refuse both or neither key source.
-- [ ] `docker compose up --wait` (prof-dev) and `scripts/e2e.sh` start Keycloak with the realm; every e2e spec authenticates with Keycloak-issued tokens and passes.
-- [ ] `security.spec.ts` still proves 401, 403 by scope (a token asked for with fewer scopes), 429 and recovery, 413 and the actuator lock-down, with Keycloak tokens.
-- [ ] `./scripts/verify.sh` and `./scripts/e2e.sh` pass.
+- [x] Unit tests: a decoder over a JWKS endpoint (JDK `HttpServer` on loopback) accepts a token signed by a published key, refetches for a new key id, refuses (never allows) when the endpoint is down or slower than the timeout; properties refuse both or neither key source.
+- [x] `docker compose up --wait` (prof-dev) and `scripts/e2e.sh` start Keycloak with the realm; every e2e spec authenticates with Keycloak-issued tokens and passes.
+- [x] `security.spec.ts` still proves 401, 403 by scope (a token asked for with fewer scopes), 429 and recovery, 413 and the actuator lock-down, with Keycloak tokens.
+- [x] `./scripts/verify.sh` and `./scripts/e2e.sh` pass.
 
 ## Plan
+
+Built as scoped above, in this order: `ApiAuthProperties` takes exactly one of `jwk-set-uri` and `public-key-location`; `security.ApiKeys` builds the decoder (Nimbus `JWKSourceBuilder`: 2 s timeouts, 64 KB cap, scheduled refresh ahead of the 5-minute cache life, outage tolerance, rate-limited refetch for unknown key ids; key-fetch failures become 401; warm-up at start-up that only warns; closed with the context); the realm file and both Compose services; the `e2e` profile (`azp`, host-facing issuer, internal JWKS URL); Playwright global setup fetching tokens; docs. Tests: `ApiKeysTest` over a loopback `HttpServer`, `ApiAuthPropertiesTest`, the existing e2e suite on Keycloak tokens.
 
 ## Follow-ups
 

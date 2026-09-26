@@ -68,7 +68,8 @@ final class ApiKeys implements AutoCloseable {
                                     (int) fetch.connectTimeout().toMillis(),
                                     (int) fetch.readTimeout().toMillis(),
                                     MAX_JWKS_BYTES))
-                    .refreshAheadCache(true)
+                    // Scheduled, so a quiet instance refreshes too instead of waiting at expiry.
+                    .refreshAheadCache(JWKSourceBuilder.DEFAULT_REFRESH_AHEAD_TIME, true)
                     .outageTolerant(true)
                     .rateLimited(fetch.rateLimited())
                     .build();
