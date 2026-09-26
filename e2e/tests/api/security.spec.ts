@@ -188,6 +188,8 @@ test.describe("API security", () => {
         pump();
       });
       expect(outcome.sentBeforeAnswer, `${method} ${path}`).toBeLessThan(total / 2);
+      // Deliberately loose: the console may redirect, and the server may reset while we still send.
+      // What matters is the byte count above.
       expect([401, 403, 302, -1], `${method} ${path}`).toContain(outcome.status);
     }
   });
