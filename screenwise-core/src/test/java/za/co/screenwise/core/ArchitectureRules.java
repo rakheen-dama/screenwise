@@ -35,15 +35,16 @@ final class ArchitectureRules {
                     "okhttp3..")
             .because("core is pure Java: no Spring, no JDBC, no servlet API and no HTTP client");
 
-    // An allowlist, where CORE_IS_PURE_JAVA is a denylist: a library that rule does not name still fails here.
-    // JSpecify is allowed because its annotations are compile-time only (provided scope).
-    static final ArchRule CORE_DEPENDS_ONLY_ON_THE_JDK = classes()
+    // An allowlist, where CORE_IS_PURE_JAVA is a denylist: a library neither rule names still fails here.
+    // Every library core may use is named on purpose: JSpecify (compile-time annotations, provided scope) and
+    // ICU4J (Unicode data, ADR 0009). Adding one is a line in the PR saying why, and a line here.
+    static final ArchRule CORE_DEPENDS_ONLY_ON_NAMED_LIBRARIES = classes()
             .that()
             .resideInAPackage("za.co.screenwise.core..")
             .should()
             .onlyDependOnClassesThat()
-            .resideInAnyPackage("java..", "org.jspecify.annotations..", "za.co.screenwise.core..")
-            .because("core has no runtime dependency outside the JDK");
+            .resideInAnyPackage("java..", "org.jspecify.annotations..", "com.ibm.icu..", "za.co.screenwise.core..")
+            .because("core's runtime dependencies are the JDK and the libraries named here");
 
     // These classes open a file when their first constructor argument is a String: it is a file name, and the
     // call depends on no File or Path type.

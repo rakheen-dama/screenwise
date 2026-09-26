@@ -20,7 +20,7 @@ The engine's policy profiles (T-025, core) come from the `policy_profile` table,
 
 **Remaining, in the app's `policy` feature package:**
 
-- The JSON form of a profile, parsed with Jackson into T-025's core model (core stays JDK-only, so the parser lives here); parse failures raise `SnapshotLoadException` naming row and field, never a value.
+- The JSON form of a profile, parsed with Jackson into T-025's core model (core may take libraries since 2026-09-26, so the parser can live in core or the app; decide when the task starts); parse failures raise `SnapshotLoadException` naming row and field, never a value.
 - A migration inserting `default`, `strict` and `lenient` at version 1, ACTIVE, whose JSON equals T-025's core constants (a unit test asserts equality).
 - `SnapshotSource.load()` reads ACTIVE profiles in the same repeatable-read transaction as the lexicon; `SnapshotReloader.build` passes them to the builder; the built-in fallback goes.
 - Change detection: a new ACTIVE profile version notifies (`NOTIFY screenwise_versions` from a trigger on `policy_profile`), and the reloader's version check covers policy versions as well as the lexicon version (extend T-032's check if it landed first, or leave the note for T-032).

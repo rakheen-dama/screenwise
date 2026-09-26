@@ -7,7 +7,7 @@ Java 25, Spring Boot 4, Maven and Postgres; the only addition outside that stack
 | Runtime | Java 25, Spring Boot 4 | Virtual threads for the LLM tier's blocking calls |
 | Build | Maven with the wrapper; two modules (ADR 0001) | |
 | Database | Postgres with `pg_trgm` and `pgvector` | Monthly partitions on `decision` |
-| Unicode and confusables | ICU4J | Normaliser and SpoofChecker skeletons |
+| Unicode and confusables | `java.text.Normalizer` for NFKD and NFC; ICU4J for confusable skeletons per code point and the default-ignorable property (ADR 0009) | Skeletons are never applied to ASCII or to whole strings |
 | Multi-pattern matching | An Aho-Corasick library, or a small in-house double-array trie | Immutable automaton, swapped atomically on reload |
 | Fuzzy matching | Levenshtein automata for severe terms only | Bounded to edit distance 1 or 2 |
 | Model inference | ONNX Runtime for Java | n-gram model first; transformer later in the same slot |

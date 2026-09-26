@@ -21,7 +21,7 @@
   </properties>
 
   <dependencies>
-    <!-- Keep this list short. Any new runtime dependency in core needs an ADR. -->
+    <!-- Keep this list short and deliberate: every runtime dependency is named in ArchitectureRules' allowlist and has an ADR. -->
 
     <!--
       Nullness annotations for NullAway (T-002). Provided scope: they matter at compile time only,
@@ -32,6 +32,14 @@
       <groupId>org.jspecify</groupId>
       <artifactId>jspecify</artifactId>
       <scope>provided</scope>
+    </dependency>
+    <!--
+      Unicode data the JDK does not expose (ADR 0009, T-020): confusable skeletons for look-alike letters and the
+      Default_Ignorable_Code_Point property for invisible characters. Named in ArchitectureRules' allowlist.
+    -->
+    <dependency>
+      <groupId>com.ibm.icu</groupId>
+      <artifactId>icu4j</artifactId>
     </dependency>
 
     <dependency>
@@ -46,7 +54,7 @@
     </dependency>
     <!--
       Test scope only (T-005): the golden-set harness in test support reads JSONL and writes the JSON report.
-      Core main stays JDK only; the version comes from the Spring Boot BOM.
+      The version comes from the Spring Boot BOM.
     -->
     <dependency>
       <groupId>tools.jackson.core</groupId>

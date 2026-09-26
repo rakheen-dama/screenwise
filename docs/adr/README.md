@@ -12,3 +12,4 @@ One decision per file, numbered, never deleted. To change a decision, write a ne
 | [0006](0006-human-owned-sensitive-data.md) | Sensitive data is human-owned; agents build tooling only | accepted |
 | [0007](0007-unit-tests-plus-e2e-stack.md) | Unit tests in Maven; integration coverage through the `prof-test` stack and Playwright | accepted |
 | [0008](0008-walking-skeleton-first.md) | Build a walking skeleton before thickening any component | accepted |
+| [0009](0009-icu4j-confusable-folding.md) | Confusable folding uses ICU4J skeletons per code point, not a hand-kept table | proposed |

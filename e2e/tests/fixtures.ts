@@ -17,6 +17,8 @@ export const FIXTURE = {
   benign: "Riverbank Runners Club",
   highTerm: "zzbadword society",
   highTermObfuscated: "zzb4dw0rd society",
+  // A zero-width space (U+200B) splits the term; the API accepts it (only control characters are rejected).
+  highTermZeroWidth: "zzbad\u200Bword society",
   restricted: "zzagency official grants",
   unknown: "qwxv plonk zzyzx",
 } as const;

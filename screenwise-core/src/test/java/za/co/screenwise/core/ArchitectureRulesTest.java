@@ -48,8 +48,9 @@ class ArchitectureRulesTest {
     }
 
     @Test
-    void jdkOnlyRuleRejectsALibraryTheDenylistDoesNotName() {
-        var result = ArchitectureRules.CORE_DEPENDS_ONLY_ON_THE_JDK.evaluate(importOf(UsesThirdPartyLibrary.class));
+    void allowlistRejectsALibraryItDoesNotName() {
+        var result =
+                ArchitectureRules.CORE_DEPENDS_ONLY_ON_NAMED_LIBRARIES.evaluate(importOf(UsesThirdPartyLibrary.class));
 
         assertThat(result.hasViolation()).isTrue();
         assertThat(details(result)).contains("org.assertj.core.api.Assertions");
@@ -60,12 +61,12 @@ class ArchitectureRulesTest {
     }
 
     @Test
-    void jdkOnlyRuleAcceptsCoreTypes() {
+    void allowlistAcceptsCoreTypes() {
         var classes = new ClassFileImporter()
                 .withImportOption(new ImportOption.DoNotIncludeTests())
                 .importPackages("za.co.screenwise.core.taxonomy", "za.co.screenwise.core.engine");
 
-        assertThat(ArchitectureRules.CORE_DEPENDS_ONLY_ON_THE_JDK
+        assertThat(ArchitectureRules.CORE_DEPENDS_ONLY_ON_NAMED_LIBRARIES
                         .evaluate(classes)
                         .hasViolation())
                 .isFalse();

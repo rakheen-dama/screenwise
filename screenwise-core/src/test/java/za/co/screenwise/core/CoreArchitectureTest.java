@@ -12,7 +12,7 @@ class CoreArchitectureTest {
     static final ArchRule coreIsPureJava = ArchitectureRules.CORE_IS_PURE_JAVA;
 
     @ArchTest
-    static final ArchRule coreDependsOnlyOnTheJdk = ArchitectureRules.CORE_DEPENDS_ONLY_ON_THE_JDK;
+    static final ArchRule coreDependsOnlyOnNamedLibraries = ArchitectureRules.CORE_DEPENDS_ONLY_ON_NAMED_LIBRARIES;
 
     @ArchTest
     static final ArchRule corePackagesAreFreeOfCycles = ArchitectureRules.CORE_PACKAGES_ARE_FREE_OF_CYCLES;

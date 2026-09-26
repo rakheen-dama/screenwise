@@ -4,18 +4,30 @@ Tier 1 is everything that runs inside the first call: normalisation, restricted-
 
 ## 5.1 Normalisation
 
-Normalisation produces several candidate forms of the input, not one, because evasion is ambiguous: "1" may stand for "i" or "l". The original text is always kept alongside.
+Normalisation produces several candidate forms of the input, not one, because evasion is ambiguous: "1" may stand for "i" or "l". The original text is always kept alongside, and every code point of every candidate maps back to the span of original code points it came from.
 
-| Step | What it handles |
+The **primary candidate** is the canonical form. It is lossy only where the loss is visual identity, and it is what lexicon terms, restricted names and benign vocabulary are indexed through, what coverage reads, and what is stored and cached.
+
+| Canonical step | What it handles |
 | --- | --- |
-| Unicode NFKC and case folding | Full-width letters, ligatures, stylised fonts |
-| Confusable folding (ICU4J SpoofChecker skeleton) | Cyrillic or Greek look-alikes, homoglyphs |
-| Zero-width and control character removal | Invisible characters splitting a word |
-| Diacritic stripping, as an extra candidate | Tshivenda, Sepedi and Afrikaans marks used or dropped inconsistently |
-| Leetspeak and symbol substitution, multiple candidates | 4 for a, 3 for e, @, $, 1 for i or l |
-| Repeated-character collapse | Stretched spellings |
-| Separator removal, as an extra candidate | Letters split by spaces, dots or underscores |
-| Emoji to token | Emoji used as words or as offensive symbols |
+| Presentation stripping, before anything else | Unicode's default-ignorable code points (zero-width space and joiner, bidi marks, soft hyphen, tags, variation selectors, Hangul fillers; ICU's property), the format characters the property leaves out, emoji skin tones and the keycap mark; an emoji sequence reduces to its base code points |
+| NFKD, confusable folding, `Locale.ROOT` lower case, NFC, per combining sequence | Full-width letters, ligatures, stylised fonts; a non-ASCII letter whose ICU confusable skeleton is ASCII letters alone becomes those letters (Cyrillic, Greek, Armenian, Cherokee, IPA, small capitals; ADR 0009), while ASCII never reaches the skeleton and a Latin letter whose skeleton only rewrites its mark stays; folding runs on decomposed text and again after case folding so both uppercase-only and lowercase-only look-alikes fold |
+
+**Derived candidates** come from the lossy steps below, each applied to every candidate so far, in this order, and each put back into canonical form so that every candidate is its own primary. A candidate records which steps derived it (`Step`), so a matcher can weigh a hit found only in a derived form.
+
+| Derived step | What it handles | Rule |
+| --- | --- | --- |
+| Diacritic stripping | Tshivenda, Sepedi and Afrikaans marks used or dropped inconsistently | Latin bases only; `ø đ æ` have no decomposition and stay |
+| Separators, joined | `zz-bad-word`, `z z b a d w o r d society` | Punctuation between two word code points is deleted; a run of two or more whitespace-separated words of at most two code points is joined; other words keep their spaces |
+| Separators, flat | A term spaced out as the whole input, `zz brand` | Every non-word code point removed; emitted last so the cap drops it first |
+| Repeated-character collapse | Stretched spellings, `zzbaaadword` | Three or more of the same letter become one; doubles survive (`zz`, Afrikaans `ee`); digits never collapse |
+| Leetspeak and symbols | `4` for a, `3` for e, `@`, `$`, `1` for i or l | `0 1 3 4 5 7 8 9 @ $ | +`; `1` and `|` give two readings; readings are per word, at most four per candidate (all first, all second, then the first and the second ambiguous position of each word flipped), so a term keeps both readings whatever stands before it |
+
+**The digit-only rule.** A word made of digits alone is never leet-folded: `2024` is a year and `3 5 7` is three numbers, while `zzb4d` and `$$$` are spellings. The rule is applied to each candidate as it stands, so in the joined and flat candidates a number glued to a lettered word becomes part of that word and folds with it (`zzb4d 2024` yields `zzbad2o2a` in its flat form; an extra candidate can only add signals). An all-digit evasion is left to later tasks; it lowers coverage but does not by itself send a name to REVIEW.
+
+**The cap.** At most 16 candidates per input by default (`SnapshotBuilder.maxCandidates`), primary included. The primary is always first and does not depend on the cap. Right after it come the two forms with every step applied (through the joined and through the flat separator candidate) and their leet readings, so the cap can never drop the form an evader stacked every trick into; then each step is applied to every candidate so far. Derived candidates are generated in that fixed order, de-duplicated and never empty, so the set for a given input is deterministic across versions of the same steps. A plain multi-word name yields two candidates (primary and flat); the worst case before the cap is 48.
+
+**Known gaps, by design.** Multi-character substitutions (`rn` for `m`, `vv` for `w`) belong to bounded edit-distance matching (section 5.2). The leet symbols `@ $ | +` count as word code points, so `zz+bad+word` reads `zztbadtword` and never `zzbadword`. Repeats collapse before leet reads, so `zzb444d` reads `zzbaaad`. A letter whose look-alike is not an ASCII letter (Cyrillic `в`, lowercase Cherokee) is not folded; the unknown word lowers coverage but does not by itself reach REVIEW (ADR 0009). Emoji are reduced to their base code points here; treating an emoji as a token of its own is the tokeniser's job (T-024).
 
 ## 5.2 Lexicon matching
 

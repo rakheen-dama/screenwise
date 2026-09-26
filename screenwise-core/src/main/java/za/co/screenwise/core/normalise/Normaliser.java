@@ -13,8 +13,12 @@ public interface Normaliser {
     /**
      * Normalises {@code text}.
      *
-     * @return at least one candidate, without duplicates. The first is the primary form: normalised
-     *     without any lossy substitution, and the one that benign-vocabulary coverage reads.
+     * @return at least one candidate, without duplicates, bounded by the implementation's cap. The
+     *     first is the primary form: presentation characters removed, NFKC, look-alike letters
+     *     folded to Latin and lower case, lossy only where the loss is visual identity. It is the one
+     *     terms and vocabulary are indexed through, the one coverage reads, and the one stored and
+     *     cached. Every other candidate is derived from it by lossy {@linkplain Step steps} and is
+     *     its own primary.
      */
     List<NormalisedText> normalise(String text);
 }
