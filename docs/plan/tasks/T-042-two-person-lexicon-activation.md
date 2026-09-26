@@ -51,3 +51,9 @@ Close the skeleton's documented security exception: the console's one-step add-a
 **Risks.** Two approvers racing on one draft: the `for update` read under the version lock makes the second see ACTIVE and get "not a draft". Seeded DRAFT rows have no creator: documented, allowed. Ids from the path go to parameterised SQL only and nothing is written for an unknown id.
 
 ## Follow-ups
+
+1. **T-031 (importer):** the seed upsert sets `status = excluded.status`, so re-importing a CSV row that an approver activated in the console (a seeded DRAFT) puts it back to DRAFT, and it never writes `created_by`. The importer should either skip rows the console has decided on or treat the CSV as the source of truth and say so.
+2. **Console OIDC task (T-013 follow-up 1):** the creator rule compares `lexicon_entry.created_by` with `Principal.getName()`. When logins move to OIDC the comparison must use a stable subject, and existing rows need a mapping or a cut-over note.
+3. **T-030:** `lexicon_entry.created_by` gets whatever constraint the answer to the inbox question implies (nullable stays, since seeded rows have none); `lexicon_version` could check `created_by <> approved_by` for console-made versions.
+4. **Design 11 replay (Phase 2):** the replay-and-diff check goes in front of `LexiconEditor.activate`; the drafts page is where it will show.
+5. **Inbox (non-blocking):** whether production approvers may also draft, and whether `created_by` needs a privacy rule (filed 2026-09-26).

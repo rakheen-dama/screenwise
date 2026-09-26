@@ -15,6 +15,13 @@ Template:
 
 ---
 
+### [OPEN] May an approver also draft lexicon terms, and does `created_by` need a privacy note? (from T-042, 2026-09-26)
+**Context:** two-person activation is in: an entry is added as a DRAFT with `lexicon_entry.created_by` set to the console username, and the store refuses activation by that same user whatever roles they hold. Two things are product policy rather than code. First, the `e2e` profile's `approver` user also holds `lexicon_editor`, so the Playwright spec can prove the store rule; nothing stops a production approver being given both roles, since the rule that matters (a different person activates) holds either way. Second, `created_by` is a new column holding an operator's login name; the security standard asks for an inbox question before a new personal-data column. The same name already sits in `audit_log.actor`, `lexicon_version.created_by` and `lexicon_entry.provenance` (`console:<user>`), so this is the same class of data, not a new one.
+**Options:** A) Approvers may hold `lexicon_editor` too (the store rule is the guarantee). B) The two roles are exclusive in production, checked when users are configured (`ConsoleUserProperties`) and again when OIDC arrives. Either way: C) `created_by` is fine as operator data; D) it needs a retention or pseudonymisation rule with the other operator names.
+**Recommendation:** A and C. Small teams need a senior curator who does both; the audit log already names operators for good.
+**Blocks:** nothing.
+**Answer:**
+
 ### [OPEN] Reclaimed and contested terms in the starter lexicon (from T-045, 2026-09-26)
 **Context:** the drafted lexicon holds several terms that communities use for themselves and that others use as slurs: LEX-zu-0008 (HATE_SPEECH, sexual orientation, drafted HIGH with a SEVERE note), LEX-en-0031 (HATE_SPEECH, sexual orientation, HIGH), LEX-en-0023 (HATE_SPEECH, race, HIGH), LEX-af-0021 (HATE_SPEECH, ethnicity, MEDIUM) and LEX-zu-0017 (HATE_SPEECH, ethnicity, MEDIUM). The design says such terms sit at MEDIUM or lower and lean on context. The golden set labels the self-identifying cases REVIEW (GS-ZU-0013, GS-AF-0011, GS-ZU-0011) as the human truth, which the current severities and the default profile's grouping do not give.
 **Options:** A) Keep the drafted severities; accept that self-chosen names with these words go to a human or are blocked. B) Lower them to MEDIUM under the profanity-like grouping, so they review under `default` and pass under `lenient`. C) Per-term: a consultant sets each one.
