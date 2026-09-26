@@ -36,7 +36,7 @@ public final class SeedImport {
      *
      * @throws za.co.screenwise.core.data.DataValidationException if any file breaks a rule; nothing is written
      * @throws IllegalStateException if a path is set outside the {@code e2e} profile
-     * @throws IllegalArgumentException if the path is not a directory
+     * @throws ImportRootException if the path is not a directory
      */
     public void runIfConfigured() {
         String path = properties.path();
@@ -46,7 +46,7 @@ public final class SeedImport {
         if (!environment.matchesProfiles(PROFILE)) {
             throw new IllegalStateException("screenwise.seed.path is set but the e2e profile is not active");
         }
-        ImportReport report = dataImport.run(Path.of(path), false, DataImport.Caller.SEED);
+        ImportReport report = dataImport.run(Path.of(path), false, DataImport.Caller.SEED, DataImport.Origin.seed());
         log.info("Seed: {}", String.join("; ", report.lines()));
     }
 }

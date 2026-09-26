@@ -83,7 +83,7 @@ class SeedImportTest {
     @Test
     void aPathThatIsNotADirectoryStopsStartUp() {
         assertThatThrownBy(seed(root.resolve("missing").toString(), "e2e")::runIfConfigured)
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(ImportRootException.class)
                 .hasMessage("the data root is not a directory");
     }
 }

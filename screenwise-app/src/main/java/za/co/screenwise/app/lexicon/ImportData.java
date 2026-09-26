@@ -9,12 +9,16 @@ import za.co.screenwise.core.data.RestrictedName;
  * Validated rows read from a data root, ready to store.
  *
  * @param unreviewed the ids (and vocabulary file paths) of rows marked {@code unreviewed}
+ * @param files how many files the root holds
+ * @param digest SHA-256 over those files, in hex
  */
 record ImportData(
         List<LexiconEntry> lexicon,
         List<RestrictedName> restrictedNames,
         List<BenignVocabulary> vocabularies,
-        List<String> unreviewed) {
+        List<String> unreviewed,
+        int files,
+        String digest) {
 
     ImportData {
         lexicon = List.copyOf(lexicon);

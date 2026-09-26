@@ -12,6 +12,8 @@ import java.util.stream.Collectors;
  * version, never text, so its {@link #lines()} are safe to print and log.
  *
  * @param dryRun true when nothing was written
+ * @param files how many files the data root holds
+ * @param digest SHA-256 over them, as on the audit row; compare it with a checkout of the reviewed commit
  * @param lexiconByCategory ACTIVE entries in the files, by category
  * @param lexiconByLanguage ACTIVE entries in the files, by language (an entry counts once per language)
  * @param restrictedByListType ACTIVE restricted names in the files, by list type
@@ -23,6 +25,8 @@ import java.util.stream.Collectors;
  */
 public record ImportReport(
         boolean dryRun,
+        int files,
+        String digest,
         SortedMap<String, Integer> lexiconByCategory,
         SortedMap<String, Integer> lexiconByLanguage,
         SortedMap<String, Integer> restrictedByListType,
@@ -66,6 +70,7 @@ public record ImportReport(
         } else {
             lines.add("Import: nothing changed; the lexicon version is unchanged");
         }
+        lines.add("files: " + files + ", sha256 " + digest);
         lines.add("lexicon entries: " + lexicon);
         lines.add("  by category: " + counts(lexiconByCategory));
         lines.add("  by language: " + counts(lexiconByLanguage));

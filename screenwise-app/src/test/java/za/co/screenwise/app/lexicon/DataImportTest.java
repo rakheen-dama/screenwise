@@ -8,6 +8,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,6 +41,8 @@ class DataImportTest {
             "riverbank",
             "synthetic fixture");
 
+    private static final DataImport.Origin ORIGIN = new DataImport.Origin("jdoe", Optional.of("0123abcd"));
+
     @TempDir
     Path root;
 
@@ -56,7 +60,7 @@ class DataImportTest {
     }
 
     private ImportReport run() {
-        return dataImport.run(root, false, DataImport.Caller.COMMAND);
+        return dataImport.run(root, false, DataImport.Caller.COMMAND, ORIGIN);
     }
 
     private void append(String file, String line) throws IOException {
@@ -198,7 +202,11 @@ class DataImportTest {
                 .containsEntry("restrictedNamesInserted", List.of())
                 .containsEntry("restrictedNamesUpdated", List.of())
                 .containsEntry("tokensInserted", 0)
-                .containsEntry("tokensUpdated", 0);
+                .containsEntry("tokensUpdated", 0)
+                .containsEntry("operator", "jdoe")
+                .containsEntry("revision", "0123abcd")
+                .hasEntrySatisfying(
+                        "filesSha256", digest -> assertThat(digest).asString().matches("[0-9a-f]{64}"));
         assertThat(store.versions)
                 .allSatisfy(version -> assertThat(version.audit().toString() + version.summary())
                         .doesNotContain(TEXT));
@@ -206,7 +214,7 @@ class DataImportTest {
 
     @Test
     void aDryRunWritesNothingAndPrintsCountsWithoutAnyText() {
-        ImportReport report = dataImport.run(root, true, DataImport.Caller.COMMAND);
+        ImportReport report = dataImport.run(root, true, DataImport.Caller.COMMAND, ORIGIN);
 
         assertThat(store.writes).isEmpty();
         assertThat(store.versions).isEmpty();
@@ -256,9 +264,60 @@ class DataImportTest {
                 "ACTIVE,synthetic fixture,mild colloquialism",
                 "ACTIVE,LLM draft (Claude) 2026-09-26 unreviewed,mild colloquialism");
 
-        dataImport.run(root, false, DataImport.Caller.SEED);
+        dataImport.run(root, false, DataImport.Caller.SEED, DataImport.Origin.seed());
 
         assertThat(store.lexicon).containsKey("LEX-zz-0003");
+    }
+
+    @Test
+    void theReportAndAuditCarryTheSameDigestAndItChangesWithAnyFile() throws IOException {
+        ImportReport first = run();
+        assertThat(first.files()).isEqualTo(4);
+        assertThat(first.lines()).contains("files: 4, sha256 " + first.digest());
+        assertThat(store.versions.getFirst().audit()).containsEntry("filesSha256", first.digest());
+
+        assertThat(run().digest()).isEqualTo(first.digest());
+        Files.writeString(root.resolve("examples/NOTES.md"), "a note for curators\n", StandardCharsets.UTF_8);
+        assertThat(run().digest()).isNotEqualTo(first.digest());
+    }
+
+    @Test
+    void storedAllowPhrasesInAnotherOrderAreNotAChange() throws IOException {
+        replace("lexicon-synthetic.csv", "zzbadword lime", "zzbadword lime|zzbadword apple");
+        run();
+        LexiconRow stored = Objects.requireNonNull(store.lexicon.get("LEX-zz-0001"));
+        store.lexicon.put(
+                stored.id(),
+                new LexiconRow(
+                        stored.id(),
+                        stored.term(),
+                        stored.variants(),
+                        stored.languages(),
+                        stored.category(),
+                        stored.targetGroup(),
+                        stored.severity(),
+                        stored.matchMode(),
+                        stored.fuzzyTolerance(),
+                        stored.status(),
+                        stored.provenance(),
+                        stored.notes(),
+                        List.of("zzbadword lime", "zzbadword apple")));
+
+        assertThat(run().lexicon()).isEqualTo(new ImportReport.Changes(0, 0, 4));
+    }
+
+    @Test
+    void aSymbolicLinkInTheRootIsAProblemAndIsNeverFollowed() throws IOException {
+        Path outside = Files.writeString(root.resolveSibling(root.getFileName() + "-outside.txt"), "zzsecret");
+        Files.createSymbolicLink(root.resolve("examples/benign-vocab-link.txt"), outside);
+
+        assertThatThrownBy(this::run)
+                .isInstanceOf(DataValidationException.class)
+                .hasMessageContaining("examples/benign-vocab-link.txt")
+                .hasMessageContaining("symbolic links are not read")
+                .hasMessageNotContaining("zzsecret");
+        assertThat(store.transactions).isZero();
+        Files.delete(outside);
     }
 
     @Test
@@ -287,8 +346,8 @@ class DataImportTest {
 
     @Test
     void aPathThatIsNotADirectoryIsRefused() {
-        assertThatThrownBy(() -> dataImport.run(root.resolve("missing"), false, DataImport.Caller.COMMAND))
-                .isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> dataImport.run(root.resolve("missing"), false, DataImport.Caller.COMMAND, ORIGIN))
+                .isInstanceOf(ImportRootException.class)
                 .hasMessage("the data root is not a directory");
     }
 }

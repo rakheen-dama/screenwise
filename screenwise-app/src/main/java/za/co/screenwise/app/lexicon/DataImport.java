@@ -3,14 +3,20 @@ package za.co.screenwise.app.lexicon;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.SortedMap;
 import java.util.TreeMap;
@@ -24,6 +30,7 @@ import za.co.screenwise.app.lexicon.ImportRows.TokenRow;
 import za.co.screenwise.core.data.BenignVocabulary;
 import za.co.screenwise.core.data.BenignVocabularyLoader;
 import za.co.screenwise.core.data.DataFileKind;
+import za.co.screenwise.core.data.DataProblem;
 import za.co.screenwise.core.data.DataSetValidator;
 import za.co.screenwise.core.data.DataValidationException;
 import za.co.screenwise.core.data.LexiconEntry;
@@ -56,7 +63,7 @@ import za.co.screenwise.core.data.RestrictedNameLoader;
  * </ul>
  */
 @Component
-public final class DataImport {
+final class DataImport {
 
     /** Marks a lexicon row as the importer's. */
     static final String PROVENANCE_PREFIX = "import:";
@@ -83,6 +90,35 @@ public final class DataImport {
         }
     }
 
+    /**
+     * Where an import came from, for the audit row: the approval is a reviewed data PR, so the row
+     * must lead back to it.
+     *
+     * @param operator who ran it
+     * @param revision the commit the data root was checked out at, if given
+     */
+    record Origin(String operator, Optional<String> revision) {
+
+        static final Pattern OPERATOR = Pattern.compile("[A-Za-z0-9._@-]{1,64}");
+        static final Pattern REVISION = Pattern.compile("[0-9a-f]{7,40}");
+
+        Origin {
+            if (!OPERATOR.matcher(operator).matches()) {
+                throw new IllegalArgumentException("operator must be 1 to 64 letters, digits or . _ @ -");
+            }
+            revision.ifPresent(value -> {
+                if (!REVISION.matcher(value).matches()) {
+                    throw new IllegalArgumentException("revision must be a git commit id (7 to 40 hex digits)");
+                }
+            });
+        }
+
+        /** The e2e seed's origin: no person runs it. */
+        static Origin seed() {
+            return new Origin(Caller.SEED.actor(), Optional.empty());
+        }
+    }
+
     private final ImportStore store;
 
     DataImport(ImportStore store) {
@@ -93,15 +129,16 @@ public final class DataImport {
      * Imports {@code root}, or with {@code dryRun} reports what an import would do.
      *
      * @param caller who is importing
-     * @throws IllegalArgumentException if {@code root} is not a directory
+     * @param origin who ran it and from which commit, recorded on the audit row
+     * @throws ImportRootException if {@code root} is not a directory
      * @throws DataValidationException if any file breaks a rule; nothing is written
      * @throws ImportRefusedException if the caller may not import unreviewed rows and there are some,
      *     or an imported lexicon id belongs to a row the importer did not create; nothing is written
      * @throws UncheckedIOException if a file cannot be read
      */
-    public ImportReport run(Path root, boolean dryRun, Caller caller) {
+    ImportReport run(Path root, boolean dryRun, Caller caller, Origin origin) {
         if (!Files.isDirectory(root)) {
-            throw new IllegalArgumentException("the data root is not a directory");
+            throw new ImportRootException();
         }
         ImportData data;
         try {
@@ -121,7 +158,7 @@ public final class DataImport {
         List<TokenRow> tokens = data.vocabularies().stream()
                 .flatMap(vocabulary -> ImportRows.tokens(vocabulary).stream())
                 .toList();
-        return store.locked(tx -> apply(tx, data, lexicon, restricted, tokens, dryRun, caller.actor()));
+        return store.locked(tx -> apply(tx, data, lexicon, restricted, tokens, dryRun, caller.actor(), origin));
     }
 
     private static ImportReport apply(
@@ -131,7 +168,8 @@ public final class DataImport {
             List<RestrictedRow> restricted,
             List<TokenRow> tokens,
             boolean dryRun,
-            String actor) {
+            String actor,
+            Origin origin) {
         Map<String, LexiconRow> storedLexicon =
                 tx.lexicon(lexicon.stream().map(LexiconRow::id).toList());
         List<String> foreign = storedLexicon.values().stream()
@@ -174,10 +212,12 @@ public final class DataImport {
             version = OptionalLong.of(tx.recordVersion(
                     actor,
                     summary(lexiconDiff, restrictedDiff, tokenDiff),
-                    audit(lexiconDiff, restrictedDiff, tokenDiff)));
+                    audit(lexiconDiff, restrictedDiff, tokenDiff, data, origin)));
         }
         return new ImportReport(
                 dryRun,
+                data.files(),
+                data.digest(),
                 count(data.lexicon().stream().map(entry -> entry.category().name())),
                 count(data.lexicon().stream().flatMap(entry -> entry.languages().stream())),
                 count(data.restrictedNames().stream()
@@ -201,8 +241,16 @@ public final class DataImport {
     }
 
     private static Map<String, Object> audit(
-            Diff<LexiconRow> lexicon, Diff<RestrictedRow> restricted, Diff<TokenRow> tokens) {
+            Diff<LexiconRow> lexicon,
+            Diff<RestrictedRow> restricted,
+            Diff<TokenRow> tokens,
+            ImportData data,
+            Origin origin) {
         Map<String, Object> audit = new HashMap<>();
+        audit.put("operator", origin.operator());
+        origin.revision().ifPresent(revision -> audit.put("revision", revision));
+        // The digest identifies the exact files (compare with the PR's tree); it cannot be reversed.
+        audit.put("filesSha256", data.digest());
         audit.put(
                 "lexiconInserted",
                 lexicon.inserted().stream().map(LexiconRow::id).toList());
@@ -258,18 +306,32 @@ public final class DataImport {
     }
 
     private static ImportData read(Path root) throws IOException {
-        List<Path> files;
+        List<Path> paths;
         try (Stream<Path> walk = Files.walk(root)) {
-            files = walk.filter(Files::isRegularFile).sorted().toList();
+            paths = walk.sorted().toList();
         }
+        List<DataProblem> problems = new ArrayList<>();
+        // A link could point outside the root (git keeps links); only files committed as files are read.
+        paths.stream()
+                .filter(Files::isSymbolicLink)
+                .map(link -> new DataProblem(
+                        relative(root, link),
+                        0,
+                        Optional.empty(),
+                        "symbolic links are not read; commit the file itself"))
+                .forEach(problems::add);
+        List<Path> files = paths.stream()
+                .filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))
+                .toList();
         DataSetValidator validator = new DataSetValidator();
         for (Path file : files) {
             try (Reader in = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
                 validator.check(relative(root, file), in);
             }
         }
-        if (!validator.problems().isEmpty()) {
-            throw new DataValidationException(validator.problems());
+        problems.addAll(validator.problems());
+        if (!problems.isEmpty()) {
+            throw new DataValidationException(problems);
         }
         List<LexiconEntry> lexicon = new ArrayList<>();
         List<RestrictedName> restrictedNames = new ArrayList<>();
@@ -304,7 +366,25 @@ public final class DataImport {
                 .map(RestrictedName::id)
                 .forEach(unreviewed::add);
         unreviewed.addAll(unreviewedVocabularies);
-        return new ImportData(lexicon, restrictedNames, vocabularies, unreviewed);
+        return new ImportData(lexicon, restrictedNames, vocabularies, unreviewed, files.size(), digest(root, files));
+    }
+
+    /** SHA-256 over every file, in path order: each path, a zero byte, its length and its bytes. */
+    private static String digest(Path root, List<Path> files) throws IOException {
+        MessageDigest sha256;
+        try {
+            sha256 = MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable", e);
+        }
+        for (Path file : files) {
+            byte[] bytes = Files.readAllBytes(file);
+            sha256.update(relative(root, file).getBytes(StandardCharsets.UTF_8));
+            sha256.update((byte) 0);
+            sha256.update(ByteBuffer.allocate(Long.BYTES).putLong(bytes.length).array());
+            sha256.update(bytes);
+        }
+        return HexFormat.of().formatHex(sha256.digest());
     }
 
     private static boolean unreviewed(String provenance) {

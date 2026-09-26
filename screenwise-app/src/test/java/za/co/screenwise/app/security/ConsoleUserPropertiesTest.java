@@ -53,6 +53,9 @@ class ConsoleUserPropertiesTest {
                 .isThrownBy(() -> user("seed", "{noop}x", "approver"))
                 .withMessageContaining("reserved");
         assertThatIllegalArgumentException().isThrownBy(() -> user("import", "{noop}x", "approver"));
+        // Spring's user store matches names case-insensitively, and so does a reader of the audit log.
+        assertThatIllegalArgumentException().isThrownBy(() -> user("Import", "{noop}x", "approver"));
+        assertThatIllegalArgumentException().isThrownBy(() -> user("SEED", "{noop}x", "approver"));
         assertThatIllegalArgumentException().isThrownBy(() -> user("migration", "{noop}x", "approver"));
     }
 

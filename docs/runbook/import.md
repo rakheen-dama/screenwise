@@ -5,8 +5,10 @@ Curated lexicon, restricted-name and benign-vocabulary files reach a database th
 ## Running it
 
 ```bash
-java -jar screenwise-app.jar --screenwise.import=<data root> [--dry-run]
+java -jar screenwise-app.jar --screenwise.import=<data root> --operator=<your name> [--revision=<git commit>] [--dry-run]
 ```
+
+Import only a checkout of a merged `main` commit, and give that commit as `--revision`: the data PR's review is the approval, and the audit row records the operator, the revision and a SHA-256 digest of the files, so it leads back to the PR. The report prints the same digest.
 
 The data root is laid out like `data/`: `lexicon/*.csv`, `restricted-names/*.csv`, `benign-vocab/*.txt` (or `examples/...`). The database is configured exactly as for the service (`SPRING_DATASOURCE_URL`, `_USERNAME`, `_PASSWORD`); other `--spring...` arguments work too. The import starts only the database connection: no web server, engine, scheduled jobs or migrations, so the service must already have migrated the schema. It writes its report to the log (logger `screenwise.import`), in the service's log format, so a run as a Kubernetes Job or container lands in the same log pipeline.
 
@@ -15,8 +17,8 @@ From a checkout, against prof-dev (with the `SPRING_DATASOURCE_*` variables from
 ```bash
 ./mvnw -q -pl screenwise-app -am package
 mkdir -p /tmp/screenwise-examples && cp -R data/examples /tmp/screenwise-examples/
-java -jar screenwise-app/target/screenwise-app-*.jar --screenwise.import=/tmp/screenwise-examples --dry-run
-java -jar screenwise-app/target/screenwise-app-*.jar --screenwise.import=/tmp/screenwise-examples
+java -jar screenwise-app/target/screenwise-app-*.jar --screenwise.import=/tmp/screenwise-examples --operator="$USER" --dry-run
+java -jar screenwise-app/target/screenwise-app-*.jar --screenwise.import=/tmp/screenwise-examples --operator="$USER"
 ```
 
 The synthetic examples are the only data that imports today: the real files under `data/` are still marked `unreviewed` (T-045) and are refused until H-002 to H-004 review them.
@@ -25,11 +27,13 @@ The synthetic examples are the only data that imports today: the real files unde
 
 ## What it does
 
-1. Validates the whole tree with the rules in `data/*/README.md` (the same checks as `verify`). Any problem stops it before the database is touched.
+1. Validates the whole tree with the rules in `data/*/README.md` (the same checks as `verify`). Any problem stops it before the database is touched. Symbolic links are a problem too: only files committed as files are read.
 2. Reads ACTIVE rows only; DRAFT and RETIRED rows in the files are skipped. Candidates and golden sets are not engine data and are never imported.
-3. Refuses rows marked `unreviewed` (a lexicon `provenance`, a restricted name's `legal_basis`, a vocabulary `# source:`), naming them: a production import needs the reviewer's provenance first (`data/lexicon/README.md`, ADR 0006). Only the `e2e` start-up seed on test stacks may import them.
+3. Refuses rows marked `unreviewed` (the word, any case, anywhere in a lexicon `provenance`, a restricted name's `legal_basis` or a vocabulary `# source:`; so write "reviewed by X", not "was unreviewed until"), naming them: a production import needs the reviewer's provenance first (`data/lexicon/README.md`, ADR 0006). Only the `e2e` start-up seed on test stacks may import them.
 4. Refuses to overwrite a lexicon row it did not create. Imported rows carry the provenance `import:<file provenance>`; if a stored row with an imported id has any other provenance (the console writes `console:<user>`), the import fails naming the ids. Give the file rows new ids.
-5. Compares every row with the stored one and writes only those that differ. If anything changed, it records one new `lexicon_version` (actor `import`) and one `audit_log` row (`data.import` on `lexicon_version:<n>`, holding the changed ids and counts, never terms), all in one transaction. If nothing changed, it writes nothing at all: running the same import twice is safe.
+5. Compares every row with the stored one and writes only those that differ. If anything changed, it records one new `lexicon_version` (actor `import`, `approved_by` empty: the PR was the approval) and one `audit_log` row (`data.import` on `lexicon_version:<n>`, holding the operator, revision, file digest, changed ids and counts, never terms), all in one transaction. If nothing changed, it writes nothing at all: running the same import twice is safe.
+
+The whole run, a dry run included, holds an exclusive lock on `lexicon_version`, so console adds and activations wait until it finishes (seconds for today's data). The database role needs read and write access to the lexicon, restricted-name and vocabulary tables, and insert on `lexicon_version` and `audit_log`.
 
 Rows that are in the database but not in the files are left alone. **Retiring a term by import is not supported yet**: a RETIRED row in a file does not retire the stored row (a follow-up task).
 
@@ -50,7 +54,9 @@ restricted names: 18 (0 new, 0 changed, 18 unchanged)
 | --- | --- | --- |
 | 0 | Imported, or nothing to change | Nothing; check the version in `/actuator/info` on each instance within a minute |
 | 1 | Refused: a validation problem, an unreviewed row, or an id the importer does not own. Nothing was written | Fix the files (problems are listed as `file:line: [id] rule`) and run again |
-| 2 | Could not run: bad arguments, the data root is not a directory, or the database failed | Check the path and the database settings; the exception class is logged, details at `--logging.level.za.co.screenwise=DEBUG` |
+| 2 | Could not run: bad arguments, the data root is not a directory, the `e2e` profile outside prof-test, or the database failed | Check the path, the arguments and the database settings. The chain of exception classes and the SQL state are logged, never a message |
+
+Logging at DEBUG (`--logging.level.za.co.screenwise=DEBUG`) shows full driver errors, which can quote lexicon rows. Do that only where the log is not shipped to the central pipeline, and keep the output local (`docs/standards/sensitive-content.md`). In production, `logServerErrorDetail=false` in the JDBC URL keeps server detail out of driver messages altogether.
 
 ## An empty lexicon
 

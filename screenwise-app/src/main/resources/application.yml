@@ -102,5 +102,6 @@ management:
       group:
         readiness:
           # An instance on a database without pg_trgm or vector must not take traffic. The snapshot
-          # indicator reports the served versions and a DEGRADED reload state; it is never DOWN.
+          # indicator reports the served versions and a DEGRADED reload state, and is DOWN only while
+          # the served lexicon is empty and screenwise.snapshot.allow-empty-lexicon is off.
           include: readinessState,db-extensions,snapshot

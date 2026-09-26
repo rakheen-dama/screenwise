@@ -2,6 +2,7 @@ package za.co.screenwise.app.security;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -52,7 +53,8 @@ record ConsoleUserProperties(@DefaultValue List<User> users) {
             if (username.isBlank()) {
                 throw new IllegalArgumentException("screenwise.console.users[].username must not be blank");
             }
-            if (RESERVED_USERNAMES.contains(username)) {
+            // Case-insensitively: Spring's user store matches names that way, and so does a reader.
+            if (RESERVED_USERNAMES.contains(username.toLowerCase(Locale.ROOT))) {
                 throw new IllegalArgumentException("console username " + username + " is reserved for the data path");
             }
             // Messages name the user, never the password.
