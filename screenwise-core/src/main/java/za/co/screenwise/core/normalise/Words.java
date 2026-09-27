@@ -130,6 +130,16 @@ public final class Words {
         return isEmoji(text.codePointAt(start));
     }
 
+    /** True when the whole of {@code text} is exactly one word: what a fuzzy lexicon spelling must be. */
+    public static boolean isSingleWord(NormalisedText text) {
+        int[] span = {-1, -1};
+        forEach(text, (start, end) -> {
+            span[0] = span[0] == -1 ? start : -2;
+            span[1] = end;
+        });
+        return span[0] == 0 && span[1] == text.length();
+    }
+
     /** True when the whole of {@code text} is exactly one token: what a vocabulary line must be. */
     public static boolean isSingleToken(NormalisedText text) {
         int[] span = {-1, -1};

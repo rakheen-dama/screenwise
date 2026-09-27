@@ -109,7 +109,7 @@ final class FuzzyIndex {
             spellings.addFirst(entry.term());
             for (String spelling : spellings) {
                 NormalisedText form = normaliser.normalise(spelling).getFirst();
-                if (form.length() < minimum || !isOneWord(form)) {
+                if (form.length() < minimum || !Words.isSingleWord(form)) {
                     continue;
                 }
                 int[] pattern = form.text().codePoints().toArray();
@@ -201,15 +201,6 @@ final class FuzzyIndex {
             key.appendCodePoint(candidate.codePointAt(i));
         }
         return key.toString();
-    }
-
-    private static boolean isOneWord(NormalisedText form) {
-        int[] words = {0, 0};
-        Words.forEach(form, (start, end) -> {
-            words[0]++;
-            words[1] = end - start;
-        });
-        return words[0] == 1 && words[1] == form.length();
     }
 
     /**

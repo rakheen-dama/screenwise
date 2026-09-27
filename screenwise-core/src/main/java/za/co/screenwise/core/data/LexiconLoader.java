@@ -8,6 +8,9 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
+import za.co.screenwise.core.normalise.DefaultNormaliser;
+import za.co.screenwise.core.normalise.NormalisedText;
+import za.co.screenwise.core.normalise.Normaliser;
 import za.co.screenwise.core.normalise.Words;
 import za.co.screenwise.core.taxonomy.Category;
 import za.co.screenwise.core.taxonomy.Severity;
@@ -45,6 +48,9 @@ public final class LexiconLoader {
 
     /** The largest fuzzy tolerance an entry may carry. */
     public static final int MAX_FUZZY_TOLERANCE = 2;
+
+    /** The primary form is the same for every {@link DefaultNormaliser}, so one without derived candidates will do. */
+    private static final Normaliser PRIMARY = new DefaultNormaliser(1);
 
     /**
      * Shortest spelling, in code points, that may carry {@code tolerance}: the one rule the loader
@@ -220,22 +226,22 @@ public final class LexiconLoader {
             f.problem("fuzzy_tolerance above 0 is only for HIGH or SEVERE terms");
             return;
         }
+        // Judged on the primary form, which is what the fuzzy matcher compares, so a spelling accepted
+        // here is never skipped there.
+        List<NormalisedText> forms = new ArrayList<>();
+        forms.add(PRIMARY.normalise(term).getFirst());
+        for (String variant : variants) {
+            forms.add(PRIMARY.normalise(variant).getFirst());
+        }
         int minimum = minimumFuzzyLength(tolerance);
-        boolean longEnough =
-                codePoints(term) >= minimum && variants.stream().allMatch(variant -> codePoints(variant) >= minimum);
-        if (!longEnough) {
+        if (!forms.stream().allMatch(form -> form.length() >= minimum)) {
             f.problem("fuzzy_tolerance " + tolerance + " needs every spelling to be at least " + minimum
                     + " code points");
         }
         // Fuzzy matching compares one word of the input at a time, so a spelling of several words would never match.
-        if (!isOneWord(term) || !variants.stream().allMatch(LexiconLoader::isOneWord)) {
+        if (!forms.stream().allMatch(Words::isSingleWord)) {
             f.problem("fuzzy_tolerance above 0 needs every spelling to be one word");
         }
-    }
-
-    /** Word code points only, by the matchers' own rule, so the loader and the matchers cannot disagree. */
-    private static boolean isOneWord(String spelling) {
-        return !spelling.isEmpty() && spelling.codePoints().allMatch(Words::isWordCodePoint);
     }
 
     private static void checkAllowPhrases(RowFields f, String term, List<String> variants, List<String> phrases) {
@@ -250,9 +256,5 @@ public final class LexiconLoader {
 
     private static boolean isLowerCase(String text) {
         return text.equals(text.toLowerCase(Locale.ROOT));
-    }
-
-    private static int codePoints(String text) {
-        return text.codePointCount(0, text.length());
     }
 }

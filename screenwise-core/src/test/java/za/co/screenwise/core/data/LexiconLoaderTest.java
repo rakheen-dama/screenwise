@@ -385,6 +385,13 @@ class LexiconLoaderTest {
                 .containsExactly("fuzzy_tolerance 1 needs every spelling to be at least 6 code points");
     }
 
+    @Test
+    void lengthIsCountedInTheFormTheMatcherCompares() throws Exception {
+        // A zero-width space makes six code points as written, five once normalised: the matcher would skip it.
+        assertThat(messages(parse(SEVERE_LONG.with("variants", "zzsl\u200Bu").with("fuzzy_tolerance", "1"))))
+                .containsExactly("fuzzy_tolerance 1 needs every spelling to be at least 6 code points");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"zzslur longterm", "zzslur-longterm", "zzslur's"})
     void rejectsFuzzyOnASpellingOfSeveralWords(String spelling) throws Exception {
