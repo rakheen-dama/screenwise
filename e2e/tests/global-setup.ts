@@ -3,7 +3,7 @@ import { requestToken } from "./keycloak";
 
 /**
  * Fetches one token per test client from Keycloak before the suite, so specs read them synchronously
- * (fixtures.ts). Tokens live 10 hours (Keycloak's session cap) (the realm's setting), longer than any run or UI session. If Keycloak is not reachable (a run
+ * (fixtures.ts). Tokens live 10 hours (the realm's accessTokenLifespan); a UI session open longer must be restarted. If Keycloak is not reachable (a run
  * against another system), nothing is fetched and a spec that needs a token fails when it asks.
  */
 export default async function globalSetup() {
