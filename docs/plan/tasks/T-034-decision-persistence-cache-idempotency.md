@@ -2,7 +2,7 @@
 id: T-034
 title: Decision writer durability decision, result cache and idempotency
 phase: 1
-status: todo
+status: in_progress
 owner: agent
 model: fable
 depends_on: [T-032]
