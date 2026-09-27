@@ -33,8 +33,18 @@ test.describe("reload after a database restart @reload", () => {
     await expect
       .poll(async () => (await request.get("/actuator/health/readiness")).status(), { timeout: 90_000, intervals: [2_000] })
       .toBe(200);
-    // psql inside the container works before the app's pool has recovered; wait for both.
-    await expect.poll(() => sql("select 1"), { timeout: 30_000, intervals: [1_000] }).toBe("1");
+    // psql inside the container works before the app's pool has recovered; wait for both. Readiness can
+    // answer 200 before the app has even noticed the restart, so postgres may still be starting here. A
+    // callback that throws fails expect.poll at once (only a failed match is retried), so a psql that
+    // cannot connect yet is turned into a value to poll past.
+    const selectOne = () => {
+      try {
+        return sql("select 1");
+      } catch {
+        return "postgres not accepting connections yet";
+      }
+    };
+    await expect.poll(selectOne, { timeout: 30_000, intervals: [1_000] }).toBe("1");
 
     const restarted = (await (await request.get("/actuator/info", { headers: asOps() })).json()) as Info;
     expect(restarted.screenwise.snapshot.loadedAt).toBe(before.screenwise.snapshot.loadedAt);
