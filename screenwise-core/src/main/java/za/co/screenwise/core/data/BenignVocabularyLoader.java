@@ -27,7 +27,11 @@ public final class BenignVocabularyLoader {
     private static final Pattern HEADER_LINE = Pattern.compile("#\\s*([a-z_]+)\\s*:(.*)");
     private static final Pattern LANGUAGE_TAG = Pattern.compile("[a-z]{2,}(?:-[A-Za-z0-9]+)*");
 
-    /** The primary form alone: a line must read as one token the way input does. */
+    /**
+     * The primary form alone: a line must read as one token the way input does. The engine indexes
+     * through the snapshot's own normaliser, but the one-token rule depends only on {@code Words} and
+     * the primary form, which every {@link DefaultNormaliser} shares, so there is no need to pass one in.
+     */
     private static final Normaliser PRIMARY = new DefaultNormaliser(1);
 
     private BenignVocabularyLoader() {}

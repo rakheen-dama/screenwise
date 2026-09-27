@@ -97,11 +97,11 @@ public final class DataSetValidator {
                 continue;
             }
             bySpelling
-                    .computeIfAbsent(entry.term(), spelling -> new ArrayList<>())
+                    .computeIfAbsent(nfc(entry.term()), spelling -> new ArrayList<>())
                     .add(new Spelling(entry.id(), "token is also the term of this lexicon entry"));
             for (String variant : entry.variants()) {
                 bySpelling
-                        .computeIfAbsent(variant, spelling -> new ArrayList<>())
+                        .computeIfAbsent(nfc(variant), spelling -> new ArrayList<>())
                         .add(new Spelling(entry.id(), "token is also a variant of this lexicon entry"));
             }
         }
