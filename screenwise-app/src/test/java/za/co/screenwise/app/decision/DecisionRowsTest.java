@@ -7,6 +7,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -103,7 +104,7 @@ class DecisionRowsTest {
                 .singleElement()
                 .satisfies(row ->
                         assertThat(row).containsEntry("evidenceStart", null).containsEntry("evidenceEnd", null));
-        var signal = new DecisionRows.SignalRow("MODEL", "INSULT", null, "LOW", 0.3, "model-1", null, null);
+        var signal = new DecisionRows.SignalRow("MODEL", "INSULT", null, "LOW", 0.3, "model-1", null, null, null);
         assertThat(DecisionRows.stored(row(UUID.randomUUID()), List.of(signal)).signals())
                 .containsExactly(model);
     }
@@ -111,11 +112,63 @@ class DecisionRowsTest {
     @Test
     void aStoredSpanWithOneEndMissingFailsNamingTheDecisionNotTheValue() {
         UUID id = UUID.randomUUID();
-        var signal = new DecisionRows.SignalRow("LEXICON", "PROFANITY", null, "HIGH", 1.0, "LEX-zz-0001", 4, null);
+        var signal =
+                new DecisionRows.SignalRow("LEXICON", "PROFANITY", null, "HIGH", 1.0, "LEX-zz-0001", 4, null, null);
 
         assertThatIllegalStateException()
                 .isThrownBy(() -> DecisionRows.stored(row(id), List.of(signal)))
                 .withMessage("decision " + id + ": decision_signal.evidence has half a span");
+    }
+
+    @Test
+    void aFuzzySignalStoresAndReadsBackItsDistance() {
+        Signal fuzzy = new Signal(
+                SignalSource.LEXICON_FUZZY,
+                Category.HATE_SPEECH,
+                Optional.of(TargetGroup.RACE),
+                Severity.SEVERE,
+                0.75,
+                new EvidenceRef("LEX-zz-0002", 0, 14, 1));
+        DecisionRecord blocked = Decisions.blocked("client-a");
+        DecisionRecord decision = new DecisionRecord(
+                blocked.id(),
+                "client-a",
+                blocked.request(),
+                new ScreeningResult(
+                        Verdict.BLOCK,
+                        0.75,
+                        List.of(fuzzy),
+                        List.of(ReasonCode.LEXICON_SEVERE),
+                        new Versions(3, "none", 1),
+                        "zzslurlongtirm"),
+                Decisions.AT);
+
+        assertThat(DecisionRows.signals(decision))
+                .singleElement()
+                .satisfies(row ->
+                        assertThat(row).containsEntry("source", "LEXICON_FUZZY").containsEntry("evidenceDistance", 1));
+        var signal = new DecisionRows.SignalRow(
+                "LEXICON_FUZZY", "HATE_SPEECH", "RACE", "SEVERE", 0.75, "LEX-zz-0002", 0, 14, 1);
+        assertThat(DecisionRows.stored(row(UUID.randomUUID()), List.of(signal)).signals())
+                .containsExactly(fuzzy);
+    }
+
+    @Test
+    void anExactSignalStoresNoDistance() {
+        assertThat(DecisionRows.signals(Decisions.blocked("client-a")))
+                .singleElement()
+                .satisfies(row -> assertThat(row).containsEntry("evidenceDistance", null));
+    }
+
+    @Test
+    void aStoredDistanceWithoutASpanFailsNamingTheDecisionNotTheValue() {
+        UUID id = UUID.randomUUID();
+        var signal = new DecisionRows.SignalRow(
+                "LEXICON_FUZZY", "HATE_SPEECH", "RACE", "SEVERE", 0.75, "LEX-zz-0002", null, null, 1);
+
+        assertThatIllegalStateException()
+                .isThrownBy(() -> DecisionRows.stored(row(id), List.of(signal)))
+                .withMessage("decision " + id + ": decision_signal.evidence has a distance without a span");
     }
 
     private static DecisionRows.DecisionRow row(UUID id) {
@@ -143,7 +196,7 @@ class DecisionRowsTest {
                 "none",
                 1,
                 false);
-        var signal = new DecisionRows.SignalRow("LEXICON", "PROFANITY", null, "HIGH", 1.0, "LEX-zz-0001", 0, 9);
+        var signal = new DecisionRows.SignalRow("LEXICON", "PROFANITY", null, "HIGH", 1.0, "LEX-zz-0001", 0, 9, null);
 
         assertThat(DecisionRows.stored(row, List.of(signal))).isEqualTo(StoredDecision.of(decision));
     }
@@ -161,7 +214,8 @@ class DecisionRowsTest {
                 "none",
                 1,
                 false);
-        var signal = new DecisionRows.SignalRow("LEXICON", "HATE_SPEECH", "RACE", "SEVERE", 1.0, "LEX-zz-0002", 0, 1);
+        var signal =
+                new DecisionRows.SignalRow("LEXICON", "HATE_SPEECH", "RACE", "SEVERE", 1.0, "LEX-zz-0002", 0, 1, null);
 
         StoredDecision stored = DecisionRows.stored(row, List.of(signal));
 
@@ -189,7 +243,7 @@ class DecisionRowsTest {
     void anUnknownStoredConstantFailsNamingTheDecisionAndColumnNotTheValue() {
         UUID id = UUID.randomUUID();
         var row = new DecisionRows.DecisionRow(id, "client-a", "x", "ZZBADWORD", 1.0, "", 3, "none", 1, false);
-        var signal = new DecisionRows.SignalRow("LEXICON", "ZZSLUR", null, "HIGH", 1.0, "LEX-zz-0001", 0, 1);
+        var signal = new DecisionRows.SignalRow("LEXICON", "ZZSLUR", null, "HIGH", 1.0, "LEX-zz-0001", 0, 1, null);
         var goodRow = new DecisionRows.DecisionRow(id, "client-a", "x", "ALLOW", 1.0, "", 3, "none", 1, false);
 
         assertThatIllegalStateException()
