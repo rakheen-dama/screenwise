@@ -10,6 +10,26 @@ Newest entry first. One entry per task session. Keep entries short and factual: 
 - **Review:** `code-reviewer` APPROVE; its should-fix (the 9 tease rows) and its report nits taken.
 - **Risk:** the source is LLM-assisted with keyword-assigned categories; ordinary words tagged as insults are now active on test stacks. H-002 carries the review.
 
+## 2026-09-27: T-034 Decision writer durability, result cache and idempotency (human gate)
+
+- **ADR 0011 (proposed, the gate):** an in-memory queue with back-pressure, rather than a disk spill or an external queue. Failed writes are retried while the database is away; `DatabaseFailures` names those errors explicitly, because Spring files a failed connection as non-transient. Any other failure is written one decision at a time, so only a bad row drops. A full queue makes `/v1/screen` answer 503 with `Retry-After`, so no answer lacks a record while the process lives. Stopping has one deadline (`stop-timeout`, 20 s), checked before every insert. Inbox item: durability, 503 versus answer-and-drop, keeping the cache, and `client_ref` retention.
+- **Orphans (T-012 FU7) closed:** pending decisions carry a WRITTEN/DROPPED completion. Deep review goes through `DecisionLookup.findStored`: it waits up to 5 s for the row, answers 503 if the row is still pending and 404 if it was dropped, and records nothing before the row exists.
+- **Idempotency without a database read:**
+  - With a `clientRef`, the decision id is a version 8 UUID from a length-prefixed SHA-256 over the client, reference, normalised text, type, profile, locale, sorted claims and versions (`DecisionIds`).
+  - The writer inserts such a decision under `pg_advisory_xact_lock` (ids sorted) with `insert ... select ... where not exists`, and inserts signals only for decisions actually inserted.
+  - Migration `decision.client_ref`. A unique index is impossible on the month-partitioned table, and the ADR says why.
+  - A replay of a pending id is not queued twice, and it waits for the first submit's answer.
+- **Result cache:** Caffeine (Boot BOM), keyed on the **original** text (signals carry spans into it) plus type, locale, profile, claims and versions. 10,000 entries, 10 minutes. A hit still records a new decision. Untagged metrics `screenwise.result.cache.hits/misses/size` keep the tag allow-list intact. Design 5.5 is updated.
+- **503s:** `ProblemDetailsAdvice` maps an unreachable data-access or transaction failure to 503 (`Retry-After: 10`), so a stored decision read during an outage is never 404. Hikari connection timeout 3 s, validation 2 s, pgjdbc `socketTimeout` 15 s on the pool only.
+- **ArchUnit:** `REQUEST_PATH_NEVER_WAITS_ON_THE_DATABASE`, transitive from `ScreenController` and `ScreeningService` (the reloader stays in `screening`); fixtures in `archfixture/requestpath`. `Backoff` moved to `platform`.
+- **Latency:** prof-test, 3 × 1,000 after 200 warm-up: p50 2.9 to 4.3 ms, p99 7.9 to 11.7 ms (T-036 recorded p50 3.6 to 4.6 ms and p99 9.5 to 10.7 ms). The probe repeats one text, so it now measures cache hits (follow-up for T-038).
+- **Verify:** passed. e2e: 53 passed (new `writer.spec.ts` pauses Postgres; two idempotency specs in `screen.spec.ts`).
+- **Reviews:**
+  - `architect` PROCEED_WITH_CHANGES before code, all taken except deferring the cache (the acceptance criteria require it; now inbox question 3).
+  - `code-reviewer` APPROVE, with should-fixes taken: the replay race at capacity, the stop deadline before every insert, and a policy-version cache test.
+  - `security-reviewer` APPROVE, with its should-fix taken (`clientRef` refuses control characters, which Postgres would refuse after the answer) and its nits taken (only `CannotCreateTransactionException` counts as an outage, and the ADR states the confirmation oracle).
+- **Follow-ups** in the task file.
+
 ## 2026-09-27: T-023 Restricted-name matcher
 
 - **Every candidate.** `RestrictedNameMatcher.match` takes all candidates, primary first, like the lexicon matcher. An entry's rule is judged within one candidate: name, qualifier and EXACT's "nothing else" in the same reading. In the flat candidate a name or exception must be the whole input. One match per entry, at its first hit, primary candidate first. The signal now carries the hit's span.
