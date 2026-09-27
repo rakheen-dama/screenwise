@@ -17,7 +17,8 @@ import za.co.screenwise.core.taxonomy.TargetGroup;
  * @param id stable id, {@code LEX-<lang>-<number>}
  * @param term canonical spelling, lower case
  * @param variants known alternative spellings, lower case; obfuscations are left to normalisation
- * @param languages BCP 47 tags or lower-case variety names, at least one
+ * @param languages BCP 47 tags or lower-case variety names, at least one; or {@link LanguageTag#ALL}
+ *     alone for a {@linkplain #isUniversal() universal} entry
  * @param category what kind of harm
  * @param targetGroup the group attacked; always present for {@link Category#HATE_SPEECH} in curated data
  * @param severity {@link Severity#LOW} to {@link Severity#SEVERE}
@@ -56,6 +57,16 @@ public record LexiconEntry(
         Objects.requireNonNull(status, "status");
         Objects.requireNonNull(provenance, "provenance");
         Objects.requireNonNull(notes, "notes");
+    }
+
+    /**
+     * Whether this entry is blocked in every language: its only language is {@link LanguageTag#ALL}.
+     * Nothing that depends on the language of the text weakens a universal entry. No allow-phrase
+     * cancels it, a near miss on a benign word sends the text to review instead of being dropped, and
+     * the locale hint never lowers its signal (docs/design/04-tier1-pipeline.md, section 5.2).
+     */
+    public boolean isUniversal() {
+        return languages.size() == 1 && languages.getFirst().equals(LanguageTag.ALL);
     }
 
     @Override

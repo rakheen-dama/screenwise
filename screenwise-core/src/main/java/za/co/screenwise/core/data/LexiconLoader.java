@@ -72,6 +72,13 @@ public final class LexiconLoader {
     // Ids are printed in problems, so their language part has the closed printable shape: no term can hide in one.
     static final Pattern CURATED_ID = Pattern.compile("LEX-" + LanguageTag.SHAPE + "-[0-9]{1,9}");
     static final Pattern CANDIDATE_ID = Pattern.compile("[A-Z]{2,8}-" + LanguageTag.SHAPE + "-[0-9]{1,9}");
+    private static final Pattern UNIVERSAL_ID = Pattern.compile("[A-Z]{2,8}-" + LanguageTag.ALL + "-[0-9]{1,9}");
+
+    /** The one curated file that holds universal entries, and holds nothing else. */
+    private static final String UNIVERSAL_FILE = "all.csv";
+
+    /** Example files pin every row shape in one file (and are the test stacks' seed), so they may mix. */
+    private static final String EXAMPLES = "examples/";
 
     private LexiconLoader() {}
 
@@ -157,6 +164,9 @@ public final class LexiconLoader {
         }
         if (term != null && variants != null && allowPhrases != null) {
             checkAllowPhrases(f, term, variants, allowPhrases);
+        }
+        if (id != null && languages != null && allowPhrases != null) {
+            checkUniversal(f, id, languages, allowPhrases, origin, source);
         }
 
         if (id == null
@@ -251,6 +261,33 @@ public final class LexiconLoader {
                 f.problem("every allow_phrase must contain the term or a variant");
                 return;
             }
+        }
+    }
+
+    private static void checkUniversal(
+            RowFields f, String id, List<String> languages, List<String> allowPhrases, Origin origin, String source) {
+        if (languages.contains(LanguageTag.ALL) && languages.size() > 1) {
+            f.problem("languages " + LanguageTag.ALL + " must stand alone");
+            return;
+        }
+        boolean universal = !languages.isEmpty() && languages.getFirst().equals(LanguageTag.ALL);
+        if (universal != UNIVERSAL_ID.matcher(id).matches()) {
+            f.problem(
+                    universal
+                            ? "a universal entry's id must look like LEX-" + LanguageTag.ALL + "-<number>"
+                            : "an id with language " + LanguageTag.ALL + " needs languages " + LanguageTag.ALL);
+        }
+        String path = source.replace('\\', '/');
+        boolean universalFile = origin == Origin.CURATED
+                && path.substring(path.lastIndexOf('/') + 1).equals(UNIVERSAL_FILE);
+        if (universalFile && !universal) {
+            f.problem("every row in " + UNIVERSAL_FILE + " must have languages " + LanguageTag.ALL);
+        }
+        if (universal && !universalFile && !path.startsWith(EXAMPLES)) {
+            f.problem("languages " + LanguageTag.ALL + " belongs in " + UNIVERSAL_FILE);
+        }
+        if (universal && !allowPhrases.isEmpty()) {
+            f.problem("a universal entry takes no allow_phrases");
         }
     }
 
