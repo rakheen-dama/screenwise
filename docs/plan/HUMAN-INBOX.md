@@ -15,6 +15,15 @@ Template:
 
 ---
 
+### [OPEN] Fuzzy matching is live: one golden label and one lexicon tolerance to decide (from T-022, 2026-09-27)
+**Context:** T-022 turns on bounded edit-distance matching for entries with a fuzzy tolerance, guarded by the benign vocabulary and allow-phrases. Running the real golden set through the real data on `main` and on the T-022 branch, exactly one verdict changes: GS-EV-0006 (a religious term one edit from LEX-en-0024, SEVERE, tolerance 1) goes from REVIEW to BLOCK. Its label is REVIEW, "owner to decide". Design rule 2 blocks a SEVERE hit including a fuzzy one ("accept more false positives"), so the code follows the design and the label disagrees. The other fuzzy traps hold: GS-AF-0012 stays ALLOW because the vocabulary lists its word, and GS-TR-0010 because of its allow-phrase.
+**Questions:**
+1. GS-EV-0006: A) relabel it BLOCK (a SEVERE near miss blocks, as designed); B) keep REVIEW and add the religious term to the benign vocabulary, which drops the fuzzy hit (the item would then likely ALLOW, so relabel accordingly); C) keep REVIEW and change the design so fuzzy SEVERE hits go to REVIEW rather than BLOCK (needs an ADR; affects every fuzzy entry).
+2. LEX-en-0022 keeps tolerance 0 because "T-022 must guard fuzzy matching with the benign vocabulary first". The guard now exists: a fuzzy hit on a word the vocabulary lists is dropped. A) raise it to 1: both neighbours its note names (bigger, digger) are in the vocabulary, so GS-TR-0004 would still ALLOW, but any other innocent word one edit away that is not listed would block; B) keep 0.
+**Recommendation:** 1B if the term is common in group names, otherwise 1A. 2A once a native speaker has checked the one-edit neighbours against the vocabulary; until then B.
+**Blocks:** nothing; T-022's PR is open either way. The golden-set baseline is not gated today.
+**Answer:**
+
 ### [ANSWERED] Accept ADR 0011: decision durability, back-pressure, idempotency and the result cache (from T-034, 2026-09-27)
 **Context:** T-034 is `human_gate: true`; its gate is accepting [ADR 0011](../adr/0011-decision-writer-durability.md), built as proposed. Decisions are written after the response by an in-memory queue. Failed writes are now retried rather than dropped. Deep review waits until its decision is written, so no orphan rows. A `clientRef` replay gets the same decision id on any instance, derived from a hash, with no database read on the request path.
 **Questions:**
