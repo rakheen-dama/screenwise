@@ -2,6 +2,18 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-27: T-021 Lexicon matcher: match modes, allow-phrases, spans
+
+- **Modes** bind on each candidate through `Words`. WHOLE_WORD is a whole word; PREFIX starts a word (`isWholeWord(start, length)`, so there is no `Words` change); STEM and ANYWHERE may sit inside one. The **flat candidate** is now marked `Step.FLAT`, always set with SEPARATORS. There only ANYWHERE may straddle words, and other modes must cover the whole candidate, so a root cannot fire across two innocent words of every multi-word name. The joined candidate keeps every mode. A test pins that a joined candidate identical to the flat one keeps the joined identity.
+- **Allow-phrases** are in the same automaton, in primary and run-together forms, and bind with their entry's mode. A phrase found in any candidate cancels its own entry's hits inside it, by original span. Gap, stated in 5.2: a phrase of three or more words joined in only some places.
+- **One signal per occurrence:** hits of one entry whose original spans overlap merge (sorted by start, touching spans stay apart). `match` now takes every candidate, primary first, and throws otherwise. `EvidenceRef` gains `Optional<Span>`. The app stores the span in the existing `decision_signal.evidence` jsonb (`jsonb_strip_nulls`), with no migration. The API still carries no evidence, and e2e now pins the answer's keys.
+- **Decision: derived-only score 0.9** (`LexiconMatcher.DERIVED_SCORE`). It sits above every built-in block threshold, so no verdict changes. The confidence of an obfuscated-only block is now 0.9 instead of 1.0. Documented in 5.2 and section 10.
+- **Numbers:** 50,000 synthetic entries build in about 0.3 s. Matching 16 candidates of a 100 code point name takes about 14 µs (budget 1 to 2 ms).
+- **Golden set** (scratch run, not committed): curated mismatches went from 17 on main to 8, with no new ones. The traps depending on allow-phrases, STEM and ANYWHERE now pass.
+- **Verify:** 7,375 core and 446 app tests, coverage met. e2e: 48 passed.
+- **Reviews:** `architect` APPROVE WITH CHANGES before code, all taken. `code-reviewer` APPROVE; should-fixes taken: the handover, a doc sentence that overstated phrase separator tolerance, and the diacritic gap proposed as a task. `security-reviewer` APPROVE; its nits became the key-shape e2e check, a PR note on confidence, and a deep-review follow-up.
+- **Follow-ups** in the task file: diacritic-insensitive terms, partly joined phrases, entry ids to deep review, and notes for T-022 and T-026.
+
 ## 2026-09-27: T-046 Keycloak in the Compose stacks
 
 - **Why:** the owner, after T-036: "Im not interested in security at this point. If we have to have something then add a keycloak 26.* to the docker-compose. Pre-create client and users." Chosen: Keycloak in prof-dev and prof-test, keys by JWKS (ADR 0010 part 5, now accepted), users in the realm with the console keeping form login.

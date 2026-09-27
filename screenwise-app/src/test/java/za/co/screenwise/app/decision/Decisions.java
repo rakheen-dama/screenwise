@@ -39,10 +39,10 @@ final class Decisions {
                 AT);
     }
 
-    /** A BLOCK decision on a synthetic token with one lexicon signal. */
+    /** A BLOCK decision on a synthetic token with one lexicon signal covering its first word. */
     static DecisionRecord blocked(String clientId) {
         Signal signal = new Signal(
-                SignalSource.LEXICON, Category.PROFANITY, Severity.HIGH, 1.0, new EvidenceRef("LEX-zz-0001"));
+                SignalSource.LEXICON, Category.PROFANITY, Severity.HIGH, 1.0, new EvidenceRef("LEX-zz-0001", 0, 9));
         ScreeningResult result = new ScreeningResult(
                 Verdict.BLOCK,
                 1.0,

@@ -1,10 +1,14 @@
 package za.co.screenwise.core.match;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import za.co.screenwise.core.data.EntryStatus;
 import za.co.screenwise.core.data.LexiconEntry;
 import za.co.screenwise.core.data.MatchMode;
@@ -23,126 +27,48 @@ class LexiconMatcherTest {
 
     private static final Normaliser NORMALISER = new DefaultNormaliser();
 
+    private static final String ROOT = "zzroot";
+    private static final String PREFIX = "zzpre";
+
     private static List<LexiconMatch> match(List<LexiconEntry> entries, String input) {
-        LexiconMatcher matcher = LexiconMatcher.build(entries, NORMALISER);
-        return matcher.match(candidate(input));
+        return LexiconMatcher.build(entries, NORMALISER).match(NORMALISER.normalise(input));
     }
 
-    private static NormalisedText candidate(String input) {
-        return NORMALISER.normalise(input).getFirst();
+    private static List<LexiconMatch> match(LexiconEntry entry, String input) {
+        return match(List.of(entry), input);
     }
 
-    private static List<String> ids(List<LexiconMatch> matches) {
-        return matches.stream().map(match -> match.entry().id()).toList();
+    /** Each match as {@code id@start-end}. */
+    private static List<String> found(List<LexiconMatch> matches) {
+        return matches.stream()
+                .map(match -> match.entry().id() + "@" + match.start() + "-" + match.end())
+                .toList();
     }
 
-    @Test
-    void matchesATermAsAWholeWordWithItsSpanInTheOriginalText() {
-        List<LexiconMatch> matches = match(List.of(SyntheticTokens.badword()), "The ZZBADWORD club");
-
-        assertThat(matches).singleElement().satisfies(match -> {
-            assertThat(match.entry().id()).isEqualTo("LEX-zz-0001");
-            assertThat(match.start()).isEqualTo(4);
-            assertThat(match.end()).isEqualTo(13);
-        });
+    private static LexiconEntry entry(String id, String term, MatchMode mode) {
+        return entry(id, term, mode, List.of(), List.of());
     }
 
-    @Test
-    void reportsSpansInOriginalCodePointsWhenNormalisationChangesLength() {
-        // The ligature before the term expands to two code points; the span still points at the original.
-        List<LexiconMatch> matches = match(List.of(SyntheticTokens.badword()), "ﬁ zzbadword");
-
-        assertThat(matches).singleElement().satisfies(match -> {
-            assertThat(match.start()).isEqualTo(2);
-            assertThat(match.end()).isEqualTo(11);
-        });
-    }
-
-    @Test
-    void doesNotMatchInsideALongerInnocentWord() {
-        for (String innocent : SyntheticTokens.INNOCENT_CONTAINING_BADWORD) {
-            assertThat(match(List.of(SyntheticTokens.badword()), "the " + innocent + " club"))
-                    .as("innocent word of %d code points", innocent.length())
-                    .isEmpty();
-        }
-    }
-
-    @Test
-    void matchesVariantsAndNormalisesTermsLikeInput() {
-        LexiconEntry entry = new LexiconEntry(
-                "LEX-zz-0009",
-                "zzbadword",
-                List.of("ZZBADWERD"),
-                List.of("en"),
-                Category.PROFANITY,
+    private static LexiconEntry entry(
+            String id, String term, MatchMode mode, List<String> variants, List<String> allowPhrases) {
+        return new LexiconEntry(
+                id,
+                term,
+                variants,
+                List.of("zu"),
+                Category.INSULT,
                 Optional.empty(),
-                Severity.HIGH,
-                MatchMode.WHOLE_WORD,
+                Severity.MEDIUM,
+                mode,
                 0,
-                List.of(),
+                allowPhrases,
                 EntryStatus.ACTIVE,
                 "synthetic fixture",
                 "");
-
-        assertThat(ids(match(List.of(entry), "zzbadwerd"))).containsExactly("LEX-zz-0009");
     }
 
-    @Test
-    void matchesEveryModeAsAWholeWordForNow() {
-        LexiconEntry stem = withMode(SyntheticTokens.slur(), MatchMode.ANYWHERE);
-
-        assertThat(ids(match(List.of(stem), "zzslur"))).containsExactly("LEX-zz-0002");
-        // SKELETON: completed by T-021, where ANYWHERE and STEM match inside words.
-        assertThat(match(List.of(stem), "prezzslur")).isEmpty();
-    }
-
-    @Test
-    void ignoresEntriesThatAreNotActive() {
-        LexiconEntry retired = withStatus(SyntheticTokens.badword(), EntryStatus.RETIRED);
-
-        assertThat(match(List.of(retired), "zzbadword")).isEmpty();
-    }
-
-    @Test
-    void findsEveryEntryInOneText() {
-        List<LexiconEntry> entries = List.of(SyntheticTokens.badword(), SyntheticTokens.mild());
-
-        assertThat(ids(match(entries, "zzmild zzbadword zzmild")))
-                .containsExactlyInAnyOrder("LEX-zz-0003", "LEX-zz-0001", "LEX-zz-0003");
-    }
-
-    @Test
-    void aMatchBecomesALexiconSignalCarryingTheEntryButNotTheText() {
-        LexiconMatch match = match(List.of(SyntheticTokens.slur()), "zzslur").getFirst();
-
-        assertThat(match.toSignal())
-                .isEqualTo(new Signal(
-                        SignalSource.LEXICON,
-                        Category.HATE_SPEECH,
-                        Optional.of(TargetGroup.RACE),
-                        Severity.SEVERE,
-                        1.0,
-                        new EvidenceRef("LEX-zz-0002")));
-    }
-
-    private static LexiconEntry withMode(LexiconEntry e, MatchMode mode) {
-        return new LexiconEntry(
-                e.id(),
-                e.term(),
-                e.variants(),
-                e.languages(),
-                e.category(),
-                e.targetGroup(),
-                e.severity(),
-                mode,
-                e.fuzzyTolerance(),
-                e.allowPhrases(),
-                e.status(),
-                e.provenance(),
-                e.notes());
-    }
-
-    private static LexiconEntry withStatus(LexiconEntry e, EntryStatus status) {
+    private static LexiconEntry badwordWithAllowPhrase() {
+        LexiconEntry e = SyntheticTokens.badword();
         return new LexiconEntry(
                 e.id(),
                 e.term(),
@@ -153,9 +79,243 @@ class LexiconMatcherTest {
                 e.severity(),
                 e.matchMode(),
                 e.fuzzyTolerance(),
-                e.allowPhrases(),
-                status,
+                List.of("zzbadword lime"),
+                e.status(),
                 e.provenance(),
                 e.notes());
+    }
+
+    @Test
+    void matchesATermWithItsSpanInTheOriginalText() {
+        assertThat(found(match(SyntheticTokens.badword(), "The ZZBADWORD club")))
+                .containsExactly("LEX-zz-0001@4-13");
+    }
+
+    @Test
+    void reportsSpansInOriginalCodePointsWhenNormalisationChangesLength() {
+        // The ligature before the term expands to two code points; the span still points at the original.
+        assertThat(found(match(SyntheticTokens.badword(), "ﬁ zzbadword"))).containsExactly("LEX-zz-0001@2-11");
+    }
+
+    @Test
+    void matchesVariantsAndNormalisesTermsLikeInput() {
+        LexiconEntry entry = entry("LEX-zz-0009", "zzbadword", MatchMode.WHOLE_WORD, List.of("ZZBADWERD"), List.of());
+
+        assertThat(found(match(entry, "zzbadwerd"))).containsExactly("LEX-zz-0009@0-9");
+    }
+
+    @Test
+    void ignoresEntriesThatAreNotActive() {
+        LexiconEntry e = SyntheticTokens.badword();
+        LexiconEntry retired = new LexiconEntry(
+                e.id(),
+                e.term(),
+                e.variants(),
+                e.languages(),
+                e.category(),
+                e.targetGroup(),
+                e.severity(),
+                e.matchMode(),
+                e.fuzzyTolerance(),
+                e.allowPhrases(),
+                EntryStatus.RETIRED,
+                e.provenance(),
+                e.notes());
+
+        assertThat(match(retired, "zzbadword")).isEmpty();
+    }
+
+    @Test
+    void findsEveryEntryInOneTextOrderedBySpan() {
+        List<LexiconEntry> entries = List.of(SyntheticTokens.badword(), SyntheticTokens.mild());
+
+        assertThat(found(match(entries, "zzmild zzbadword zzmild")))
+                .containsExactly("LEX-zz-0003@0-6", "LEX-zz-0001@7-16", "LEX-zz-0003@17-23");
+    }
+
+    @Nested
+    class MatchModes {
+
+        @Test
+        void wholeWordDoesNotMatchInsideALongerInnocentWordInAnyCandidate() {
+            for (String innocent : SyntheticTokens.INNOCENT_CONTAINING_BADWORD) {
+                assertThat(match(SyntheticTokens.badword(), "the " + innocent + " club"))
+                        .as("innocent word of %d code points", innocent.length())
+                        .isEmpty();
+            }
+        }
+
+        @Test
+        void prefixMatchesOnlyAtTheStartOfAWord() {
+            LexiconEntry entry = entry("LEX-zz-0005", PREFIX, MatchMode.PREFIX);
+
+            assertThat(found(match(entry, "the zzprefixed club"))).containsExactly("LEX-zz-0005@4-9");
+            assertThat(found(match(entry, "club zzpre"))).containsExactly("LEX-zz-0005@5-10");
+            assertThat(match(entry, "the unzzprefixed club")).isEmpty();
+            assertThat(match(entry, "the unzzpre club")).isEmpty();
+        }
+
+        @Test
+        void stemMatchesARootInsideAnAgglutinatedWord() {
+            LexiconEntry entry = entry("LEX-zz-0004", ROOT, MatchMode.STEM);
+
+            assertThat(found(match(entry, "ukuzzrootwa club"))).containsExactly("LEX-zz-0004@3-9");
+            assertThat(found(match(entry, "uku-zz-root-wa"))).containsExactly("LEX-zz-0004@4-11");
+            assertThat(match(entry, "zzroo tree")).isEmpty();
+        }
+
+        @Test
+        void anywhereMatchesInsideALongerWord() {
+            LexiconEntry entry = entry("LEX-zz-0002", SyntheticTokens.SLUR, MatchMode.ANYWHERE);
+
+            assertThat(found(match(entry, "the prezzslurville club"))).containsExactly("LEX-zz-0002@7-13");
+            assertThat(match(entry, "the prezzsluville club")).isEmpty();
+        }
+
+        @Test
+        void inTheFlatCandidateOnlyAnywhereCrossesWordBoundaries() {
+            // Every multi-word name has a flat candidate; a root there may straddle two innocent words.
+            LexiconEntry stem = entry("LEX-zz-0004", ROOT, MatchMode.STEM);
+            LexiconEntry anywhere = entry("LEX-zz-0002", SyntheticTokens.SLUR, MatchMode.ANYWHERE);
+
+            assertThat(match(stem, "abczz rootdef")).isEmpty();
+            assertThat(found(match(anywhere, "abczz slurdef"))).containsExactly("LEX-zz-0002@3-10");
+        }
+
+        @Test
+        void inTheFlatCandidateATermSpacedOutAsTheWholeInputMatchesInEveryMode() {
+            for (MatchMode mode : MatchMode.values()) {
+                LexiconEntry entry = entry("LEX-zz-0004", ROOT, mode);
+
+                assertThat(found(match(entry, "zz root"))).as("%s", mode).containsExactly("LEX-zz-0004@0-7");
+                assertThat(match(entry, "zz root club")).as("%s", mode).hasSize(mode == MatchMode.ANYWHERE ? 1 : 0);
+            }
+        }
+    }
+
+    @Nested
+    class AllowPhrases {
+
+        @ParameterizedTest
+        @ValueSource(
+                strings = {
+                    "zzbadword lime",
+                    "ZZBADWORD Lime",
+                    "zzb4dword lime",
+                    "zzbadword-lime",
+                    "the zzbadword lime club"
+                })
+        void cancelTheHitsInsideThem(String input) {
+            assertThat(match(badwordWithAllowPhrase(), input)).isEmpty();
+        }
+
+        @Test
+        void doNotCancelASecondOccurrenceOutsideThePhrase() {
+            assertThat(found(match(badwordWithAllowPhrase(), "zzbadword lime zzbadword")))
+                    .containsExactly("LEX-zz-0001@15-24");
+        }
+
+        @Test
+        void cancelOnlyTheirOwnEntry() {
+            LexiconEntry other = entry("LEX-zz-0009", "zzbadword", MatchMode.WHOLE_WORD);
+
+            assertThat(found(match(List.of(badwordWithAllowPhrase(), other), "zzbadword lime")))
+                    .containsExactly("LEX-zz-0009@0-9");
+        }
+
+        @Test
+        void bindWithTheirEntrysMatchMode() {
+            // A whole-word entry's phrase is whole words too; a stem entry's phrase covers inflected forms.
+            LexiconEntry stem = entry("LEX-zz-0004", ROOT, MatchMode.STEM, List.of(), List.of("zzrootmasjien"));
+
+            assertThat(found(match(badwordWithAllowPhrase(), "zzbadword limerick")))
+                    .containsExactly("LEX-zz-0001@0-9");
+            assertThat(match(stem, "zzrootmasjiene")).isEmpty();
+        }
+    }
+
+    @Nested
+    class OneMatchPerOccurrence {
+
+        @Test
+        void aHitFoundThroughSeveralCandidatesIsOneMatch() {
+            // The primary and the leet reading of "s0ciety" both contain the term at the same span.
+            List<NormalisedText> candidates = NORMALISER.normalise("zzbadword s0ciety");
+            assertThat(candidates).hasSizeGreaterThan(2);
+
+            assertThat(found(LexiconMatcher.build(List.of(SyntheticTokens.badword()), NORMALISER)
+                            .match(candidates)))
+                    .containsExactly("LEX-zz-0001@0-9");
+        }
+
+        @Test
+        void overlappingHitsOfOneEntryAreOneMatchCoveringThemAll() {
+            LexiconEntry entry = entry("LEX-zz-0002", "zzsl", MatchMode.ANYWHERE, List.of("zzslu"), List.of());
+
+            assertThat(found(match(entry, "azzsluz"))).containsExactly("LEX-zz-0002@1-6");
+        }
+
+        @Test
+        void twoOccurrencesAreTwoMatchesAndTwoSignals() {
+            List<LexiconMatch> matches = match(SyntheticTokens.badword(), "zzbadword and zzb4dword");
+
+            assertThat(found(matches)).containsExactly("LEX-zz-0001@0-9", "LEX-zz-0001@14-23");
+            assertThat(matches.stream().map(LexiconMatch::toSignal).distinct())
+                    .extracting(Signal::evidence)
+                    .containsExactly(new EvidenceRef("LEX-zz-0001", 0, 9), new EvidenceRef("LEX-zz-0001", 14, 23));
+        }
+
+        @Test
+        void touchingOccurrencesStayApart() {
+            LexiconEntry entry = entry("LEX-zz-0002", "zzsl", MatchMode.ANYWHERE);
+
+            assertThat(found(match(entry, "zzslzzsl"))).containsExactly("LEX-zz-0002@0-4", "LEX-zz-0002@4-8");
+        }
+    }
+
+    @Nested
+    class Scores {
+
+        @Test
+        void aHitInThePrimaryCandidateScoresOne() {
+            assertThat(match(SyntheticTokens.badword(), "zzbadword s0ciety"))
+                    .singleElement()
+                    .extracting(LexiconMatch::score)
+                    .isEqualTo(1.0);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"zzb4dword", "zz-bad-word", "zzbaaadword", "zzbádword"})
+        void aHitFoundOnlyInDerivedCandidatesScoresLower(String input) {
+            assertThat(match(SyntheticTokens.badword(), input))
+                    .singleElement()
+                    .extracting(LexiconMatch::score)
+                    .isEqualTo(LexiconMatcher.DERIVED_SCORE);
+            assertThat(LexiconMatcher.DERIVED_SCORE).isLessThan(1.0).isGreaterThan(0.8);
+        }
+    }
+
+    @Test
+    void aMatchBecomesALexiconSignalWithItsSpanButNotItsText() {
+        LexiconMatch match = match(SyntheticTokens.slur(), "the zzs1ur club").getFirst();
+
+        assertThat(match.toSignal())
+                .isEqualTo(new Signal(
+                        SignalSource.LEXICON,
+                        Category.HATE_SPEECH,
+                        Optional.of(TargetGroup.RACE),
+                        Severity.SEVERE,
+                        LexiconMatcher.DERIVED_SCORE,
+                        new EvidenceRef("LEX-zz-0002", 4, 10)));
+        assertThat(match.toString()).doesNotContain(SyntheticTokens.SLUR);
+    }
+
+    @Test
+    void refusesCandidatesThatDoNotStartWithThePrimary() {
+        LexiconMatcher matcher = LexiconMatcher.build(List.of(SyntheticTokens.badword()), NORMALISER);
+        List<NormalisedText> candidates = NORMALISER.normalise("zzb4dword");
+
+        assertThatIllegalArgumentException().isThrownBy(() -> matcher.match(List.of()));
+        assertThatIllegalArgumentException().isThrownBy(() -> matcher.match(List.of(candidates.getLast())));
     }
 }

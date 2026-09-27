@@ -41,7 +41,7 @@ Each rule that shapes a verdict adds its reason code to the response, listed onc
 
 Every decision carries one number in [0, 1], defined here and nowhere else.
 
-- For a BLOCK, or an ALLOW that follows a past decision: the highest score among the signals that produced the verdict. A restricted name scores 1.0 by construction; an exact past decision reports the score the similarity stage gives it, 1.0 for an identical text; a fuzzy SEVERE hit reports its own score; a threshold block reports the highest score that crossed a block threshold.
+- For a BLOCK, or an ALLOW that follows a past decision: the highest score among the signals that produced the verdict. A restricted name scores 1.0 by construction; an exact past decision reports the score the similarity stage gives it, 1.0 for an identical text; an exact lexicon hit found only in derived candidates scores 0.9 (section 5.2); a fuzzy SEVERE hit reports its own score; a threshold block reports the highest score that crossed a block threshold.
 - Otherwise: the engine's grasp of the text, the larger of the benign-coverage ratio and the certainty of the most certain confident model. An ALLOW is therefore never below the profile's minimum coverage. For a REVIEW the number says how much of the text the engine understood, not how sure it is that a review is needed.
 
 **Example profiles**

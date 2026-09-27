@@ -29,6 +29,7 @@ class SeparatorsTest {
 
         assertThat(joined.text()).as(description).isEqualTo(expected);
         assertThat(joined.derivedBy(Step.SEPARATORS)).isTrue();
+        assertThat(joined.derivedBy(Step.FLAT)).isFalse();
     }
 
     @ParameterizedTest(name = "{0}")
@@ -63,6 +64,7 @@ class SeparatorsTest {
 
         assertThat(flat.text()).as(description).isEqualTo(expected);
         assertThat(flat.derivedBy(Step.SEPARATORS)).isTrue();
+        assertThat(flat.derivedBy(Step.FLAT)).isTrue();
     }
 
     @Test

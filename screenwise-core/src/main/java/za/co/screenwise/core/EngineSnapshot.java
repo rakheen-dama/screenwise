@@ -92,10 +92,8 @@ public record EngineSnapshot(
         for (RestrictedNameMatch match : restrictedNames.match(primary)) {
             signals.add(match.toSignal());
         }
-        for (NormalisedText candidate : candidates) {
-            for (LexiconMatch match : lexicon.match(candidate)) {
-                signals.add(match.toSignal());
-            }
+        for (LexiconMatch match : lexicon.match(candidates)) {
+            signals.add(match.toSignal());
         }
         signals.addAll(model.score(candidates));
         signals.addAll(similarity.similar(candidates));

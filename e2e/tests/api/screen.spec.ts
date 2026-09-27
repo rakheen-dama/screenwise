@@ -29,6 +29,19 @@ test.describe("POST /v1/screen", () => {
     expect(r.reasonCodes).toContain("CATEGORY_THRESHOLD");
   });
 
+  test("SEVERE ANYWHERE term inside a longer word is blocked by the severe rule", async ({ screenText }) => {
+    // LEX-zz-0002 is seeded with match mode ANYWHERE.
+    const r = await screenText("prezzslurlongtermville club");
+    expect(r.verdict).toBe("BLOCK");
+    expect(r.reasonCodes).toContain("LEXICON_SEVERE");
+  });
+
+  test("the seeded allow-phrase cancels its term", async ({ screenText }) => {
+    // LEX-zz-0001 is seeded with the allow-phrase "zzbadword lime"; outside it the term still blocks.
+    expect((await screenText("zzbadword lime")).verdict).not.toBe("BLOCK");
+    expect((await screenText("zzbadword limerick")).verdict).toBe("BLOCK");
+  });
+
   test("restricted name with qualifier is blocked deterministically", async ({ screenText }) => {
     const r = await screenText(FIXTURE.restricted);
     expect(r.verdict).toBe("BLOCK");
@@ -48,6 +61,9 @@ test.describe("POST /v1/screen", () => {
     expect(body.toLowerCase()).not.toContain("zzbadword");
     expect(body.toLowerCase()).not.toContain("society");
     expect(body).not.toContain("LEX-");
+    // Evidence (entry ids, spans) stays in the app: the answer carries the documented fields only.
+    const documented = ["decisionId", "verdict", "confidence", "categories", "reasonCodes", "recommendedAction", "versions", "rationale"];
+    expect(Object.keys(JSON.parse(body)).filter((key) => !documented.includes(key))).toEqual([]);
   });
 
   test("validation: empty text and over-long text are 400 problem details", async ({ request }) => {
@@ -97,6 +113,13 @@ test.describe("GET /v1/decisions/{id}", () => {
         .poll(() => sql(`select count(*) from decision where id = '${id}' and client_id = '${CLIENTS.a.id}'`))
         .toBe("1");
       expect(sql(`select count(*) from decision_signal where decision_id = '${id}'`)).not.toBe("0");
+      // The span of the hit is stored as evidence (original code points), never the matched text.
+      expect(
+        sql(
+          `select evidence ->> 'start' || '-' || (evidence ->> 'end') from decision_signal
+           where decision_id = '${id}' and source = 'LEXICON'`,
+        ),
+      ).toBe("0-9");
     });
 
     const res = await request.get(`/v1/decisions/${id}`, { headers: asA });

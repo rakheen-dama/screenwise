@@ -68,6 +68,12 @@ final class DecisionRows {
         row.put("severity", signal.severity().name());
         row.put("score", signal.score());
         row.put("evidenceRef", signal.evidence().id());
+        row.put(
+                "evidenceStart",
+                signal.evidence().span().map(EvidenceRef.Span::start).orElse(null));
+        row.put(
+                "evidenceEnd",
+                signal.evidence().span().map(EvidenceRef.Span::end).orElse(null));
         return row;
     }
 
@@ -105,7 +111,19 @@ final class DecisionRows {
                         : Optional.of(constant(TargetGroup.class, target, where, "decision_signal.target_group")),
                 constant(Severity.class, row.severity(), where, "decision_signal.severity"),
                 row.score(),
-                new EvidenceRef(row.evidenceRef()));
+                evidence(row, where));
+    }
+
+    private static EvidenceRef evidence(SignalRow row, String where) {
+        Integer start = row.evidenceStart();
+        Integer end = row.evidenceEnd();
+        if (start == null && end == null) {
+            return new EvidenceRef(row.evidenceRef());
+        }
+        if (start == null || end == null) {
+            throw new IllegalStateException(where + ": decision_signal.evidence has half a span");
+        }
+        return new EvidenceRef(row.evidenceRef(), start, end);
     }
 
     private static <E extends Enum<E>> E constant(Class<E> type, String value, String where, String column) {
@@ -129,12 +147,17 @@ final class DecisionRows {
             long policyVersion,
             boolean textHashed) {}
 
-    /** One {@code decision_signal} row as {@link JdbcDecisionRepository} selects it. */
+    /**
+     * One {@code decision_signal} row as {@link JdbcDecisionRepository} selects it; the evidence
+     * span is absent for evidence that covers no text.
+     */
     record SignalRow(
             String source,
             String category,
             @Nullable String targetGroup,
             String severity,
             double score,
-            String evidenceRef) {}
+            String evidenceRef,
+            @Nullable Integer evidenceStart,
+            @Nullable Integer evidenceEnd) {}
 }

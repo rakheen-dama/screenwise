@@ -45,6 +45,25 @@ A bare word list fails in South Africa because many words are offensive in one l
 
 Matching uses an Aho-Corasick automaton over all normalised candidates, rebuilt in memory when the lexicon version changes. Severe terms additionally get bounded edit-distance matching. Match mode matters for the Nguni and Sotho-Tswana languages, where offensive roots sit inside prefixed and suffixed words; those entries match as stems, with allow-phrases guarding against the Scunthorpe problem.
 
+**Match modes** bind on each candidate, with word boundaries from the tokeniser's `Words`:
+
+| Mode | A hit counts when |
+| --- | --- |
+| Whole word | nothing word-like touches it on either side |
+| Prefix | it starts a word |
+| Stem | anywhere inside a word |
+| Anywhere | anywhere, even across the input's word boundaries |
+
+A term is made of word code points, so on any one candidate a stem and an anywhere entry find the same hits. They differ in the **flat candidate** (`Step.FLAT`), which runs the whole input together: there a root could straddle two innocent words of any multi-word name. In a flat candidate only anywhere entries may match inside the text; any other hit must cover every word of it, which is the flat candidate's purpose, a term spaced out as the whole input. The joined candidate only joins what evaders split (punctuation inside a word, runs of one- and two-letter words), so every mode applies there as usual.
+
+**Allow-phrases** are indexed like terms, in their primary form and with their separators removed. A phrase is therefore recognised as written, and also run together or with separators the joined candidate removes. One case is not covered: a phrase of three or more words joined in only some places, inside a longer name. A multi-word *term* gets no run-together form, so an anywhere entry spelled with a space does not match its words run together. A phrase binds with its entry's match mode: a whole-word entry's phrase must be whole words (`zzbadword lime` does not cover `zzbadword limerick`), and a stem entry's phrase covers inflected forms. An occurrence of the phrase in any candidate cancels the hits of **its own entry** that lie inside it in the original text, in every candidate. A second occurrence of the term outside the phrase still counts, and other entries are untouched.
+
+**One signal per occurrence.** Hits are placed in original code points. Hits of one entry whose spans overlap are one occurrence (sorted by start, merged while the next starts before the current ends, so touching spans stay apart), whether they come through several candidates, the term and a variant, or overlapping matches. Each occurrence gives one signal whose evidence is the entry id and the span. The span never leaves the app: it is stored with the decision for the console, and API responses carry reason codes only.
+
+**Score of a derived hit.** An occurrence scores 1.0 when the primary candidate contains it, and 0.9 (`LexiconMatcher.DERIVED_SCORE`) when only derived candidates do. A derived candidate is a reading of the text, not the text, and readings produce accidental hits: `3rd` reads `erd`, and diacritic stripping merges words that the marks keep apart. 0.9 is above every block threshold of the built-in profiles, so no verdict changes. A profile can still send obfuscated-only hits to REVIEW by blocking above 0.9, and a SEVERE hit blocks by rule 2 whatever its score. For an obfuscated-only block, the confidence reports 0.9. The value is a placeholder to tune on the golden set. Fuzzy hits score below it (exact, then derived exact, then fuzzy).
+
+On 50,000 synthetic entries the automaton builds in about 0.3 s. Matching all 16 candidates of a 100 code point name takes about 15 µs, well inside the 1 to 2 ms stage budget (section 14).
+
 ## 5.3 Benign vocabulary
 
 A known-benign vocabulary is as valuable as the bad-word list, because the hard problem is confidently saying "this is fine" in a language the system barely knows. It holds South African first names, surnames, place names and common words across the official languages, plus group-name staples such as stokvel, burial society, church and school terms.

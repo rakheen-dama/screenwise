@@ -27,6 +27,7 @@ import za.co.screenwise.core.engine.SignalSource;
 import za.co.screenwise.core.engine.TextType;
 import za.co.screenwise.core.engine.Verdict;
 import za.co.screenwise.core.engine.Versions;
+import za.co.screenwise.core.match.LexiconMatcher;
 import za.co.screenwise.core.normalise.NormalisedText;
 import za.co.screenwise.core.policy.PolicyProfile;
 import za.co.screenwise.core.policy.Uncertainty;
@@ -73,13 +74,25 @@ class ScreeningEngineTest {
     }
 
     @Test
-    void anEntryFoundInSeveralCandidatesGivesOneSignal() {
-        // "zzb4dword zzbadword": the term is in the primary candidate, and twice in the folded one.
+    void anOccurrenceFoundInSeveralCandidatesGivesOneSignalPerSpan() {
+        // "zzb4dword zzbadword": the second occurrence is in the primary candidate and the folded one,
+        // the first in the folded one only.
         ScreeningResult result = new ScreeningEngine(blocking(1)).screen(request("zzb4dword zzbadword"));
 
         assertThat(result.signals())
-                .containsExactly(new Signal(
-                        SignalSource.LEXICON, Category.PROFANITY, Severity.HIGH, 1.0, new EvidenceRef("LEX-zz-0001")));
+                .containsExactly(
+                        new Signal(
+                                SignalSource.LEXICON,
+                                Category.PROFANITY,
+                                Severity.HIGH,
+                                LexiconMatcher.DERIVED_SCORE,
+                                new EvidenceRef("LEX-zz-0001", 0, 9)),
+                        new Signal(
+                                SignalSource.LEXICON,
+                                Category.PROFANITY,
+                                Severity.HIGH,
+                                1.0,
+                                new EvidenceRef("LEX-zz-0001", 10, 19)));
     }
 
     @Test
