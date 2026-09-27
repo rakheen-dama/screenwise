@@ -2,7 +2,7 @@
 id: T-022
 title: Bounded fuzzy matching for severe terms
 phase: 1
-status: in_progress
+status: done
 owner: agent
 model: fable
 depends_on: [T-021]
@@ -32,11 +32,11 @@ Catch near-miss spellings of the worst terms without drowning innocent words in 
 
 ## Acceptance criteria
 
-- [ ] Substitution, insertion, deletion and transposition of a synthetic severe term are found at tolerance 1; tolerance 2 cases only when the entry allows it.
-- [ ] A benign token within distance 1 of a severe term is not flagged when it is in the vocabulary; an allow-phrase suppresses the fuzzy hit inside it.
-- [ ] `e2e/tests/api/screen.spec.ts`: one substitution inside `zzslurlongterm` is BLOCK with `LEXICON_SEVERE` through `/v1/screen`; the exact seeded HIGH term with two edits is not blocked (tolerance 0).
-- [ ] Cost stays inside the latency budget with 2,000 fuzzy-enabled synthetic entries; numbers in the PR.
-- [ ] Every `SKELETON` marker naming T-022 is removed; `./scripts/verify.sh` passes.
+- [x] Substitution, insertion, deletion and transposition of a synthetic severe term are found at tolerance 1; tolerance 2 cases only when the entry allows it.
+- [x] A benign token within distance 1 of a severe term is not flagged when it is in the vocabulary; an allow-phrase suppresses the fuzzy hit inside it.
+- [x] `e2e/tests/api/screen.spec.ts`: one substitution inside `zzslurlongterm` is BLOCK with `LEXICON_SEVERE` through `/v1/screen`; the exact seeded HIGH term with two edits is not blocked (tolerance 0).
+- [x] Cost stays inside the latency budget with 2,000 fuzzy-enabled synthetic entries; numbers in the PR.
+- [x] Every `SKELETON` marker naming T-022 is removed; `./scripts/verify.sh` passes.
 
 ## Plan
 
@@ -85,3 +85,11 @@ So two tries: *anchored* (every fuzzy spelling; the DP starts at the word start 
 **Risks.** Floating matching inside long agglutinated words raises false positives for SEVERE ANYWHERE entries; the vocabulary guard is the main defence, and the golden-set traps (GS-AF-0012, GS-TR-0010) are checked by running the synthetic harness and by hand against the real data. Allocation: rows are allocated per `match` call, never per node.
 
 ## Follow-ups
+
+Proposed tasks (not created; a human decides):
+
+1. **Fixed score for rule-2 blocks.** Report every SEVERE lexicon block at one outward value, so the category score and confidence no longer tell a near miss (0.75) from a derived (0.9) or exact (1.0) spelling. From the security review; recorded as a known limitation in design 5.2. Touches `PolicyProfile` confidence (design section 10) and the API's `CategoryScore`.
+2. **Tune `FUZZY_SCORE` and `DERIVED_SCORE` on the golden set** once H-005 lands, with GS-EV-0006 decided (inbox, T-022).
+3. **Fuzzy cost on NFKD-expanded input.** Up to about 6.4 ms p99 (about 20 times an ordinary name) with 2,000 anywhere entries at tolerance 2, for the 100 code points with the longest NFKD forms (16 candidates); 2.3 ms with the mixed lexicon. If real lexicons approach that shape, consider bounding the normalised length of the flat candidate in the normaliser (all matchers would benefit), rather than capping fuzzy search, which an evader could pad past.
+
+Test evidence per criterion: `FuzzyIndexTest` (edits, tolerance 2, modes, groups, loader rule, property tests over one, two and three `long`s and a shared many-spelling index), `LexiconMatcherTest.Fuzzy` (signal, score order, merge, allow-phrase, the three vocabulary guards), `LexiconLoaderTest` (one-word rule), `DecisionRowsTest` (distance stored and validated), `LexiconMatcherTimingTest` (budget and linear bound), `e2e/tests/api/screen.spec.ts` (T-022 cases).
