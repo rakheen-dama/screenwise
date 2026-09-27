@@ -84,6 +84,8 @@ class JdbcRetentionStoreTest {
                 .isEqualTo(1);
 
         verify(batch).batchUpdate(contains("original_text_hashed_at = now()"), any(SqlParameterSource[].class));
+        // The client's reference goes with the text (ADR 0011, owner 2026-09-27).
+        verify(batch).batchUpdate(contains("client_ref = null"), any(SqlParameterSource[].class));
         SqlParameterSource row = rows.getValue()[0];
         assertThat(row.getValue("id")).isEqualTo(id);
         assertThat(row.getValue("createdAt")).isEqualTo(createdAt);

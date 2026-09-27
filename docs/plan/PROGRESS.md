@@ -28,6 +28,7 @@ Newest entry first. One entry per task session. Keep entries short and factual: 
   - `architect` PROCEED_WITH_CHANGES before code, all taken except deferring the cache (the acceptance criteria require it; now inbox question 3).
   - `code-reviewer` APPROVE, with should-fixes taken: the replay race at capacity, the stop deadline before every insert, and a policy-version cache test.
   - `security-reviewer` APPROVE, with its should-fix taken (`clientRef` refuses control characters, which Postgres would refuse after the answer) and its nits taken (only `CannotCreateTransactionException` counts as an outage, and the ADR states the confirmation oracle).
+- **Gate:** the owner accepted ADR 0011 on 2026-09-27 (1A, 2A, 3A, 4B). 4B is built: the retention job clears `client_ref` with the text (unit test, `schema.spec.ts`, runbook).
 - **Follow-ups** in the task file.
 
 ## 2026-09-27: T-023 Restricted-name matcher

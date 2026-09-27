@@ -1,6 +1,6 @@
 # 0003. The first call runs entirely in-process against immutable snapshots
 
-- Status: accepted (the decision-row queue is amended by [0011](0011-decision-writer-durability.md), proposed)
+- Status: accepted (the decision-row queue is amended by [0011](0011-decision-writer-durability.md))
 - Date: 2026-09-19
 - Deciders: Rakheen (owner), Claude (design)
 

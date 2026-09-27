@@ -1,8 +1,8 @@
 # 0011. Decision records: an in-memory queue with back-pressure, derived ids for idempotency
 
-- Status: proposed (T-034; the human gate)
+- Status: accepted (owner, 2026-09-27: options 1 and a, 503 at capacity, the result cache kept, `client_ref` cleared by retention)
 - Date: 2026-09-27
-- Deciders:
+- Deciders: owner (2026-09-27)
 
 ## Context
 
@@ -39,7 +39,7 @@ For idempotency:
    - the normalised text, text type, policy profile, locale hint and sorted owner claims,
    - the lexicon, model and policy versions.
 
-   The engine is deterministic, so the same inputs under the same versions give the same answer on any instance, before or after a restart. Within one instance a replay that is still pending is not queued twice. The writer inserts a decision with a `clientRef` only if no decision has its id: it takes `pg_advisory_xact_lock` on the id (ids sorted within a batch, against deadlock) and inserts where none exists. A skipped decision skips its signals too. `decision.client_ref` records the reference. Without a `clientRef` the id is random, as before.
+   The engine is deterministic, so the same inputs under the same versions give the same answer on any instance, before or after a restart. Within one instance a replay that is still pending is not queued twice. The writer inserts a decision with a `clientRef` only if no decision has its id: it takes `pg_advisory_xact_lock` on the id (ids sorted within a batch, against deadlock) and inserts where none exists. A skipped decision skips its signals too. `decision.client_ref` records the reference; the retention job clears it with the original text, because clients may put identifiers in it. Without a `clientRef` the id is random, as before.
 
    Semantics for clients: the same `clientRef` and normalised text under the same versions return the same decision id. Other text, or a version change in between, gives a new decision.
 7. **Result cache.** A Caffeine cache, bounded by size and a short expiry, maps the engine's inputs to its result (design section 5.5). The key is:

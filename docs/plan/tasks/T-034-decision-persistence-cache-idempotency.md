@@ -38,7 +38,7 @@ The skeleton writer (T-011) is an in-memory queue that drops on overflow and on 
 - [x] Unit tests: cache entries are unreachable after a version change; an idempotent replay returns the same decision id and a different text with the same `clientRef` does not; defined behaviour at queue capacity; a failed batch is retried with backoff; the orphan case from T-012 follow-up 7 cannot happen. (`ResultCacheTest` lexicon, model and policy versions; `ScreeningServiceTest` replay, other text, 503 at capacity; `DecisionIdsTest`; `DecisionWriterTest` capacity, retry with backoff, bad-row split, stop deadline; `DeepReviewServiceTest.aDecisionNotYetStoredIs503AndNothingIsRecorded...`, `DecisionLookupTest.findStored*`)
 - [x] `e2e/tests/api/writer.spec.ts` (skipped outside prof-test): the spec pauses the database (`docker compose -f docker-compose.test.yml pause postgres`); `/v1/screen` p99 stays within budget over a run of `e2e/load/p99.mjs` and no request fails; `GET /v1/decisions/{id}` of an already stored decision is 503; after unpause, the decisions land (polled with `sql`).
 - [x] `e2e/tests/api/screen.spec.ts`: the same `clientRef` and text twice returns the same `decisionId`; a repeated text without `clientRef` returns a new one with the same verdict and versions.
-- [ ] The ADR is accepted by a human (the gate); `docs/design/14-stack-deployment.md`, `03-api.md` and section 5.5 are updated. (Agent part done: ADR 0011 proposed, docs updated, inbox item raised. Open until the owner answers it and merges.)
+- [x] The ADR is accepted by a human (the gate); `docs/design/14-stack-deployment.md`, `03-api.md` and section 5.5 are updated. (Owner accepted ADR 0011 on 2026-09-27 in the inbox: 1A, 2A, 3A, 4B; 4B built here.)
 - [x] The request-path ArchUnit rule has a fixture that proves it fails. (`ArchitectureRulesTest.requestPathRuleRejectsJdbcTwoHopsAwayAndTheSnapshotSource`)
 - [x] Every `SKELETON` marker naming T-034 is removed; `./scripts/verify.sh` and `./scripts/e2e.sh` pass.
 
@@ -76,7 +76,7 @@ Human gate: ADR 0011 goes in as **Proposed** with the implementation, an inbox i
 
 ## Follow-ups
 
-1. **Inbox answers** (ADR 0011 item): if the owner picks answer-and-drop (2B), remove the 503 in `ScreeningService` and say so in 03-api; if 3B, remove `ResultCache` and the Caffeine dependency; if 4B, retention clears `decision.client_ref` with `original_text`.
+1. **Inbox answers** (ADR 0011 item, 2026-09-27): 1A, 2A and 3A as built; 4B built in this task (retention clears `decision.client_ref`; unit test and `schema.spec.ts`).
 2. **T-038:** `e2e/load/p99.mjs` repeats one text, so after the first call it measures the result cache, not the engine. Give it a set of varied synthetic names, or a flag for them.
 3. **Outage logging:** every API read that meets an unreachable database logs one WARN line. Count it in a metric and rate-limit the line.
 4. **Migrations and the socket timeout:** Flyway runs through the pool, so a migration statement longer than 15 s fails. The first such migration needs its own data source or a raised timeout (`application.yml` says so).
