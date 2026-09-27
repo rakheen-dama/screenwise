@@ -42,4 +42,10 @@ class EnumNamesTest {
     void textTypeNamesMatchSection4() {
         assertThat(Arrays.stream(TextType.values()).map(Enum::name)).containsExactly("GROUP_NAME");
     }
+
+    @Test
+    void onlyTheTwoFuzzySourcesAreFuzzy() {
+        assertThat(Arrays.stream(SignalSource.values()).filter(SignalSource::isFuzzy))
+                .containsExactly(SignalSource.LEXICON_FUZZY, SignalSource.LEXICON_FUZZY_BENIGN);
+    }
 }
