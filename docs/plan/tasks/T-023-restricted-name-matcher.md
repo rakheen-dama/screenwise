@@ -2,7 +2,7 @@
 id: T-023
 title: Restricted-name matcher
 phase: 1
-status: todo
+status: in_progress
 owner: agent
 model: opus
 depends_on: [T-020]
