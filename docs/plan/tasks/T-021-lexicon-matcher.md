@@ -2,7 +2,7 @@
 id: T-021
 title: "Lexicon matcher: match modes, allow-phrases and evidence spans"
 phase: 1
-status: todo
+status: in_progress
 owner: agent
 model: fable
 depends_on: [T-020]
