@@ -17,8 +17,8 @@ import za.co.screenwise.core.vocab.VocabularyIndex;
  * Finds lexicon terms and their variants in the normalised candidates of one input, by each
  * entry's {@link MatchMode}, exactly and, for entries with a fuzzy tolerance, within that edit
  * distance; and cancels the hits its allow-phrases cover (docs/design/04-tier1-pipeline.md, section
- * 5.2). Terms and phrases go through the same {@link Normaliser} as input (its primary candidate),
- * so they compare like for like. Built once per snapshot; immutable and thread-safe.
+ * 5.2). Terms and phrases go through the same {@link Normaliser} as input (its primary candidate
+ * and its diacritics step), so they compare like for like. Built once per snapshot; immutable and thread-safe.
  */
 public final class LexiconMatcher {
 
@@ -74,10 +74,12 @@ public final class LexiconMatcher {
     }
 
     /**
-     * Indexes the {@link EntryStatus#ACTIVE} entries; others are left out. Each allow-phrase is
-     * indexed in its primary form and with its separators removed, so that a phrase run together, or
-     * split by separators the joined candidate removes, is recognised; a phrase of three or more
-     * words joined in only some places is not (design section 5.2).
+     * Indexes the {@link EntryStatus#ACTIVE} entries; others are left out. Each term, variant and
+     * allow-phrase is indexed in its primary form and in its derived readings: run together, without
+     * its marks (as {@link Normaliser#withoutMarks} drops them), and both. A spelling is therefore
+     * recognised with or without its marks and spaces, and a phrase also when split by separators
+     * the joined candidate removes; a phrase of three or more words joined in only some places is
+     * not (design section 5.2).
      *
      * <p>Spellings of entries with a fuzzy tolerance are also indexed for bounded edit-distance
      * matching, under the loader's severity and length rule whatever the entries' source. {@code
@@ -138,9 +140,9 @@ public final class LexiconMatcher {
 
     /**
      * Every occurrence of every entry in the candidates of one input, ordered by span. An occurrence
-     * is reported once however many candidates, spellings or overlapping hits found it: hits of one
-     * entry whose original spans overlap merge into the span covering them all. It scores 1.0 when
-     * the primary candidate contains it, {@link #DERIVED_SCORE} otherwise. A hit inside an occurrence
+     * is reported once however many candidates, spellings, readings or overlapping hits found it: hits
+     * of one entry whose original spans overlap merge into the span covering them all. It scores 1.0
+     * when the primary candidate contains a spelling as curated, {@link #DERIVED_SCORE} otherwise. A hit inside an occurrence
      * of one of its own entry's allow-phrases, found in any candidate, is cancelled.
      *
      * <p>An entry with a fuzzy tolerance also hits where a word of a candidate is 1 to that many
