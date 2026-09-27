@@ -42,6 +42,20 @@ public final class LexiconLoader {
     /** Shortest spelling, in code points, that may carry fuzzy tolerance 2. */
     public static final int MIN_LENGTH_FOR_TOLERANCE_2 = 10;
 
+    /**
+     * Shortest spelling, in code points, that may carry {@code tolerance}: the one rule the loader
+     * and the fuzzy matcher share.
+     *
+     * @throws IllegalArgumentException unless {@code tolerance} is 1 or 2
+     */
+    public static int minimumFuzzyLength(int tolerance) {
+        return switch (tolerance) {
+            case 1 -> MIN_LENGTH_FOR_TOLERANCE_1;
+            case 2 -> MIN_LENGTH_FOR_TOLERANCE_2;
+            default -> throw new IllegalArgumentException("fuzzy tolerance must be 1 or 2");
+        };
+    }
+
     // The languages column is never printed, so any tag-shaped value is accepted there.
     private static final Pattern LANGUAGE_TAG = Pattern.compile("[a-z]{2,}(?:-[A-Za-z0-9]+)*");
 
@@ -202,13 +216,29 @@ public final class LexiconLoader {
             f.problem("fuzzy_tolerance above 0 is only for HIGH or SEVERE terms");
             return;
         }
-        int minimum = tolerance == 1 ? MIN_LENGTH_FOR_TOLERANCE_1 : MIN_LENGTH_FOR_TOLERANCE_2;
+        int minimum = minimumFuzzyLength(tolerance);
         boolean longEnough =
                 codePoints(term) >= minimum && variants.stream().allMatch(variant -> codePoints(variant) >= minimum);
         if (!longEnough) {
             f.problem("fuzzy_tolerance " + tolerance + " needs every spelling to be at least " + minimum
                     + " code points");
         }
+        // Fuzzy matching compares one word of the input at a time, so a spelling of several words would never match.
+        if (!isOneWord(term) || !variants.stream().allMatch(LexiconLoader::isOneWord)) {
+            f.problem("fuzzy_tolerance above 0 needs every spelling to be one word");
+        }
+    }
+
+    /** Letters, digits and marks only: what the matchers' word boundaries keep together. */
+    private static boolean isOneWord(String spelling) {
+        return spelling.codePoints()
+                .allMatch(codePoint -> Character.isLetterOrDigit(codePoint)
+                        || switch (Character.getType(codePoint)) {
+                            case Character.NON_SPACING_MARK,
+                                    Character.COMBINING_SPACING_MARK,
+                                    Character.ENCLOSING_MARK -> true;
+                            default -> false;
+                        });
     }
 
     private static void checkAllowPhrases(RowFields f, String term, List<String> variants, List<String> phrases) {

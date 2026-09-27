@@ -72,6 +72,16 @@ So two tries: *anchored* (every fuzzy spelling; the DP starts at the word start 
 
 **Docs.** Design 5.2 (fuzzy paragraph, score order, gap), 14 (the structure is not a Levenshtein automaton), 9 (fuzzy score); remove the `SKELETON` marker.
 
+**After the architect's challenge (2026-09-27, CHANGES), folded in:**
+1. Entries from the database skip `LexiconLoader`, so the index does not trust them: a spelling below HIGH, or shorter in normalised code points than `LexiconLoader.minimumFuzzyLength(tolerance)` (the constants' only reader besides the loader), is not fuzzy-matched.
+2. A spelling of several words with a tolerance is a loader problem (refused row), so it is never silently ignored.
+3. In the flat candidate a non-ANYWHERE fuzzy hit must satisfy `Words.noWordsOutside`, as exact hits do.
+4. Prefix and floating matching report, per word and spelling, the best alignment of each group of overlapping alignments within tolerance (smallest distance, then leftmost start, then longest span, which covers a substituted last letter); a group holding an exact alignment reports nothing. A second occurrence in one long word (the flat candidate) is kept, so an allow-phrase covering the first cannot hide it.
+5. The vocabulary guard: a fuzzy hit is dropped when its original span lies inside a primary word or token the vocabulary lists, when the word holding it in its own candidate is listed, or when its aligned span is itself listed. `kinds()` allocates, so the guard runs only once a fuzzy hit exists. A hit straddling several benign words of the flat candidate stays: that is what the flat candidate is for.
+6. Timing: the worst input is one word of 100 code points in every candidate, against ANYWHERE entries at tolerance 2; report p99 as well as the mean.
+7. `DecisionRows` refuses a stored distance without a span; the API response never carries evidence.
+8. Score stays 0.75 whatever the distance (tolerance 2 already needs 10 code points).
+
 **Risks.** Floating matching inside long agglutinated words raises false positives for SEVERE ANYWHERE entries; the vocabulary guard is the main defence, and the golden-set traps (GS-AF-0012, GS-TR-0010) are checked by running the synthetic harness and by hand against the real data. Allocation: rows are allocated per `match` call, never per node.
 
 ## Follow-ups

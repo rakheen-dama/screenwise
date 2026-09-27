@@ -386,6 +386,21 @@ class LexiconLoaderTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"zzslur longterm", "zzslur-longterm", "zzslur's"})
+    void rejectsFuzzyOnASpellingOfSeveralWords(String spelling) throws Exception {
+        // Fuzzy matching compares one word at a time, so such a spelling would never be fuzzy-matched.
+        assertThat(messages(parse(SEVERE_LONG.with("variants", spelling).with("fuzzy_tolerance", "1"))))
+                .containsExactly("fuzzy_tolerance above 0 needs every spelling to be one word");
+        assertThat(parse(SEVERE_LONG.with("variants", spelling)).problems()).isEmpty();
+    }
+
+    @Test
+    void theMinimumFuzzyLengthIsReadFromTheConstants() {
+        assertThat(LexiconLoader.minimumFuzzyLength(1)).isEqualTo(LexiconLoader.MIN_LENGTH_FOR_TOLERANCE_1);
+        assertThat(LexiconLoader.minimumFuzzyLength(2)).isEqualTo(LexiconLoader.MIN_LENGTH_FOR_TOLERANCE_2);
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"LOW", "MEDIUM"})
     void rejectsFuzzyBelowHighSeverity(String severity) throws Exception {
         assertThat(messages(parse(SEVERE_LONG.with("severity", severity).with("fuzzy_tolerance", "1"))))
