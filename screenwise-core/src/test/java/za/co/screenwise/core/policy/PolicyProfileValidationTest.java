@@ -128,7 +128,8 @@ class PolicyProfileValidationTest {
         assertThat(new PolicyDecision(Verdict.ALLOW, 1.0, List.of(), List.of(new EvidenceRef("RN-1")))
                         .claimedRestrictedNames())
                 .containsExactly(new EvidenceRef("RN-1"));
-        assertThatThrownBy(() -> new PolicyInput(List.of(), new za.co.screenwise.core.vocab.Coverage(1, 1), Set.of("")))
+        assertThatThrownBy(
+                        () -> new PolicyInput(List.of(), new za.co.screenwise.core.vocab.Coverage(1, 1, 0), Set.of("")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("verifiedOwnerClaims must not contain a blank id");
     }

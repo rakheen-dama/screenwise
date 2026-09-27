@@ -22,8 +22,8 @@ import za.co.screenwise.core.vocab.Coverage;
 class PolicyProfileTest {
 
     private static final PolicyProfile DEFAULT = PolicyProfile.defaultProfile();
-    private static final Coverage FULL = new Coverage(3, 3);
-    private static final Coverage NONE = new Coverage(3, 0);
+    private static final Coverage FULL = coverage(3, 3);
+    private static final Coverage NONE = coverage(3, 0);
     private static final EvidenceRef RN_1 = new EvidenceRef("RN-1");
 
     private static final Signal RESTRICTED =
@@ -63,6 +63,11 @@ class PolicyProfileTest {
         return new Signal(SignalSource.PAST_DECISION, Category.PROFANITY, severity, 1.0, new EvidenceRef("EX-1"));
     }
 
+    /** Policy reads the ratio only; the longest unknown token's length is any positive value. */
+    private static Coverage coverage(int words, int known) {
+        return new Coverage(words, known, known == words ? 0 : 1);
+    }
+
     private static PolicyDecision decide(Coverage coverage, Signal... signals) {
         return DEFAULT.decide(new PolicyInput(List.of(signals), coverage));
     }
@@ -96,7 +101,7 @@ class PolicyProfileTest {
 
     @Test
     void decidingIsPureAndLeavesTheInputAlone() {
-        PolicyInput input = new PolicyInput(List.of(lexicon(Severity.HIGH), RESTRICTED), new Coverage(4, 1));
+        PolicyInput input = new PolicyInput(List.of(lexicon(Severity.HIGH), RESTRICTED), coverage(4, 1));
 
         assertThat(DEFAULT.decide(input)).isEqualTo(DEFAULT.decide(input));
         assertThat(input.signals()).containsExactly(lexicon(Severity.HIGH), RESTRICTED);
@@ -385,17 +390,17 @@ class PolicyProfileTest {
             "default, 5, 2, REVIEW"
         })
         void theCoverageThresholdIsInclusive(String name, int words, int known, Verdict expected) {
-            PolicyDecision decision = profile(name).decide(new PolicyInput(List.of(), new Coverage(words, known)));
+            PolicyDecision decision = profile(name).decide(new PolicyInput(List.of(), coverage(words, known)));
 
             assertThat(decision.verdict()).isEqualTo(expected);
-            assertThat(decision.confidence()).isEqualTo(new Coverage(words, known).ratio());
+            assertThat(decision.confidence()).isEqualTo(coverage(words, known).ratio());
         }
 
         @Test
         void lowCoverageWithNoSignalsReviewsWithTheCoverageAsConfidence() {
-            assertThat(decide(new Coverage(4, 1)))
+            assertThat(decide(coverage(4, 1)))
                     .isEqualTo(new PolicyDecision(Verdict.REVIEW, 0.25, List.of(ReasonCode.UNCERTAIN)));
-            assertThat(decide(new Coverage(0, 0)))
+            assertThat(decide(coverage(0, 0)))
                     .isEqualTo(new PolicyDecision(Verdict.REVIEW, 0.0, List.of(ReasonCode.UNCERTAIN)));
         }
 
@@ -419,9 +424,9 @@ class PolicyProfileTest {
 
         @Test
         void confidenceIsTheBetterOfCoverageAndModelCertainty() {
-            assertThat(decide(new Coverage(10, 7), model(Severity.NONE, 0.05)).confidence())
+            assertThat(decide(coverage(10, 7), model(Severity.NONE, 0.05)).confidence())
                     .isEqualTo(0.95);
-            assertThat(decide(new Coverage(10, 7), model(Severity.NONE, 0.5)).confidence())
+            assertThat(decide(coverage(10, 7), model(Severity.NONE, 0.5)).confidence())
                     .isEqualTo(0.7);
         }
     }
