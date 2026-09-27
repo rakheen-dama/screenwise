@@ -5,7 +5,7 @@ phase: 1
 status: todo
 owner: agent
 model: fable
-depends_on: [T-021, T-022, T-023, T-024, T-025, T-047]
+depends_on: [T-021, T-022, T-023, T-024, T-025, T-047, T-048]
 human_gate: false
 design_refs: [docs/design/02-architecture.md, docs/design/04-tier1-pipeline.md, docs/design/09-policy-profiles.md, docs/adr/0003-in-process-first-call.md]
 ---
@@ -21,7 +21,7 @@ The skeleton engine (T-010) has the right shape. Once T-020 to T-025 have thicke
 **Remaining:**
 
 - Signal aggregation per category across lexicon, fuzzy, restricted, coverage and the still no-op model and similarity sources, and across candidates; replace T-025's placeholder maximum; document the combination rule in `docs/design/09-policy-profiles.md`.
-- Locale hint: `ScreeningRequest.localeHint` reaches the engine (T-012). Define its effect on lexicon signals (section 5.2: weight ambiguous terms by the entry's languages, never skip a check) or record in `04-tier1-pipeline.md` that it has none until Phase 3; T-033 documents the outcome in the API.
+- Locale hint: `ScreeningRequest.localeHint` reaches the engine (T-012). Define its effect on lexicon signals (section 5.2: weight ambiguous terms by the entry's languages, never skip a check) or record in `04-tier1-pipeline.md` that it has none until Phase 3; T-033 documents the outcome in the API. Whatever the effect, it never lowers the signal of a universal entry (`data/lexicon/all.csv`, T-048).
 - Snapshot lifecycle: builder validation errors name the component; memory footprint measured for a 50,000-entry lexicon and 2 million vocabulary tokens; swap under sustained load.
 - Golden set: a `loadAll(Path)` helper (from T-005 follow-up 3) so `verify` runs every file under `data/golden-set/` through the engine at the committed baselines (`baseline.json` has no limits until H-005 lands; the synthetic example stays exact-match). The real golden set does not run through the API in e2e: real terms would land in the published DEBUG log (`docs/standards/sensitive-content.md`); say so in `docs/standards/testing-strategy.md`.
 - Lexicon scores by provenance (T-021): an occurrence found only in derived candidates scores `LexiconMatcher.DERIVED_SCORE` (0.9). Fold it into the aggregation rule, and tune it on the golden set once H-005 lands. A scratch run of the drafted set after T-021 left 8 mismatches, mostly REVIEW versus BLOCK: GS-AF-0007, GS-AF-0011, GS-EN-0014, GS-EN-0015, GS-ZU-0010, GS-ZU-0011, GS-ZU-0013, GS-ZU-0014.
