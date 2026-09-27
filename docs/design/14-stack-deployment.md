@@ -33,6 +33,11 @@ Java 25, Spring Boot 4, Maven and Postgres; the only addition outside that stack
 | Similarity against in-memory exemplars | 2 to 5 ms |
 | Policy evaluation and async decision write | 1 ms |
 
-The decision row is written asynchronously after the response, with a durable queue in front, so database latency never sits on the request path. Deep review and polling read a decision from the queue-backed cache until the row lands.
+The decision row is written asynchronously after the response, so database latency never sits on the request path (ADR 0011). A bounded in-memory queue sits in front of the writes.
+
+- A write that fails because the database is away is retried.
+- When the queue is full, screening answers 503, so no answer lacks a record.
+- What is queued is lost only if the process dies.
+- Polling reads a decision from the queue until its row lands. Deep review waits for the row, so nothing is stored that points at a missing decision.
 
 **Deployment.** The service is stateless apart from its in-memory structures, so it scales horizontally behind a load balancer. Hosting in an SA region keeps first-call data in the country. Two instances minimum; each loads lexicon and model versions at start and on notification.
