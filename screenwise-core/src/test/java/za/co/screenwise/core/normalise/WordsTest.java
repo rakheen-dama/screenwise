@@ -146,4 +146,18 @@ class WordsTest {
         assertThat(Words.isSingleToken(text(""))).isFalse();
         assertThat(Words.isSingleToken(text("!"))).isFalse();
     }
+
+    @Test
+    void aSingleWordIsTheWholeTextAsOneWord() {
+        assertThat(Words.isSingleWord(text("zzslurlongterm"))).isTrue();
+        assertThat(Words.isSingleWord(text("zzbádword"))).isTrue();
+        assertThat(Words.isSingleWord(text("2024"))).isTrue();
+        // Joiners and emoji end a word, unlike a token.
+        assertThat(Words.isSingleWord(text("o'brien"))).isFalse();
+        assertThat(Words.isSingleWord(text("riverbank-runners"))).isFalse();
+        assertThat(Words.isSingleWord(text("zzbadword🔥"))).isFalse();
+        assertThat(Words.isSingleWord(text("burial society"))).isFalse();
+        assertThat(Words.isSingleWord(text(""))).isFalse();
+        assertThat(Words.isSingleWord(text("!"))).isFalse();
+    }
 }

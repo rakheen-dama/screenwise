@@ -2,6 +2,28 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-27: T-022 Bounded fuzzy matching for severe terms
+
+- **What:**
+  - `match.FuzzyIndex`: lexicon spellings with a fuzzy tolerance match 1 to 2 edits away (optimal string alignment: substitution, insertion, deletion, swap).
+  - `LexiconMatcher` merges fuzzy hits with exact ones. A fuzzy-only occurrence is `LEXICON_FUZZY`, scores `FUZZY_SCORE` 0.75, and carries its distance in `EvidenceRef.distance`.
+  - The distance is stored as a `distance` key in `decision_signal.evidence`. The column is jsonb with `jsonb_strip_nulls`, so no migration. Reading a decision refuses a distance outside 1..2 or on another source.
+  - The benign vocabulary drops a fuzzy hit when it lists the aligned text, the word holding the hit, or a primary word or token containing it. Exact hits are never guarded.
+  - The loader refuses tolerance on a spelling of several words, using `Words.isWordCodePoint` (now public).
+  - The matcher re-applies the loader's severity and length rule (`LexiconLoader.minimumFuzzyLength`, `MAX_FUZZY_TOLERANCE`) to entries from the database.
+- **Decisions:**
+  - Structure: code-point tries, one per alignment kind, candidate kind and tolerance, walked with bit-parallel rows (one bit set per distance; paths for one, two or more `long`s).
+    - A plain table runs only where a floating spelling hits, to recover the alignment start.
+    - Subtrees are pruned by row, by length bounds and by an alphabet filter; words seen in several candidates are searched once.
+    - The first scalar version cost 6.6 ms p99 on a stress lexicon. It is now under 0.5 ms p99 for ordinary, near-miss and 100-letter inputs, with 48,000 exact and 2,000 fuzzy entries at the loader's largest tolerance.
+  - Pathological NFKD expansions are bounded relative to an ordinary name, as in normalisation. Measured up to about 20×: 6.4 ms p99 for the most-expanding input against 2,000 anywhere entries at tolerance 2, and 2.3 ms with the mixed lexicon. Fuzzy search is not capped by width, because an evader could pad past a cap.
+  - 0.75 whatever the distance: below 0.9 (exact, then derived, then fuzzy), and between the built-in HIGH review and block thresholds. So fuzzy HIGH goes to REVIEW; fuzzy SEVERE blocks by rule 2.
+  - Within one word, overlapping alignments report their best (fewest edits, then leftmost, then longest). A group containing the exact spelling is the exact matcher's.
+- **Reviews:** `architect` CHANGES before code (8 items, folded into the plan). `code-reviewer` and `security-reviewer` each asked for changes in round 1 (timing proof, pathological cost and allocation, a shared-index property test, inbox wording). Both APPROVE in round 2; their round-2 nits are fixed (costliest input added to the timing test, figures corrected, shared tolerance constant, contract kept with both one- and two-edit e2e cases).
+- **Behaviour diff:** the real golden set through the real data changes one verdict, GS-EV-0006 from REVIEW to BLOCK. That follows design rule 2; the unreviewed label disagrees. Inbox item open, with a question on raising LEX-en-0022's tolerance.
+- **Known limitation:** a fuzzy block's 0.75 score lets a prober tell a near miss from the exact spelling (design 5.2). Follow-up proposed.
+- **Follow-ups:** three proposed tasks in the task file: fixed rule-2 score, tuning the scores on the golden set, and bounding the flat candidate's normalised length.
+
 ## 2026-09-27: T-043 Policy profiles as data
 
 - **What:**

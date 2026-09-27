@@ -8,6 +8,10 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
+import za.co.screenwise.core.normalise.DefaultNormaliser;
+import za.co.screenwise.core.normalise.NormalisedText;
+import za.co.screenwise.core.normalise.Normaliser;
+import za.co.screenwise.core.normalise.Words;
 import za.co.screenwise.core.taxonomy.Category;
 import za.co.screenwise.core.taxonomy.Severity;
 import za.co.screenwise.core.taxonomy.TargetGroup;
@@ -41,6 +45,26 @@ public final class LexiconLoader {
 
     /** Shortest spelling, in code points, that may carry fuzzy tolerance 2. */
     public static final int MIN_LENGTH_FOR_TOLERANCE_2 = 10;
+
+    /** The largest fuzzy tolerance an entry may carry. */
+    public static final int MAX_FUZZY_TOLERANCE = 2;
+
+    /** The primary form is the same for every {@link DefaultNormaliser}, so one without derived candidates will do. */
+    private static final Normaliser PRIMARY = new DefaultNormaliser(1);
+
+    /**
+     * Shortest spelling, in code points, that may carry {@code tolerance}: the one rule the loader
+     * and the fuzzy matcher share.
+     *
+     * @throws IllegalArgumentException unless {@code tolerance} is 1 or 2
+     */
+    public static int minimumFuzzyLength(int tolerance) {
+        return switch (tolerance) {
+            case 1 -> MIN_LENGTH_FOR_TOLERANCE_1;
+            case 2 -> MIN_LENGTH_FOR_TOLERANCE_2;
+            default -> throw new IllegalArgumentException("fuzzy tolerance must be 1 or 2");
+        };
+    }
 
     // The languages column is never printed, so any tag-shaped value is accepted there.
     private static final Pattern LANGUAGE_TAG = Pattern.compile("[a-z]{2,}(?:-[A-Za-z0-9]+)*");
@@ -202,12 +226,21 @@ public final class LexiconLoader {
             f.problem("fuzzy_tolerance above 0 is only for HIGH or SEVERE terms");
             return;
         }
-        int minimum = tolerance == 1 ? MIN_LENGTH_FOR_TOLERANCE_1 : MIN_LENGTH_FOR_TOLERANCE_2;
-        boolean longEnough =
-                codePoints(term) >= minimum && variants.stream().allMatch(variant -> codePoints(variant) >= minimum);
-        if (!longEnough) {
+        // Judged on the primary form, which is what the fuzzy matcher compares, so a spelling accepted
+        // here is never skipped there.
+        List<NormalisedText> forms = new ArrayList<>();
+        forms.add(PRIMARY.normalise(term).getFirst());
+        for (String variant : variants) {
+            forms.add(PRIMARY.normalise(variant).getFirst());
+        }
+        int minimum = minimumFuzzyLength(tolerance);
+        if (!forms.stream().allMatch(form -> form.length() >= minimum)) {
             f.problem("fuzzy_tolerance " + tolerance + " needs every spelling to be at least " + minimum
                     + " code points");
+        }
+        // Fuzzy matching compares one word of the input at a time, so a spelling of several words would never match.
+        if (!forms.stream().allMatch(Words::isSingleWord)) {
+            f.problem("fuzzy_tolerance above 0 needs every spelling to be one word");
         }
     }
 
@@ -223,9 +256,5 @@ public final class LexiconLoader {
 
     private static boolean isLowerCase(String text) {
         return text.equals(text.toLowerCase(Locale.ROOT));
-    }
-
-    private static int codePoints(String text) {
-        return text.codePointCount(0, text.length());
     }
 }

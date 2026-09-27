@@ -11,23 +11,33 @@ import za.co.screenwise.core.normalise.NormalisedText;
 import za.co.screenwise.core.normalise.Normaliser;
 import za.co.screenwise.core.normalise.Step;
 import za.co.screenwise.core.normalise.Words;
+import za.co.screenwise.core.vocab.VocabularyIndex;
 
 /**
  * Finds lexicon terms and their variants in the normalised candidates of one input, by each
- * entry's {@link MatchMode}, and cancels the hits its allow-phrases cover (docs/design/04-tier1-pipeline.md,
- * section 5.2). Terms and phrases go through the same {@link Normaliser} as input (its primary
- * candidate), so they compare like for like. Built once per snapshot; immutable and thread-safe.
+ * entry's {@link MatchMode}, exactly and, for entries with a fuzzy tolerance, within that edit
+ * distance; and cancels the hits its allow-phrases cover (docs/design/04-tier1-pipeline.md, section
+ * 5.2). Terms and phrases go through the same {@link Normaliser} as input (its primary candidate),
+ * so they compare like for like. Built once per snapshot; immutable and thread-safe.
  */
-// SKELETON: completed by T-022 (bounded edit-distance matching)
 public final class LexiconMatcher {
 
     /**
      * The score of an occurrence found only in derived candidates. A derived candidate is a reading
      * of the text, not the text, and readings produce accidental hits; this sits above every block
      * threshold of the built-in profiles so no verdict changes, and lets a profile tell the two apart.
-     * A placeholder until the golden set (H-005) tunes it; fuzzy hits (T-022) score below it.
+     * A placeholder until the golden set (H-005) tunes it; fuzzy hits score below it.
      */
     public static final double DERIVED_SCORE = 0.9;
+
+    /**
+     * The score of an occurrence found only within an entry's edit distance, whatever the distance
+     * and the candidate. Below {@link #DERIVED_SCORE}, so exact beats derived exact beats fuzzy, and
+     * between the built-in profiles' HIGH review and block thresholds, so a fuzzy HIGH hit goes to
+     * review while a fuzzy SEVERE hit still blocks by policy rule 2. A placeholder until the golden
+     * set (H-005) tunes it.
+     */
+    public static final double FUZZY_SCORE = 0.75;
 
     private static final double PRIMARY_SCORE = 1.0;
 
@@ -39,12 +49,22 @@ public final class LexiconMatcher {
             .thenComparing(match -> match.entry().id());
 
     private final AhoCorasick automaton;
+    private final FuzzyIndex fuzzy;
+    private final VocabularyIndex vocabulary;
     private final LexiconEntry[] entries;
     private final int[] entryOfPattern;
     private final boolean[] isPhrase;
 
-    private LexiconMatcher(AhoCorasick automaton, LexiconEntry[] entries, int[] entryOfPattern, boolean[] isPhrase) {
+    private LexiconMatcher(
+            AhoCorasick automaton,
+            FuzzyIndex fuzzy,
+            VocabularyIndex vocabulary,
+            LexiconEntry[] entries,
+            int[] entryOfPattern,
+            boolean[] isPhrase) {
         this.automaton = automaton;
+        this.fuzzy = fuzzy;
+        this.vocabulary = vocabulary;
         this.entries = entries;
         this.entryOfPattern = entryOfPattern;
         this.isPhrase = isPhrase;
@@ -55,8 +75,12 @@ public final class LexiconMatcher {
      * indexed in its primary form and with its separators removed, so that a phrase run together, or
      * split by separators the joined candidate removes, is recognised; a phrase of three or more
      * words joined in only some places is not (design section 5.2).
+     *
+     * <p>Spellings of entries with a fuzzy tolerance are also indexed for bounded edit-distance
+     * matching, under the loader's severity and length rule whatever the entries' source. {@code
+     * vocabulary} guards those fuzzy hits: a benign word is not a near miss.
      */
-    public static LexiconMatcher build(List<LexiconEntry> entries, Normaliser normaliser) {
+    public static LexiconMatcher build(List<LexiconEntry> entries, Normaliser normaliser, VocabularyIndex vocabulary) {
         // Build-time structures may box; matching never touches them.
         List<LexiconEntry> active = new ArrayList<>();
         List<int[]> patterns = new ArrayList<>();
@@ -94,6 +118,8 @@ public final class LexiconMatcher {
         }
         return new LexiconMatcher(
                 AhoCorasick.build(patterns),
+                FuzzyIndex.build(active, normaliser),
+                vocabulary,
                 active.toArray(LexiconEntry[]::new),
                 owners.stream().mapToInt(Integer::intValue).toArray(),
                 isPhrase);
@@ -105,6 +131,12 @@ public final class LexiconMatcher {
      * entry whose original spans overlap merge into the span covering them all. It scores 1.0 when
      * the primary candidate contains it, {@link #DERIVED_SCORE} otherwise. A hit inside an occurrence
      * of one of its own entry's allow-phrases, found in any candidate, is cancelled.
+     *
+     * <p>An entry with a fuzzy tolerance also hits where a word of a candidate is 1 to that many
+     * edits from a spelling. A fuzzy hit is dropped when the vocabulary lists its aligned text, the
+     * word holding it, or a word or token of the primary candidate whose original span contains it;
+     * a hit straddling several benign words of the flat candidate stays. An occurrence with any exact
+     * hit is exact; one found only fuzzily scores {@link #FUZZY_SCORE} and carries the fewest edits.
      *
      * <p>Match modes bind on the candidate: {@code WHOLE_WORD} is a whole word, {@code PREFIX} starts
      * a word, {@code STEM} and {@code ANYWHERE} may sit inside one. The flat candidate ({@link
@@ -121,18 +153,61 @@ public final class LexiconMatcher {
         }
         List<Hit> hits = new ArrayList<>();
         List<Hit> phrases = new ArrayList<>();
+        List<Hit> fuzzyHits = new ArrayList<>();
         for (NormalisedText candidate : candidates) {
             double score = candidate.isPrimary() ? PRIMARY_SCORE : DERIVED_SCORE;
             boolean flat = candidate.derivedBy(Step.FLAT);
             automaton.search(candidate, (pattern, start, end) -> {
                 int entry = entryOfPattern[pattern];
                 if (binds(entries[entry].matchMode(), flat, candidate, start, end)) {
-                    Hit hit = new Hit(entry, candidate.originalStart(start), candidate.originalEnd(end - 1), score);
+                    Hit hit = new Hit(entry, candidate.originalStart(start), candidate.originalEnd(end - 1), score, 0);
                     (isPhrase[pattern] ? phrases : hits).add(hit);
                 }
             });
         }
+        fuzzy.search(candidates, (candidate, entry, start, end, distance, wordStart, wordEnd) -> {
+            // kinds() allocates, so the guard runs only on the rare fuzzy hit.
+            if (vocabulary.kinds(candidate, start, end).isEmpty()
+                    && vocabulary.kinds(candidate, wordStart, wordEnd).isEmpty()) {
+                fuzzyHits.add(new Hit(
+                        entry, candidate.originalStart(start), candidate.originalEnd(end - 1), FUZZY_SCORE, distance));
+            }
+        });
+        if (!fuzzyHits.isEmpty()) {
+            List<int[]> benign = benignSpans(candidates.getFirst());
+            for (Hit hit : fuzzyHits) {
+                if (!inside(hit, benign)) {
+                    hits.add(hit);
+                }
+            }
+        }
         return hits.isEmpty() ? List.of() : occurrences(hits, phrases);
+    }
+
+    /**
+     * Original spans of the primary candidate's words and tokens that the vocabulary lists. Derived
+     * readings of a benign word (its marks stripped, its digits read as letters) are not listed
+     * themselves, so fuzzy hits in them are judged by the word as written.
+     */
+    private List<int[]> benignSpans(NormalisedText primary) {
+        List<int[]> spans = new ArrayList<>();
+        Words.Spans listed = (start, end) -> {
+            if (!vocabulary.kinds(primary, start, end).isEmpty()) {
+                spans.add(new int[] {primary.originalStart(start), primary.originalEnd(end - 1)});
+            }
+        };
+        Words.forEach(primary, listed);
+        Words.forEachToken(primary, listed);
+        return spans;
+    }
+
+    private static boolean inside(Hit hit, List<int[]> spans) {
+        for (int[] span : spans) {
+            if (span[0] <= hit.start() && hit.end() <= span[1]) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean binds(MatchMode mode, boolean flat, NormalisedText text, int start, int end) {
@@ -162,7 +237,8 @@ public final class LexiconMatcher {
                         current.entry(),
                         current.start(),
                         Math.max(current.end(), hit.end()),
-                        Math.max(current.score(), hit.score()));
+                        Math.max(current.score(), hit.score()),
+                        Math.min(current.distance(), hit.distance()));
             } else {
                 if (current != null) {
                     matches.add(toMatch(current));
@@ -187,9 +263,12 @@ public final class LexiconMatcher {
     }
 
     private LexiconMatch toMatch(Hit hit) {
-        return new LexiconMatch(entries[hit.entry()], hit.start(), hit.end(), hit.score());
+        return new LexiconMatch(entries[hit.entry()], hit.start(), hit.end(), hit.score(), hit.distance());
     }
 
-    /** One hit of a term or phrase in original code points, before phrases and overlaps are resolved. */
-    private record Hit(int entry, int start, int end, double score) {}
+    /**
+     * One hit of a term or phrase in original code points, before phrases and overlaps are resolved;
+     * {@code distance} is 0 for an exact hit.
+     */
+    private record Hit(int entry, int start, int end, double score, int distance) {}
 }

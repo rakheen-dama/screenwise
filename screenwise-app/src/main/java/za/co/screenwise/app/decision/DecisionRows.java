@@ -7,9 +7,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import za.co.screenwise.app.platform.Redacted;
+import za.co.screenwise.core.data.LexiconLoader;
 import za.co.screenwise.core.engine.EvidenceRef;
 import za.co.screenwise.core.engine.ReasonCode;
 import za.co.screenwise.core.engine.ScreeningResult;
@@ -75,6 +77,8 @@ final class DecisionRows {
         row.put(
                 "evidenceEnd",
                 signal.evidence().span().map(EvidenceRef.Span::end).orElse(null));
+        OptionalInt distance = signal.evidence().distance();
+        row.put("evidenceDistance", distance.isPresent() ? distance.getAsInt() : null);
         return row;
     }
 
@@ -104,8 +108,17 @@ final class DecisionRows {
 
     private static Signal signal(SignalRow row, String where) {
         String target = row.targetGroup();
+        SignalSource source = constant(SignalSource.class, row.source(), where, "decision_signal.source");
+        Integer distance = row.evidenceDistance();
+        if (distance != null
+                && (source != SignalSource.LEXICON_FUZZY
+                        || distance < 1
+                        || distance > LexiconLoader.MAX_FUZZY_TOLERANCE)) {
+            throw new IllegalStateException(
+                    where + ": decision_signal.evidence has a distance that no fuzzy match gives");
+        }
         return new Signal(
-                constant(SignalSource.class, row.source(), where, "decision_signal.source"),
+                source,
                 constant(Category.class, row.category(), where, "decision_signal.category"),
                 target == null
                         ? Optional.empty()
@@ -118,13 +131,19 @@ final class DecisionRows {
     private static EvidenceRef evidence(SignalRow row, String where) {
         Integer start = row.evidenceStart();
         Integer end = row.evidenceEnd();
+        Integer distance = row.evidenceDistance();
         if (start == null && end == null) {
+            if (distance != null) {
+                throw new IllegalStateException(where + ": decision_signal.evidence has a distance without a span");
+            }
             return new EvidenceRef(row.evidenceRef());
         }
         if (start == null || end == null) {
             throw new IllegalStateException(where + ": decision_signal.evidence has half a span");
         }
-        return new EvidenceRef(row.evidenceRef(), start, end);
+        return distance == null
+                ? new EvidenceRef(row.evidenceRef(), start, end)
+                : new EvidenceRef(row.evidenceRef(), start, end, distance);
     }
 
     private static <E extends Enum<E>> E constant(Class<E> type, String value, String where, String column) {
@@ -150,7 +169,7 @@ final class DecisionRows {
 
     /**
      * One {@code decision_signal} row as {@link JdbcDecisionRepository} selects it; the evidence
-     * span is absent for evidence that covers no text.
+     * span is absent for evidence that covers no text, and the distance for all but a fuzzy match.
      */
     record SignalRow(
             String source,
@@ -160,5 +179,6 @@ final class DecisionRows {
             double score,
             String evidenceRef,
             @Nullable Integer evidenceStart,
-            @Nullable Integer evidenceEnd) {}
+            @Nullable Integer evidenceEnd,
+            @Nullable Integer evidenceDistance) {}
 }

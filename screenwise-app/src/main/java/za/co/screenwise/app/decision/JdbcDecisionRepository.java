@@ -49,7 +49,8 @@ class JdbcDecisionRepository implements DecisionRepository {
             values (:decisionId, :decisionCreatedAt, :clientId, :source, :category, :targetGroup, :severity, :score,
                     jsonb_strip_nulls(jsonb_build_object('ref', cast(:evidenceRef as text),
                                                          'start', cast(:evidenceStart as integer),
-                                                         'end', cast(:evidenceEnd as integer))))
+                                                         'end', cast(:evidenceEnd as integer),
+                                                         'distance', cast(:evidenceDistance as integer))))
             """;
 
     // array_to_string: the row maps onto a record, and a String is simpler to carry than a JDBC Array.
@@ -65,7 +66,8 @@ class JdbcDecisionRepository implements DecisionRepository {
     private static final String FIND_SIGNALS = """
             select source, category, target_group, severity, score, evidence ->> 'ref' as evidence_ref,
                    cast(evidence ->> 'start' as integer) as evidence_start,
-                   cast(evidence ->> 'end' as integer) as evidence_end
+                   cast(evidence ->> 'end' as integer) as evidence_end,
+                   cast(evidence ->> 'distance' as integer) as evidence_distance
             from decision_signal
             where decision_id = :id and client_id = :clientId
             """;
@@ -169,6 +171,7 @@ class JdbcDecisionRepository implements DecisionRepository {
                 row.getDouble("score"),
                 row.getString("evidence_ref"),
                 row.getObject("evidence_start", Integer.class),
-                row.getObject("evidence_end", Integer.class));
+                row.getObject("evidence_end", Integer.class),
+                row.getObject("evidence_distance", Integer.class));
     }
 }
