@@ -21,7 +21,11 @@ test.describe("smoke @smoke", () => {
     // Version 1 is the empty initial data set; the start-up seed from data/examples bumps it.
     expect(body.screenwise.versions.lexicon).toBeGreaterThan(1);
     expect(body.screenwise.versions.model).toBe("none");
+    // T-043: the seeded profiles, from policy_profile (policy.spec.ts may have moved default past 1).
+    expect(Object.keys(body.screenwise.versions.policy).sort()).toEqual(["default", "lenient", "strict"]);
     expect(body.screenwise.versions.policy.default).toBeGreaterThan(0);
+    expect(body.screenwise.versions.policy.strict).toBe(1);
+    expect(body.screenwise.versions.policy.lenient).toBe(1);
     expect(body.screenwise.snapshot.state).toBe("CURRENT");
   });
 

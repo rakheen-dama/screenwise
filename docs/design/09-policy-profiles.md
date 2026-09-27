@@ -13,7 +13,17 @@ flowchart LR
 
 The final verdict is the strictest result across all categories: any BLOCK blocks, otherwise any REVIEW reviews, otherwise ALLOW.
 
-**Profile model** (`screenwise-core`, package `policy`). A profile is data: a name, a version from 1, for every category but RESTRICTED_NAME a pair of thresholds at each of LOW, MEDIUM, HIGH and SEVERE, the uncertainty rule's two parameters, and the allow-list of verified owners from section 8. It is validated when built: thresholds ordered, every category and severity present, none for RESTRICTED_NAME (rule 1 decides names) or for severity NONE (a clean signal never decides); messages name the field and never a value. Boundary: a score at a threshold takes the lenient side, so a score above `review` reviews and a score above `block` blocks. Scores never exceed 1.0, so a threshold of 1.0 never fires: `(1.0, 1.0)` ignores a severity, `(0.5, 1.0)` reviews it but never blocks. T-043 stores profiles in the `policy_profile` table in this shape.
+**Profile model** (`screenwise-core`, package `policy`). A profile is data: a name, a version from 1, for every category but RESTRICTED_NAME a pair of thresholds at each of LOW, MEDIUM, HIGH and SEVERE, the uncertainty rule's two parameters, and the allow-list of verified owners from section 8. It is validated when built: thresholds ordered, every category and severity present, none for RESTRICTED_NAME (rule 1 decides names) or for severity NONE (a clean signal never decides); messages name the field and never a value. Boundary: a score at a threshold takes the lenient side, so a score above `review` reviews and a score above `block` blocks. Scores never exceed 1.0, so a threshold of 1.0 never fires: `(1.0, 1.0)` ignores a severity, `(0.5, 1.0)` reviews it but never blocks.
+
+**Stored form** (T-043). A profile is a row of `policy_profile`: `name` and `version` are columns, and `rules` holds the rest as JSON, read by the app's `policy.PolicyProfileJson`:
+
+```json
+{"thresholds": {"PROFANITY": {"LOW": {"review": 1.0, "block": 1.0}, "MEDIUM": {"review": 0.5, "block": 1.0}, "HIGH": {"review": 0.5, "block": 0.8}, "SEVERE": {"review": 0.5, "block": 0.8}}, "...": {}},
+ "uncertainty": {"minimumCoverage": 0.6, "modelConfidence": 0.9},
+ "verifiedOwners": []}
+```
+
+Every field is required and unknown fields are refused, so a typo fails the load instead of quietly changing verdicts. A row that does not parse fails the snapshot load with a message naming the row and the field, never a value, and the previous snapshot keeps serving. Each instance serves the ACTIVE version of every name. A name has at most one ACTIVE version, a stored version's rules never change (a new version carries new rules), and any change notifies the instances, which reload as they do for a lexicon change. A data set without an ACTIVE `default` is refused, because a request that names no profile gets `default`. Activation is a database operation in Phase 1 (runbook, Policy profiles); console editing is Phase 2.
 
 **Rules evaluated in order**
 
@@ -52,7 +62,7 @@ Every decision carries one number in [0, 1], defined here and nowhere else.
 | strict (children, schools) | Block | Block | Block at LOW and above | Review below 80% coverage |
 | lenient (adult community) | Allow | Review | Block at HIGH and above | Review below 40% coverage |
 
-The three are built into `screenwise-core` as version 1 (`PolicyProfile.defaultProfile()`, `strictProfile()`, `lenientProfile()`) and T-043 seeds them as data. The full placeholder tables, where a "Block" cell reviews above 0.5 and blocks above 0.8, a "Review" cell reviews above 0.5, "Allow" never fires, SEVERE blocks everywhere and the model-confidence threshold is 0.9:
+The three are built into `screenwise-core` as version 1 (`PolicyProfile.defaultProfile()`, `strictProfile()`, `lenientProfile()`), and a migration seeds them as data (`PolicyProfileSeedTest` keeps the two equal). The full placeholder tables, where a "Block" cell reviews above 0.5 and blocks above 0.8, a "Review" cell reviews above 0.5, "Allow" never fires, SEVERE blocks everywhere and the model-confidence threshold is 0.9:
 
 | default | LOW | MEDIUM | HIGH | SEVERE |
 | --- | --- | --- | --- | --- |
