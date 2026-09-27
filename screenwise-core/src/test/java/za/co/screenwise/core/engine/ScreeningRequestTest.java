@@ -3,9 +3,12 @@ package za.co.screenwise.core.engine;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -21,6 +24,34 @@ class ScreeningRequestTest {
         assertThat(request.textType()).isEqualTo(TextType.GROUP_NAME);
         assertThat(request.localeHint()).contains(zulu);
         assertThat(request.policyProfile()).isEqualTo("default");
+    }
+
+    @Test
+    void keepsACopyOfTheVerifiedOwnerClaims() {
+        Set<String> claims = new HashSet<>(Set.of("RN-0001"));
+        var request = new ScreeningRequest("club", TextType.GROUP_NAME, Optional.empty(), "default", claims);
+        claims.add("RN-0002");
+
+        assertThat(request.verifiedOwnerClaims()).containsExactly("RN-0001");
+        assertThatThrownBy(() -> request.verifiedOwnerClaims().add("RN-0003"))
+                .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void shorterConstructorsClaimNothing() {
+        assertThat(new ScreeningRequest("club", TextType.GROUP_NAME, "default").verifiedOwnerClaims())
+                .isEmpty();
+        assertThat(new ScreeningRequest("club", TextType.GROUP_NAME, Optional.empty(), "default").verifiedOwnerClaims())
+                .isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", " "})
+    void rejectsABlankClaim(String claim) {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() ->
+                        new ScreeningRequest("club", TextType.GROUP_NAME, Optional.empty(), "default", Set.of(claim)))
+                .withMessageContaining("verifiedOwnerClaims");
     }
 
     @Test
@@ -51,6 +82,9 @@ class ScreeningRequestTest {
         assertThatNullPointerException()
                 .isThrownBy(() -> new ScreeningRequest("club", TextType.GROUP_NAME, Optional.empty(), null))
                 .withMessageContaining("policyProfile");
+        assertThatNullPointerException()
+                .isThrownBy(() -> new ScreeningRequest("club", TextType.GROUP_NAME, Optional.empty(), "default", null))
+                .withMessageContaining("verifiedOwnerClaims");
     }
 
     @ParameterizedTest

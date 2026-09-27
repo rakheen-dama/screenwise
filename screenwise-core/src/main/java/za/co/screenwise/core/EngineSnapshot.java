@@ -100,13 +100,14 @@ public record EngineSnapshot(
         List<Signal> found = new ArrayList<>(signals);
 
         Coverage coverage = vocabulary.coverage(primary);
-        PolicyDecision decision = profile.decide(new PolicyInput(found, coverage));
+        PolicyDecision decision = profile.decide(new PolicyInput(found, coverage, request.verifiedOwnerClaims()));
         return new ScreeningResult(
                 decision.verdict(),
                 decision.confidence(),
                 found,
                 decision.reasonCodes(),
                 new Versions(lexiconVersion, model.version(), profile.version()),
-                primary.text());
+                primary.text(),
+                decision.claimedRestrictedNames());
     }
 }

@@ -20,6 +20,8 @@ import java.util.Objects;
  * @param normalisedText the primary normalised candidate the engine screened; stored with the
  *     decision and used as the decision-cache key. It is screened text, so {@link #toString()}
  *     leaves it out.
+ * @param claimedRestrictedNames the restricted-name hits the policy skipped because of a verified-owner
+ *     claim the profile permits; each is still among {@code signals}. Empty when nothing was claimed
  */
 public record ScreeningResult(
         Verdict verdict,
@@ -27,7 +29,8 @@ public record ScreeningResult(
         List<Signal> signals,
         List<ReasonCode> reasonCodes,
         Versions versions,
-        String normalisedText) {
+        String normalisedText,
+        List<EvidenceRef> claimedRestrictedNames) {
 
     /**
      * Validates the components.
@@ -46,15 +49,28 @@ public record ScreeningResult(
         reasonCodes = List.copyOf(distinct);
         Objects.requireNonNull(versions, "versions");
         Objects.requireNonNull(normalisedText, "normalisedText");
+        claimedRestrictedNames = List.copyOf(Objects.requireNonNull(claimedRestrictedNames, "claimedRestrictedNames"));
         if (verdict != Verdict.ALLOW && reasonCodes.isEmpty()) {
             throw new IllegalArgumentException(verdict + " requires at least one reason code");
         }
+    }
+
+    /** A result in which nothing was claimed. */
+    public ScreeningResult(
+            Verdict verdict,
+            double confidence,
+            List<Signal> signals,
+            List<ReasonCode> reasonCodes,
+            Versions versions,
+            String normalisedText) {
+        this(verdict, confidence, signals, reasonCodes, versions, normalisedText, List.of());
     }
 
     @Override
     public String toString() {
         return "ScreeningResult[verdict=" + verdict + ", confidence=" + confidence + ", signals=" + signals
                 + ", reasonCodes=" + reasonCodes + ", versions=" + versions + ", normalisedText=<"
-                + normalisedText.codePointCount(0, normalisedText.length()) + " code points>]";
+                + normalisedText.codePointCount(0, normalisedText.length()) + " code points>, claimedRestrictedNames="
+                + claimedRestrictedNames + "]";
     }
 }
