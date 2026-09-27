@@ -12,9 +12,15 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.QueryTimeoutException;
+import org.springframework.dao.RecoverableDataAccessException;
+import org.springframework.jdbc.CannotGetJdbcConnectionException;
+import org.springframework.transaction.CannotCreateTransactionException;
 
 class DecisionWriterTest {
 
@@ -26,7 +32,7 @@ class DecisionWriterTest {
     private DecisionWriter writer = writer(3, 2);
 
     private DecisionWriter writer(int capacity, int batchSize) {
-        return new DecisionWriter(repository, new DecisionWriterProperties(capacity, batchSize), meters, CLOCK);
+        return new DecisionWriter(repository, Decisions.writerProperties(capacity, batchSize), meters, CLOCK);
     }
 
     @AfterEach
@@ -75,18 +81,95 @@ class DecisionWriterTest {
     }
 
     @Test
-    void aFailedBatchIsDroppedCountedAndTheWriterCarriesOn() {
-        writer.submit(Decisions.blocked("client-a"));
-        writer.submit(Decisions.blocked("client-a"));
-        writer.submit(Decisions.blocked("client-a"));
-        repository.failNext = true;
+    void aBatchTheDatabaseCannotTakeIsRetriedWithBackoffUntilItLands() {
+        DecisionRecord first = Decisions.blocked("client-a");
+        DecisionRecord second = Decisions.blocked("client-a");
+        writer.submit(first);
+        writer.submit(second);
+        repository.unreachableFor.set(3);
 
         assertThat(writer.drainOnce()).isEqualTo(2);
-        assertThat(writer.drainOnce()).isEqualTo(1);
 
-        assertThat(dropped("write_failed")).isEqualTo(2);
-        assertThat(meters.counter("screenwise.decisions.written").count()).isEqualTo(1);
-        assertThat(repository.batches).extracting(List::size).containsExactly(1);
+        assertThat(repository.batches).containsExactly(List.of(first, second));
+        assertThat(repository.insertCalls).hasValue(4);
+        assertThat(meters.counter("screenwise.decisions.write.retries").count()).isEqualTo(3);
+        assertThat(dropped("write_failed")).isZero();
+    }
+
+    @Test
+    void aBatchWithABadRowIsWrittenOneByOneAndOnlyTheBadRowIsDropped() {
+        writer = writer(10, 5);
+        DecisionRecord good = Decisions.blocked("client-a");
+        DecisionRecord bad = Decisions.blocked("client-a");
+        DecisionRecord alsoGood = Decisions.blocked("client-a");
+        writer.submit(good);
+        writer.submit(bad);
+        writer.submit(alsoGood);
+        repository.badRows.add(bad.id());
+
+        assertThat(writer.drainOnce()).isEqualTo(3);
+
+        assertThat(repository.written()).containsExactly(good, alsoGood);
+        assertThat(dropped("write_failed")).isEqualTo(1);
+        assertThat(meters.counter("screenwise.decisions.written").count()).isEqualTo(2);
+        assertThat(writer.awaitWritten(bad.id(), Duration.ZERO)).isEqualTo(DecisionWriter.WriteState.NOT_PENDING);
+    }
+
+    @Test
+    void onlyAnUnreachableDatabaseCountsAsWorthRetrying() {
+        assertThat(DecisionWriter.unreachable(new CannotGetJdbcConnectionException("down")))
+                .isTrue();
+        assertThat(DecisionWriter.unreachable(new QueryTimeoutException("slow")))
+                .isTrue();
+        assertThat(DecisionWriter.unreachable(new RecoverableDataAccessException("reconnect")))
+                .isTrue();
+        assertThat(DecisionWriter.unreachable(new CannotCreateTransactionException("no connection")))
+                .isTrue();
+        assertThat(DecisionWriter.unreachable(new DataIntegrityViolationException("bad row")))
+                .isFalse();
+        assertThat(DecisionWriter.unreachable(new IllegalStateException("bug"))).isFalse();
+    }
+
+    @Test
+    void awaitWrittenReportsTheOutcomeOfAPendingDecision() throws Exception {
+        writer = writer(10, 1);
+        DecisionRecord landed = Decisions.blocked("client-a");
+        DecisionRecord rejected = Decisions.blocked("client-a");
+        writer.submit(landed);
+        writer.submit(rejected);
+        repository.badRows.add(rejected.id());
+
+        assertThat(writer.awaitWritten(landed.id(), Duration.ZERO)).isEqualTo(DecisionWriter.WriteState.STILL_PENDING);
+        var waiting = Executors.newVirtualThreadPerTaskExecutor()
+                .submit(() -> writer.awaitWritten(rejected.id(), Duration.ofSeconds(5)));
+        writer.drainOnce();
+        writer.drainOnce();
+
+        assertThat(waiting.get(5, TimeUnit.SECONDS)).isEqualTo(DecisionWriter.WriteState.DROPPED);
+        assertThat(writer.awaitWritten(landed.id(), Duration.ZERO)).isEqualTo(DecisionWriter.WriteState.NOT_PENDING);
+    }
+
+    @Test
+    void awaitWrittenSeesTheCommitOfTheBackgroundWriter() {
+        writer = writer(10, 2);
+        DecisionRecord decision = Decisions.blocked("client-a");
+        writer.submit(decision);
+        writer.start();
+
+        var state = writer.awaitWritten(decision.id(), Duration.ofSeconds(5));
+
+        assertThat(state).isIn(DecisionWriter.WriteState.WRITTEN, DecisionWriter.WriteState.NOT_PENDING);
+        assertThat(repository.written()).containsExactly(decision);
+    }
+
+    @Test
+    void aReplayOfAPendingIdIsAcceptedButNotQueuedTwice() {
+        DecisionRecord decision = Decisions.blocked("client-a");
+
+        assertThat(writer.submit(decision)).isTrue();
+        assertThat(writer.submit(decision)).isTrue();
+
+        assertThat(depth()).isEqualTo(1);
     }
 
     @Test
@@ -171,14 +254,38 @@ class DecisionWriterTest {
         }
         DecisionRecord rejected = Decisions.blocked("client-a");
         writer.submit(rejected);
-        repository.failNext = true;
+        repository.badRows.add(queued.get(0).id());
 
         writer.drainOnce();
 
         assertThat(writer.pending(rejected.id())).as("queue full").isEmpty();
         assertThat(writer.pending(queued.get(0).id())).as("write failed").isEmpty();
-        assertThat(writer.pending(queued.get(1).id())).as("write failed").isEmpty();
+        assertThat(writer.pending(queued.get(1).id())).as("written").isEmpty();
         assertThat(writer.pending(queued.get(2).id())).as("still queued").isPresent();
+    }
+
+    @Test
+    void stoppingWhileTheDatabaseIsUnreachableGivesUpAtTheDeadlineAndCountsWhatIsLeft() {
+        writer = new DecisionWriter(
+                repository,
+                new DecisionWriterProperties(
+                        10, 2, Duration.ofMillis(5), Duration.ofMillis(20), Duration.ofMillis(200)),
+                meters,
+                CLOCK);
+        writer.start();
+        repository.unreachableFor.set(Integer.MAX_VALUE);
+        for (int i = 0; i < 5; i++) {
+            writer.submit(Decisions.blocked("client-a"));
+        }
+        long started = System.nanoTime();
+
+        writer.stop();
+
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(2));
+        assertThat(writer.isRunning()).isFalse();
+        assertThat(dropped("stopped")).isEqualTo(5);
+        assertThat(repository.written()).isEmpty();
+        assertThat(depth()).isZero();
     }
 
     private double dropped(String reason) {

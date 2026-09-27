@@ -18,7 +18,7 @@ public final class DecisionFixture {
     private final FakeDecisionRepository repository = new FakeDecisionRepository();
     private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private final DecisionWriter writer = new DecisionWriter(
-            repository, new DecisionWriterProperties(100, 100), meters, Clock.fixed(Decisions.AT, ZoneOffset.UTC));
+            repository, Decisions.writerProperties(100, 100), meters, Clock.fixed(Decisions.AT, ZoneOffset.UTC));
     private final DecisionLookup lookup = new DecisionLookup(writer, repository);
 
     public DecisionWriter writer() {

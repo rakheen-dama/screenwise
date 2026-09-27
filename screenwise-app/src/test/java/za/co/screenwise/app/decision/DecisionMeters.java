@@ -11,7 +11,7 @@ public final class DecisionMeters {
     /** Registers this feature's meters on {@code meters}; nothing is started. */
     public static void registerAll(MeterRegistry meters) {
         Clock clock = Clock.systemUTC();
-        new DecisionWriter(new FakeDecisionRepository(), new DecisionWriterProperties(10, 10), meters, clock);
+        new DecisionWriter(new FakeDecisionRepository(), Decisions.writerProperties(10, 10), meters, clock);
         new PartitionMaintenance(new FakeDecisionRepository(), meters, clock);
         new RetentionJob(new RetentionProperties(false, null, 500, null), new FakeRetentionStore(), meters, clock);
     }

@@ -17,7 +17,7 @@ class DecisionLookupTest {
     private final FakeDecisionRepository repository = new FakeDecisionRepository();
     private final DecisionWriter writer = new DecisionWriter(
             repository,
-            new DecisionWriterProperties(10, 10),
+            Decisions.writerProperties(10, 10),
             new SimpleMeterRegistry(),
             Clock.fixed(Decisions.AT, ZoneOffset.UTC));
     private final DecisionLookup lookup = new DecisionLookup(writer, repository);
