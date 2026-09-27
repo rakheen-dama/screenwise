@@ -18,6 +18,8 @@ import za.co.screenwise.core.archfixture.UsesStandardOut;
 import za.co.screenwise.core.archfixture.UsesThirdPartyLibrary;
 import za.co.screenwise.core.archfixture.cycle.a.Ping;
 import za.co.screenwise.core.archfixture.cycle.b.Pong;
+import za.co.screenwise.core.archfixture.stages.match.RestrictedNameByChance;
+import za.co.screenwise.core.archfixture.stages.match.RestrictedNameViaLexicon;
 import za.co.screenwise.core.archfixture.stages.match.ReturnsVerdict;
 import za.co.screenwise.core.archfixture.stages.vocab.UsesPolicy;
 import za.co.screenwise.core.match.LexiconMatch;
@@ -189,6 +191,38 @@ class ArchitectureRulesTest {
     void stagesRuleAcceptsAStageThatEmitsSignals() {
         assertThat(ArchitectureRules.STAGES_NEVER_DEPEND_ON_VERDICTS
                         .evaluate(importOf(LexiconMatch.class))
+                        .hasViolation())
+                .isFalse();
+    }
+
+    @Test
+    void restrictedNamesRuleRejectsANameMatcherThatConsultsTheLexicon() {
+        var rule = ArchitectureRules.restrictedNamesAreDeterministic("za.co.screenwise.core.archfixture.stages");
+        var result = rule.evaluate(importOf(RestrictedNameViaLexicon.class));
+
+        assertThat(result.hasViolation()).isTrue();
+        assertThat(details(result)).contains("za.co.screenwise.core.match.LexiconMatcher");
+    }
+
+    @Test
+    void restrictedNamesRuleRejectsANameMatcherThatUsesRandomness() {
+        var rule = ArchitectureRules.restrictedNamesAreDeterministic("za.co.screenwise.core.archfixture.stages");
+        var result = rule.evaluate(importOf(RestrictedNameByChance.class));
+
+        assertThat(result.hasViolation()).isTrue();
+        assertThat(details(result))
+                .contains("java.util.concurrent.ThreadLocalRandom")
+                .contains("Math.random()");
+    }
+
+    @Test
+    void restrictedNamesRuleAcceptsTheRealNameMatcher() {
+        var classes = new ClassFileImporter()
+                .withImportOption(new ImportOption.DoNotIncludeTests())
+                .importPackages("za.co.screenwise.core.match");
+
+        assertThat(ArchitectureRules.RESTRICTED_NAMES_ARE_DETERMINISTIC
+                        .evaluate(classes)
                         .hasViolation())
                 .isFalse();
     }

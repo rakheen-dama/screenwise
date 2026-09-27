@@ -41,6 +41,22 @@ class ScreeningResultTest {
     }
 
     @Test
+    void keepsACopyOfTheClaimedRestrictedNames() {
+        var claimed = new ArrayList<>(List.of(new EvidenceRef("RN-0001", 0, 7)));
+        var result = new ScreeningResult(Verdict.ALLOW, 1.0, List.of(), List.of(), VERSIONS, NORMALISED, claimed);
+        claimed.clear();
+
+        assertThat(result.claimedRestrictedNames()).containsExactly(new EvidenceRef("RN-0001", 0, 7));
+        assertThatThrownBy(() -> result.claimedRestrictedNames().add(new EvidenceRef("RN-0002")))
+                .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void theShortConstructorClaimsNothing() {
+        assertThat(allow(1.0).claimedRestrictedNames()).isEmpty();
+    }
+
+    @Test
     void toStringLeavesTheNormalisedTextOut() {
         assertThat(allow(1.0).toString()).doesNotContain("zzbrand").contains("16 code points");
     }
@@ -145,6 +161,9 @@ class ScreeningResultTest {
         assertThatNullPointerException()
                 .isThrownBy(() -> new ScreeningResult(Verdict.BLOCK, 1.0, signals, reasons, null, NORMALISED))
                 .withMessageContaining("versions");
+        assertThatNullPointerException()
+                .isThrownBy(() -> new ScreeningResult(Verdict.BLOCK, 1.0, signals, reasons, VERSIONS, NORMALISED, null))
+                .withMessageContaining("claimedRestrictedNames");
     }
 
     @Test

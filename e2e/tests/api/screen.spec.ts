@@ -49,6 +49,17 @@ test.describe("POST /v1/screen", () => {
     expect(r.confidence).toBe(1);
   });
 
+  test("an obfuscated restricted name is blocked and its exception phrase is not (T-023)", async ({ screenText }) => {
+    // RN-0001 is seeded as CONTAINS_WORD with the exception phrase "zzbrand fan club".
+    const obfuscated = await screenText("zzbr4nd supporters");
+    expect(obfuscated.verdict).toBe("BLOCK");
+    expect(obfuscated.reasonCodes).toContain("RESTRICTED_NAME");
+    expect(obfuscated.confidence).toBe(1);
+
+    expect((await screenText("zzbrand fan club")).reasonCodes).not.toContain("RESTRICTED_NAME");
+    expect((await screenText("zzbrandy club")).reasonCodes).not.toContain("RESTRICTED_NAME");
+  });
+
   test("unknown tokens go to REVIEW under the uncertainty rule", async ({ screenText }) => {
     const r = await screenText(FIXTURE.unknown);
     expect(r.verdict).toBe("REVIEW");

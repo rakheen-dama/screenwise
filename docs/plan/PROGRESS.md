@@ -2,6 +2,18 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-27: T-023 Restricted-name matcher
+
+- **Every candidate.** `RestrictedNameMatcher.match` takes all candidates, primary first, like the lexicon matcher. An entry's rule is judged within one candidate: name, qualifier and EXACT's "nothing else" in the same reading. In the flat candidate a name or exception must be the whole input. One match per entry, at its first hit, primary candidate first. The signal now carries the hit's span.
+- **Exceptions** are indexed in primary and run-together form (as allow-phrases are), bind as whole words, and cancel their own entry's hits by original span across candidates. `zzbrand fan club` and `ZZBR4ND Fan Club` pass; `zzbrand fan club and zzbrand` still blocks at the second name.
+- **Claims:** `ScreeningRequest.verifiedOwnerClaims` (old constructors kept) flows into `PolicyInput`; `ScreeningResult.claimedRestrictedNames` carries the skip from `PolicyDecision` (T-025 already had rule 1). The app sends no claims until T-033.
+- **Determinism:** ArchUnit `RESTRICTED_NAMES_ARE_DETERMINISTIC` keeps `RestrictedName*` off `Lexicon*`, `MatchMode`, `*Fuzzy*`, any random source and `LEXICON_FUZZY`; two fixtures prove it fails. T-022's task file names the contract.
+- **Decision:** marked names are indexed in primary form only for now (design 08); the mark-stripped reading is a proposed follow-up sharing T-047's mechanism.
+- **Golden set** (scratch run, not committed): identical outcomes on main and the branch; the 14 restricted items pass on both.
+- **Verify:** passed. e2e: 50 passed (new T-023 spec in `screen.spec.ts`).
+- **Reviews:** `code-reviewer` APPROVE; should-fixes taken (EXACT through a derived candidate pinned, follow-ups written, T-022 contract, criteria ticked) with the early-return nit and the design-08 logging note. `security-reviewer` APPROVE; its three nits are follow-ups for T-033 and T-034.
+- **Follow-ups** in the task file: store and show the skip, claim validation and profile binding (T-033), claims in the cache key (T-034), marked names, the qualifier-in-flat gap for a human.
+
 ## 2026-09-27: T-024 Tokeniser and benign-vocabulary coverage
 
 - **Two segmentations in `Words`.** The matchers keep their boundaries (letters, digits, marks), so `zzbadword's`, `zzbadword-club` and `zzbadword🔥` stay whole-word hits; a test pins it. Coverage counts **tokens**: words joined by a single apostrophe or hyphen (`'` `’` `-` `‐` `–`), each emoji a token, a regional-indicator pair one token.

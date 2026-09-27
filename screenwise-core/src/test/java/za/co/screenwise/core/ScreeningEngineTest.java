@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
@@ -42,6 +43,10 @@ class ScreeningEngineTest {
 
     private static ScreeningRequest request(String text) {
         return new ScreeningRequest(text, TextType.GROUP_NAME, "default");
+    }
+
+    private static ScreeningRequest claiming(String text, String... ids) {
+        return new ScreeningRequest(text, TextType.GROUP_NAME, Optional.empty(), "owners", Set.of(ids));
     }
 
     private static BenignVocabulary vocabulary(String... tokens) {
@@ -96,12 +101,57 @@ class ScreeningEngineTest {
     }
 
     @Test
-    void restrictedNamesAreMatchedOnThePrimaryCandidateOnly() {
+    void restrictedNamesAreMatchedOnEveryCandidateAndExceptionsCancelThem() {
         EngineSnapshot snapshot = ExampleData.snapshot(1);
 
-        assertThat(snapshot.screen(request("zzbrand")).reasonCodes()).containsExactly(ReasonCode.RESTRICTED_NAME);
-        // SKELETON: completed by T-023, which runs restricted names on every candidate.
-        assertThat(snapshot.screen(request("zzbr4nd")).reasonCodes()).doesNotContain(ReasonCode.RESTRICTED_NAME);
+        ScreeningResult obfuscated = snapshot.screen(request("zzbr4nd supporters"));
+        assertThat(obfuscated.verdict()).isEqualTo(Verdict.BLOCK);
+        assertThat(obfuscated.reasonCodes()).containsExactly(ReasonCode.RESTRICTED_NAME);
+        assertThat(obfuscated.confidence()).isEqualTo(1.0);
+        assertThat(snapshot.screen(request("zzbrand fan club")).reasonCodes())
+                .doesNotContain(ReasonCode.RESTRICTED_NAME);
+        assertThat(snapshot.screen(request("zzbrandy club")).reasonCodes()).doesNotContain(ReasonCode.RESTRICTED_NAME);
+    }
+
+    @Test
+    void aVerifiedOwnerClaimSkipsOnlyTheNamedEntryAndKeepsItsSignal() {
+        PolicyProfile base = PolicyProfile.defaultProfile();
+        PolicyProfile owners =
+                new PolicyProfile("owners", 1, base.rules(), base.uncertainty(), Set.of("RN-0001", "RN-0002"));
+        EngineSnapshot snapshot =
+                ExampleData.snapshotBuilder(1).profiles(List.of(owners)).build();
+        Signal brand = new Signal(
+                SignalSource.RESTRICTED_NAME,
+                Category.RESTRICTED_NAME,
+                Severity.SEVERE,
+                1.0,
+                new EvidenceRef("RN-0001", 0, 7));
+
+        ScreeningResult skipped = snapshot.screen(claiming("zzbrand", "RN-0001"));
+        assertThat(skipped.reasonCodes()).doesNotContain(ReasonCode.RESTRICTED_NAME);
+        assertThat(skipped.signals()).contains(brand);
+        assertThat(skipped.claimedRestrictedNames()).containsExactly(brand.evidence());
+
+        ScreeningResult other = snapshot.screen(claiming("zzbrand zzagency official", "RN-0001"));
+        assertThat(other.verdict()).isEqualTo(Verdict.BLOCK);
+        assertThat(other.reasonCodes()).contains(ReasonCode.RESTRICTED_NAME);
+        assertThat(other.signals()).contains(brand);
+        assertThat(other.claimedRestrictedNames()).containsExactly(brand.evidence());
+
+        ScreeningResult unclaimed = snapshot.screen(new ScreeningRequest("zzbrand", TextType.GROUP_NAME, "owners"));
+        assertThat(unclaimed.reasonCodes()).contains(ReasonCode.RESTRICTED_NAME);
+        assertThat(unclaimed.claimedRestrictedNames()).isEmpty();
+    }
+
+    @Test
+    void aClaimTheProfileDoesNotPermitStillBlocks() {
+        ScreeningResult result = ExampleData.snapshot(1)
+                .screen(new ScreeningRequest(
+                        "zzbrand", TextType.GROUP_NAME, Optional.empty(), "default", Set.of("RN-0001")));
+
+        assertThat(result.verdict()).isEqualTo(Verdict.BLOCK);
+        assertThat(result.reasonCodes()).contains(ReasonCode.RESTRICTED_NAME);
+        assertThat(result.claimedRestrictedNames()).isEmpty();
     }
 
     @Test

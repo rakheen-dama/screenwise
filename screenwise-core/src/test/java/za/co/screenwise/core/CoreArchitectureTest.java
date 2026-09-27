@@ -21,6 +21,9 @@ class CoreArchitectureTest {
     static final ArchRule stagesNeverDependOnVerdicts = ArchitectureRules.STAGES_NEVER_DEPEND_ON_VERDICTS;
 
     @ArchTest
+    static final ArchRule restrictedNamesAreDeterministic = ArchitectureRules.RESTRICTED_NAMES_ARE_DETERMINISTIC;
+
+    @ArchTest
     static final ArchRule noFileSystem = ArchitectureRules.NO_FILE_SYSTEM;
 
     @ArchTest

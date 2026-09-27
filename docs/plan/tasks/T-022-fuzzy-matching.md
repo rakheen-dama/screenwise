@@ -28,7 +28,7 @@ Catch near-miss spellings of the worst terms without drowning innocent words in 
 
 ## Out of scope
 
-- Fuzzy matching of restricted names (never; ADR-level rule) and of LOW or MEDIUM entries.
+- Fuzzy matching of restricted names (never; ADR-level rule) and of LOW or MEDIUM entries. The rule `RESTRICTED_NAMES_ARE_DETERMINISTIC` (T-023) keeps the name path off any type named `Lexicon*`, `MatchMode` or `*Fuzzy*`: put fuzzy code in such a type, never in the shared `AhoCorasick`, `Patterns` or `Words`, or the rule stops proving anything.
 
 ## Acceptance criteria
 

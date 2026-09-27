@@ -13,7 +13,9 @@ import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.library.GeneralCodingRules;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.NullMarked;
+import za.co.screenwise.core.engine.SignalSource;
 
 /** The rules core is held to, kept apart from the test that applies them so fixtures can prove each one fails. */
 final class ArchitectureRules {
@@ -102,6 +104,28 @@ final class ArchitectureRules {
                 .dependOnClassesThat()
                 .resideInAPackage("za.co.screenwise.core.policy..")
                 .because("ADR 0002: stages emit signals and evidence; only the policy package decides a verdict");
+    }
+
+    // Design section 9: restricted names are matched deterministically, never fuzzily and never by score. The
+    // lexicon's machinery is where fuzzy matching lives (T-022), so the name path may not touch it or any source
+    // of randomness. The root is a parameter so the fixture test can point the rule at archfixture.stages.
+    static final ArchRule RESTRICTED_NAMES_ARE_DETERMINISTIC = restrictedNamesAreDeterministic("za.co.screenwise.core");
+
+    static ArchRule restrictedNamesAreDeterministic(String root) {
+        return noClasses()
+                .that()
+                .haveNameMatching(Pattern.quote(root + ".match.RestrictedName") + ".*")
+                .should()
+                .dependOnClassesThat()
+                .haveNameMatching("za\\.co\\.screenwise\\.core\\..*\\.(Lexicon|MatchMode|.*Fuzzy).*")
+                .orShould()
+                .dependOnClassesThat()
+                .haveNameMatching("java\\.util\\.(random\\..*|.*Random)|java\\.security\\.SecureRandom")
+                .orShould()
+                .callMethod(Math.class, "random")
+                .orShould()
+                .accessField(SignalSource.class, "LEXICON_FUZZY")
+                .because("design section 9: restricted names are deterministic and never fuzzy or scored");
     }
 
     static final ArchRule NO_STANDARD_STREAMS = GeneralCodingRules.NO_CLASSES_SHOULD_ACCESS_STANDARD_STREAMS;

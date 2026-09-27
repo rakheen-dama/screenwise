@@ -89,7 +89,7 @@ public record EngineSnapshot(
 
         // SKELETON: completed by T-026 (aggregation across candidates and sources; identical signals collapse)
         Set<Signal> signals = new LinkedHashSet<>();
-        for (RestrictedNameMatch match : restrictedNames.match(primary)) {
+        for (RestrictedNameMatch match : restrictedNames.match(candidates)) {
             signals.add(match.toSignal());
         }
         for (LexiconMatch match : lexicon.match(candidates)) {
@@ -100,13 +100,14 @@ public record EngineSnapshot(
         List<Signal> found = new ArrayList<>(signals);
 
         Coverage coverage = vocabulary.coverage(primary);
-        PolicyDecision decision = profile.decide(new PolicyInput(found, coverage));
+        PolicyDecision decision = profile.decide(new PolicyInput(found, coverage, request.verifiedOwnerClaims()));
         return new ScreeningResult(
                 decision.verdict(),
                 decision.confidence(),
                 found,
                 decision.reasonCodes(),
                 new Versions(lexiconVersion, model.version(), profile.version()),
-                primary.text());
+                primary.text(),
+                decision.claimedRestrictedNames());
     }
 }
