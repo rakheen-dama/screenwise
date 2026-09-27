@@ -45,9 +45,17 @@ public final class BenignVocabularyLoader {
 
     /** Candidate files may hold multi-word phrases, which reviewers split before they move them. */
     static ParseResult<BenignVocabulary> parse(String source, Reader in, Origin origin) throws IOException {
+        return parse(source, in, origin, new LinkedHashMap<>());
+    }
+
+    /**
+     * As {@link #parse(String, Reader, Origin)}, filling {@code tokens} with each accepted token and
+     * its line, in file order, even when the file has problems.
+     */
+    static ParseResult<BenignVocabulary> parse(String source, Reader in, Origin origin, Map<String, Integer> tokens)
+            throws IOException {
         Problems problems = new Problems(source);
         Map<String, String> header = new HashMap<>();
-        Map<String, Integer> tokens = new LinkedHashMap<>();
         BufferedReader lines = new BufferedReader(in);
         boolean inHeader = true;
         int tokenLines = 0;
