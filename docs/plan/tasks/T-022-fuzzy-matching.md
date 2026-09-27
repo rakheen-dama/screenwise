@@ -2,7 +2,7 @@
 id: T-022
 title: Bounded fuzzy matching for severe terms
 phase: 1
-status: todo
+status: in_progress
 owner: agent
 model: fable
 depends_on: [T-021]
