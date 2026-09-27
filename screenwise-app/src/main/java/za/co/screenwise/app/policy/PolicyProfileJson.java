@@ -63,6 +63,9 @@ public final class PolicyProfileJson {
     }
 
     private static PolicyProfile read(String name, long version, String rules) {
+        if (name.isBlank()) {
+            throw new IllegalArgumentException("name must not be blank");
+        }
         JsonNode root;
         try {
             root = JSON.readTree(rules);

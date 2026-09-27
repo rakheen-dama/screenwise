@@ -45,11 +45,12 @@ Note: `sqlWrite` (a write-capable `e2e/tests/fixtures.ts` helper) is created by 
 Parser lives in the app: Jackson is test-scope in core, and the app already has Jackson 3, so no new core dependency or ADR.
 
 - **JSON form** (`rules` column; name and version stay columns): `{"thresholds": {CATEGORY: {SEVERITY: {"review": r, "block": b}}}, "uncertainty": {"minimumCoverage": c, "modelConfidence": m}, "verifiedOwners": [ids]}`. Every field is required, unknown fields are rejected, numbers must be JSON numbers.
-- **`app.policy.PolicyProfileJson`** (new feature package): `parse(name, version, json)` walks the Jackson tree by hand, so every failure names the field path (`thresholds.PROFANITY.LOW.review`) and never a value; the core constructors' own checks (ordering, completeness, ranges) are wrapped with the path. It throws `InvalidPolicyProfileException`, and `JdbcSnapshotSource` turns that into `SnapshotLoadException` naming `policy_profile <name> version <n>`.
+- **`app.policy.PolicyProfileJson`** (new feature package): `parse(name, version, json)` walks the Jackson tree by hand, so every failure names the field path (`thresholds.PROFANITY.LOW.review`) and never a value; the core constructors' own checks (ordering, completeness, ranges) are wrapped with the path. It throws `IllegalArgumentException` whose message starts `policy_profile <name> version <n>:`, and `SnapshotRows.policyProfile` turns that into `SnapshotLoadException`.
 - **Migration** `V202609271100__policy_profiles_as_data.sql`:
   - a CHECK constraint on `status` (mirrors `EntryStatus`, added to `EnumCheckConstraintTest`) and on `version >= 1`
   - a partial unique index so a name has at most one ACTIVE version
-  - a trigger that rejects UPDATE of `name`, `version` or `rules`, so a version always means one set of rules (only `status` changes)
+  - triggers that reject UPDATE of `name`, `version` or `rules`, DELETE of anything but a DRAFT, and TRUNCATE, so a version always means one set of rules (only `status` changes); added after the security review
+  - an audit trigger writing `audit_log` for every insert, status change and delete, and a CHECK on names; added after the security review
   - a statement-level `NOTIFY screenwise_versions` on insert, update and delete
   - seeds `default`, `strict` and `lenient` at version 1, ACTIVE
 - **Snapshot source**:

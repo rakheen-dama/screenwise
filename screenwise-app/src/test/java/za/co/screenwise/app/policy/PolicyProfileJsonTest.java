@@ -211,6 +211,6 @@ class PolicyProfileJsonTest {
     @Test
     void aBlankNameFailsNamingTheRow() {
         assertThatThrownBy(() -> PolicyProfileJson.parse(" ", 1, defaultJson().toString()))
-                .hasMessage("policy_profile   version 1: rules: name must not be blank");
+                .hasMessage("policy_profile   version 1: name must not be blank");
     }
 }

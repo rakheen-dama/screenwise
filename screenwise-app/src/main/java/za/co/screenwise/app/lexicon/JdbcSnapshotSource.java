@@ -77,6 +77,8 @@ class JdbcSnapshotSource implements SnapshotSource {
 
     @Override
     public SnapshotVersion currentVersion() {
+        // Two autocommit reads, not one snapshot: a change landing between them makes this check see a
+        // mix, which at worst triggers a load that reads both consistently, or leaves it to the next check.
         Map<String, Long> policies = new HashMap<>();
         jdbc.sql(POLICY_VERSIONS).query(rs -> {
             policies.put(rs.getString("name"), rs.getLong("version"));
