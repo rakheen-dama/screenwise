@@ -2,7 +2,7 @@
 id: T-021
 title: "Lexicon matcher: match modes, allow-phrases and evidence spans"
 phase: 1
-status: in_progress
+status: done
 owner: agent
 model: fable
 depends_on: [T-020]
@@ -32,13 +32,13 @@ Find lexicon terms in every normalised candidate in one pass, honour each entry'
 
 ## Acceptance criteria
 
-- [ ] Each match mode has positive and negative tests: the innocent-substring trap (`zzbadwordville` must not hit a WHOLE_WORD entry), a STEM entry found inside a synthetic agglutinated form, ANYWHERE inside a longer word, PREFIX only at a word start.
-- [ ] Allow-phrase tests: cancels inside the phrase, does not cancel a second occurrence outside it, cancels only its own entry.
-- [ ] The same hit found through several candidates yields one signal; two occurrences yield two spans in evidence and one signal per span.
-- [ ] `e2e/tests/api/screen.spec.ts`: the seeded ANYWHERE SEVERE term (`LEX-zz-0002`) inside a longer word is BLOCK with `LEXICON_SEVERE`; `zzbadword lime` (the seeded allow-phrase) is not BLOCK.
-- [ ] Building 50,000 synthetic entries and matching 100 code points meet the budget; numbers in the PR.
-- [ ] Thread-safety test: many threads match against one automaton while another swaps snapshots.
-- [ ] Every `SKELETON` marker naming T-021 is removed; `./scripts/verify.sh` passes.
+- [x] Each match mode has positive and negative tests: the innocent-substring trap (`zzbadwordville` must not hit a WHOLE_WORD entry), a STEM entry found inside a synthetic agglutinated form, ANYWHERE inside a longer word, PREFIX only at a word start.
+- [x] Allow-phrase tests: cancels inside the phrase, does not cancel a second occurrence outside it, cancels only its own entry.
+- [x] The same hit found through several candidates yields one signal; two occurrences yield two spans in evidence and one signal per span.
+- [x] `e2e/tests/api/screen.spec.ts`: the seeded ANYWHERE SEVERE term (`LEX-zz-0002`) inside a longer word is BLOCK with `LEXICON_SEVERE`; `zzbadword lime` (the seeded allow-phrase) is not BLOCK.
+- [x] Building 50,000 synthetic entries and matching 100 code points meet the budget; numbers in the PR.
+- [x] Thread-safety test: many threads match against one automaton while another swaps snapshots.
+- [x] Every `SKELETON` marker naming T-021 is removed; `./scripts/verify.sh` passes.
 
 ## Plan
 
@@ -77,3 +77,11 @@ A term's code points are all word code points, so on any one candidate STEM and 
 **Risks.** The flat-candidate rule may miss a STEM root spaced across words inside a longer name. That is the price of not blocking innocent names, and the golden set will show whether it matters. PREFIX's loop is O(word length) per hit, and hits are rare. The allow-phrase semantics are a product call; they are documented in section 5.2 and in `data/lexicon/README.md`.
 
 ## Follow-ups
+
+Proposed tasks, not started:
+
+- **Diacritic-insensitive terms (proposed task, from the code review).** Terms, variants and phrases are indexed in their primary form only, which keeps marks. Input marks are stripped only in a derived candidate, so a term curated with a mark never matches the same word typed without it. This predates T-021 (T-010). Index each spelling's diacritic-stripped reading too (as `Patterns.flat` does for phrases), or have validation require the stripped variant. This matters for Tshivenda, Sepedi and Afrikaans entries.
+- **Partly joined multi-word phrases, and multi-word terms run together (5.2 states the gap).** A phrase of three or more words joined in only some places inside a longer name is not recognised. An ANYWHERE term written with a space does not get a run-together form. Both could index the spelling's separator readings through the normaliser.
+- **Deep review must not send entry ids (security review).** `DeepReviewRequest` carries the whole `StoredDecision`, now spans included. When a real provider replaces the fake one, send category, severity and span, not lexicon ids, or record in section 6 that the disclosure is accepted. Belongs to the task that adds the real provider.
+- **For T-022:** fuzzy hits must score below `DERIVED_SCORE` (exact, then derived exact, then fuzzy). The phrase spans computed in `LexiconMatcher.match` are the place to suppress fuzzy hits inside allow-phrases.
+- **For T-026 and H-005:** tune `DERIVED_SCORE` on the golden set. A scratch run of the curated set gave 8 mismatches on the branch against 17 on main, with no new ones. The remaining 8 are REVIEW-versus-BLOCK tuning plus two unexpected categories, by id: GS-AF-0007, GS-AF-0011, GS-EN-0014, GS-EN-0015, GS-ZU-0010, GS-ZU-0011, GS-ZU-0013, GS-ZU-0014.
