@@ -2,7 +2,7 @@
 id: T-047
 title: "Lexicon spellings in their derived readings: marks and run-together multi-word terms"
 phase: 1
-status: todo
+status: in_progress
 owner: agent
 model: opus
 depends_on: [T-021]
