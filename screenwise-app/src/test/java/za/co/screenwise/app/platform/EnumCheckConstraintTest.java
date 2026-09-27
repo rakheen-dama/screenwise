@@ -52,6 +52,7 @@ class EnumCheckConstraintTest {
             entry("restricted_name_match_rule", names(RestrictedMatchRule.class)),
             entry("restricted_name_status", names(EntryStatus.class)),
             entry("benign_vocab_kind", names(VocabularyKind.class)),
+            entry("policy_profile_status", names(EntryStatus.class)),
             entry("decision_text_type", names(TextType.class)),
             entry("decision_verdict", names(Verdict.class)),
             entry("decision_signal_source", names(SignalSource.class)),
