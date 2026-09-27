@@ -23,11 +23,21 @@ spring:
       # connection per batch, the health checks (db-extensions, readiness) one, the console and
       # decision lookups a few, and a snapshot reload one repeatable-read transaction. The version
       # listener is not in this number: it connects outside the pool (SnapshotRefresh), because a
-      # pooled connection held for life would escape max-lifetime and wait connection-timeout
-      # (30 s by default; T-034 decides it for the writer) on every reconnect. Logged at start-up
-      # by PoolSizeLogger. Because the listener is outside Hikari, connection options such as
-      # sslmode go in the JDBC URL, not in data-source-properties, so that both see them.
+      # pooled connection held for life would escape max-lifetime and wait connection-timeout on
+      # every reconnect. Logged at start-up by PoolSizeLogger. Because the listener is outside
+      # Hikari, connection options such as sslmode go in the JDBC URL, not in data-source-properties,
+      # so that both see them.
       maximum-pool-size: 10
+      # A database that stops answering must fail a call, not hang it (ADR 0011): a lookup answers
+      # 503 and the writer retries. Waiting for a connection, and checking an idle one, are bounded
+      # in seconds; so is a query on a connection that goes silent (pgjdbc's socketTimeout, in
+      # seconds, pool only: the version listener waits on its socket by design). 15 s is far above
+      # any statement the app runs (a snapshot load, a 500-row retention batch, a migration today);
+      # a migration that needs longer must say so.
+      connection-timeout: 3000
+      validation-timeout: 2000
+      data-source-properties:
+        socketTimeout: 15
 
 server:
   shutdown: graceful
@@ -102,14 +112,25 @@ screenwise:
   # profile sets "fake"; the Anthropic provider arrives in Phase 2.
   # deep-review.provider:
   decisions:
-    # Decisions held in memory awaiting a write; beyond this new ones are dropped and counted
-    # (screenwise.decisions.dropped). Durability is decided in T-034.
+    # Decisions held in memory awaiting a write (ADR 0011): about 17 minutes of a database outage at
+    # 10 requests a second. Beyond it, /v1/screen answers 503 rather than answer without a record
+    # (screenwise.decisions.dropped, reason queue_full). What is queued is lost if the process dies.
     queue-capacity: 10000
     # Most decisions inserted in one transaction.
     batch-size: 200
+    # A batch the database could not take is retried, waiting from retry-initial doubling to retry-max.
+    retry-initial: 100ms
+    retry-max: 30s
+    # Stopping writes what is queued for at most this long, inside Spring's 30 s shutdown phase.
+    stop-timeout: 20s
     # When the next month's decision partition is created (cron, UTC). Start-up does it too, and next
     # month always exists, so a daily run leaves about a month to notice screenwise.partitions.failures.
     partition-schedule: "0 17 0 * * *"
+  # Engine results by original text, profile, owner claims and versions (design section 5.5). A hit
+  # still records a new decision. Short-lived, because every key holds screened text.
+  result-cache:
+    maximum-size: 10000
+    expire-after-write: 10m
   retention:
     # Replaces decision.original_text with a salted hash once a decision is older than `period`
     # (design section 14); verdicts, signals and normalised_text are kept. Off until the information
