@@ -32,12 +32,12 @@ Measure how much of the input the system recognises as benign, so the policy lay
 
 ## Acceptance criteria
 
-- [ ] Coverage is 1.0 for an all-known input, 0.0 for all-unknown and for no words, and correct for mixes; apostrophe, hyphen, digit and emoji tokens are tested; unknown count and longest-unknown length are tested.
-- [ ] Matcher tests (T-010, T-021, T-023 where merged) still pass with the new boundaries.
-- [ ] Memory for 2 million synthetic tokens is measured and reported in the PR.
-- [ ] Lookup does not allocate per token on the hot path, shown by an allocation-counting test or profiling output in the PR.
-- [ ] The cross-dataset rule reports a synthetic token that is also a lexicon term, naming line and entry id only.
-- [ ] Every `SKELETON` marker naming T-024 is removed; `./scripts/verify.sh` and `./scripts/e2e.sh` pass (coverage changes can move existing e2e cases between ALLOW and REVIEW).
+- [x] Coverage is 1.0 for an all-known input, 0.0 for all-unknown and for no words, and correct for mixes; apostrophe, hyphen, digit and emoji tokens are tested; unknown count and longest-unknown length are tested.
+- [x] Matcher tests (T-010, T-021, T-023 where merged) still pass with the new boundaries.
+- [x] Memory for 2 million synthetic tokens is measured and reported in the PR.
+- [x] Lookup does not allocate per token on the hot path, shown by an allocation-counting test or profiling output in the PR.
+- [x] The cross-dataset rule reports a synthetic token that is also a lexicon term, naming line and entry id only.
+- [x] Every `SKELETON` marker naming T-024 is removed; `./scripts/verify.sh` and `./scripts/e2e.sh` pass (coverage changes can move existing e2e cases between ALLOW and REVIEW).
 
 ## Plan
 
@@ -61,4 +61,13 @@ Measure how much of the input the system recognises as benign, so the policy lay
 
 **Risks.** Coverage denominators change (`riverbank-runners` was two words, now one token; emoji now count), which can move golden-set or e2e cases between ALLOW and REVIEW. Build time for 2 million tokens goes through the full normaliser; measured, and left alone if it stays off the hot path within seconds.
 
+**Results.** 2 million synthetic tokens (8.1 letters on average): the index holds 32 MB, a `HashSet<String>` 180 MB, sorted 64-bit hashes 17 MB (rejected: probabilistic). Covering a 100 code point name takes about 0.9 µs; the build takes about 2.4 s. A `coverage` call allocates 56 bytes for one token and for forty (with a `substring` per token the test measured 104 and 1,976 and failed). The 96 curated golden items get the same verdicts as on `main` (scratch run, not committed). The real `data/` has 36 cross-dataset findings, none between a curated vocabulary token and a curated lexicon term: 35 are candidate-file tokens, and one is a curated staples token equal to candidate PB-af-0134.
+
 ## Follow-ups
+
+Proposed, none started:
+
+1. **T-031 follow-up 2 is unblocked.** Print `DataSetValidator.findings()` in the importer's report (count, then file, line and id). Not done here to keep the app out of this task.
+2. **Stop words and benign emoji in the vocabulary.** They get no built-in rule and are unknown until listed. `staples-groups.txt` (human-owned) or T-044's word lists should carry `and`, `the`, `of`, `van`, `se`, `na` and so on, and a short list of benign emoji. This is the lever T-045's note pointed at.
+3. **A primary-only path for building indexes.** `VocabularyIndex.build` (like the matchers) normalises each token into every candidate and keeps the first. A `Normaliser.primary(String)` would cut the 2.4 s build for 2 million tokens. Only worth it if reload time matters (T-043).
+4. **Findings for H-002 and H-004 reviewers.** Curated `staples-groups.txt` line 147 equals the spelling of candidate entry PB-af-0134. Decide which side is right before the candidate is promoted.
