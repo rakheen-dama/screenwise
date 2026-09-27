@@ -15,6 +15,7 @@ import org.springframework.jdbc.CannotGetJdbcConnectionException;
 import org.springframework.mock.http.MockHttpInputMessage;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.UnexpectedRollbackException;
 import org.springframework.web.context.request.ServletWebRequest;
 
 class ProblemDetailsAdviceTest {
@@ -73,6 +74,13 @@ class ProblemDetailsAdviceTest {
                 advice.transaction(new CannotCreateTransactionException("no connection"));
 
         assertThat(answer.getStatusCode().value()).isEqualTo(503);
+    }
+
+    @Test
+    void aTransactionFailureThatIsNotAnOutageIs500() {
+        ResponseEntity<ProblemDetail> answer = advice.transaction(new UnexpectedRollbackException("rolled back"));
+
+        assertThat(answer.getStatusCode().value()).isEqualTo(500);
     }
 
     @Test

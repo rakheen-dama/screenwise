@@ -120,8 +120,13 @@ public class ScreeningService {
         }
         Optional<Locale> localeHint = localeHint(body.localeHint());
         String clientRef = body.clientRef();
-        if (clientRef != null && clientRef.codePointCount(0, clientRef.length()) > CLIENT_REF_MAX_LENGTH) {
-            throw ApiProblem.badRequest("clientRef must be at most " + CLIENT_REF_MAX_LENGTH + " characters.");
+        if (clientRef != null) {
+            if (clientRef.codePointCount(0, clientRef.length()) > CLIENT_REF_MAX_LENGTH) {
+                throw ApiProblem.badRequest("clientRef must be at most " + CLIENT_REF_MAX_LENGTH + " characters.");
+            }
+            // Stored with the decision: a character the database refuses would leave an answered
+            // decision without a record (ADR 0011).
+            requirePrintable(clientRef, "clientRef");
         }
         return new ScreeningRequest(text, textType, localeHint, profile);
     }
@@ -152,19 +157,22 @@ public class ScreeningService {
         if (text.codePointCount(0, text.length()) > max) {
             throw ApiProblem.badRequest("text must be at most " + max + " code points for " + textType + ".");
         }
-        for (int i = 0; i < text.length(); ) {
-            int codePoint = text.codePointAt(i);
-            // Control characters mean nothing in a name and are not normalised away; a lone
-            // surrogate is not text at all.
+        requirePrintable(text, "text");
+        return text;
+    }
+
+    /** Refuses control characters, which mean nothing in a name or a reference, and lone surrogates. */
+    private static void requirePrintable(String value, String field) {
+        for (int i = 0; i < value.length(); ) {
+            int codePoint = value.codePointAt(i);
             if (Character.getType(codePoint) == Character.CONTROL) {
-                throw ApiProblem.badRequest("text must not contain control characters.");
+                throw ApiProblem.badRequest(field + " must not contain control characters.");
             }
             if (Character.getType(codePoint) == Character.SURROGATE) {
-                throw ApiProblem.badRequest("text must not contain unpaired surrogates.");
+                throw ApiProblem.badRequest(field + " must not contain unpaired surrogates.");
             }
             i += Character.charCount(codePoint);
         }
-        return text;
     }
 
     /** Whitespace, including the no-break spaces {@link String#isBlank()} does not count. */

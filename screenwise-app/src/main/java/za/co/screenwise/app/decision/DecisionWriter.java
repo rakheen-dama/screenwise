@@ -124,17 +124,22 @@ public final class DecisionWriter implements SmartLifecycle {
             droppedStopped.increment();
             return false;
         }
-        Pending entry = new Pending(decision, new CompletableFuture<>());
-        if (pending.putIfAbsent(decision.id(), entry) != null) {
-            return true;
+        Pending entry = new Pending(decision, new CompletableFuture<>(), new CompletableFuture<>());
+        Pending earlier = pending.putIfAbsent(decision.id(), entry);
+        if (earlier != null) {
+            // The earlier submit may still be offering to the queue; its answer is this one's. It
+            // completes within that submit's non-blocking offer, so this never waits long.
+            return earlier.accepted().join();
         }
-        if (!queue.offer(new Queued(entry, meterClock.monotonicTime()))) {
-            pending.remove(decision.id());
+        boolean accepted = queue.offer(new Queued(entry, meterClock.monotonicTime()));
+        if (!accepted) {
+            pending.remove(decision.id(), entry);
+            entry.done().complete(WriteState.DROPPED);
             // Counted, not logged: under overload a log line per refusal would flood the log.
             droppedFull.increment();
-            return false;
         }
-        return true;
+        entry.accepted().complete(accepted);
+        return accepted;
     }
 
     /** The decision with this id if it is queued or being written, whatever client it belongs to. */
@@ -199,6 +204,11 @@ public final class DecisionWriter implements SmartLifecycle {
     private boolean insertRetrying(List<Queued> batch) {
         Backoff backoff = null;
         while (true) {
+            if (pastStopDeadline()) {
+                // Another attempt against a database that is away could block for the socket timeout.
+                drop(batch, droppedStopped);
+                return true;
+            }
             try {
                 repository.insert(batch.stream().map(Queued::decision).toList());
                 succeeded(batch);
@@ -236,7 +246,7 @@ public final class DecisionWriter implements SmartLifecycle {
         long until = System.nanoTime() + delay.toNanos();
         try {
             for (long left = delay.toNanos(); left > 0; left = until - System.nanoTime()) {
-                if (stopped && System.nanoTime() >= stopDeadlineNanos) {
+                if (pastStopDeadline()) {
                     return false;
                 }
                 Thread.sleep(Duration.ofNanos(Math.min(left, POLL.toNanos())));
@@ -246,6 +256,10 @@ public final class DecisionWriter implements SmartLifecycle {
             Thread.currentThread().interrupt();
             return false;
         }
+    }
+
+    private boolean pastStopDeadline() {
+        return stopped && System.nanoTime() - stopDeadlineNanos >= 0;
     }
 
     private void succeeded(List<Queued> batch) {
@@ -337,7 +351,12 @@ public final class DecisionWriter implements SmartLifecycle {
         return PHASE;
     }
 
-    private record Pending(DecisionRecord decision, CompletableFuture<WriteState> done) {}
+    /**
+     * A submitted decision: {@code accepted} says whether it made the queue, {@code done} how its
+     * write ended.
+     */
+    private record Pending(
+            DecisionRecord decision, CompletableFuture<WriteState> done, CompletableFuture<Boolean> accepted) {}
 
     private record Queued(Pending entry, long submittedNanos) {
         DecisionRecord decision() {

@@ -112,8 +112,10 @@ class JdbcDecisionRepository implements DecisionRepository {
             if (!referenced.isEmpty()) {
                 int[] counts = batch.batchUpdate(INSERT_DECISION_IF_ABSENT, rows(referenced));
                 for (int i = 0; i < counts.length; i++) {
-                    // SUCCESS_NO_INFO counts as inserted: a signal that then has no decision fails
-                    // the batch, and the writer's one-by-one retry finds the row and skips it.
+                    // pgjdbc reports the real count for each INSERT ... SELECT (it rewrites only
+                    // VALUES batches, and reWriteBatchedInserts is off), so 0 means skipped. Were a
+                    // driver to answer SUCCESS_NO_INFO (-2), the signals of a skipped decision would
+                    // fail their foreign key, and the writer's one-by-one retry would skip it cleanly.
                     if (counts[i] != 0) {
                         inserted.add(referenced.get(i));
                     }

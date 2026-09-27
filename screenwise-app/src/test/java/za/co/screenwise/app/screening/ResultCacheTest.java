@@ -15,6 +15,7 @@ import za.co.screenwise.core.engine.ScreeningResult;
 import za.co.screenwise.core.engine.Signal;
 import za.co.screenwise.core.engine.TextType;
 import za.co.screenwise.core.normalise.NormalisedText;
+import za.co.screenwise.core.policy.PolicyProfile;
 
 class ResultCacheTest {
 
@@ -28,19 +29,23 @@ class ResultCacheTest {
     /** A snapshot whose model records every text the engine screens, so a cache hit is visible. */
     private EngineSnapshot snapshot(long lexiconVersion, String modelVersion) {
         return new SnapshotBuilder(lexiconVersion)
-                .model(new ModelScorer() {
-                    @Override
-                    public String version() {
-                        return modelVersion;
-                    }
-
-                    @Override
-                    public List<Signal> score(List<NormalisedText> candidates) {
-                        screened.add(candidates.getFirst().text());
-                        return List.of();
-                    }
-                })
+                .model(recordingModel(modelVersion))
                 .build();
+    }
+
+    private ModelScorer recordingModel(String modelVersion) {
+        return new ModelScorer() {
+            @Override
+            public String version() {
+                return modelVersion;
+            }
+
+            @Override
+            public List<Signal> score(List<NormalisedText> candidates) {
+                screened.add(candidates.getFirst().text());
+                return List.of();
+            }
+        };
     }
 
     @Test
@@ -72,6 +77,23 @@ class ResultCacheTest {
         assertThat(newLexicon.versions().lexicon()).isEqualTo(4);
         assertThat(newModel.versions().model()).isEqualTo("m-2");
         assertThat(old.versions().lexicon()).isEqualTo(3);
+    }
+
+    @Test
+    void entriesAreUnreachableAfterAPolicyVersionChange() {
+        cache.screen(snapshot(3, "none"), REQUEST);
+        PolicyProfile base = PolicyProfile.defaultProfile();
+        PolicyProfile next = new PolicyProfile(
+                base.name(), base.version() + 1, base.rules(), base.uncertainty(), base.verifiedOwners());
+        EngineSnapshot newPolicy = new SnapshotBuilder(3)
+                .profiles(List.of(next))
+                .model(recordingModel("none"))
+                .build();
+
+        ScreeningResult result = cache.screen(newPolicy, REQUEST);
+
+        assertThat(screened).hasSize(2);
+        assertThat(result.versions().policy()).isEqualTo(next.version());
     }
 
     @Test

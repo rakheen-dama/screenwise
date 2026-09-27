@@ -21,7 +21,8 @@ Template:
 1. Durability: A) in-memory queue, loses what is queued if the process dies (built); B) local disk spill; C) external queue (Kafka, Redis, SQS).
 2. When the queue is full (the database has been down about 17 minutes at 10 requests a second, far longer at launch volume): A) answer 503 with `Retry-After`, so no answer lacks a record (built); B) answer anyway and drop the record, counted (the skeleton's behaviour; a one-line change).
 3. Result cache: A) keep it (built; the task asked for it); B) remove it until model inference makes the engine expensive (Phase 3). It saves tens of microseconds per repeat today and holds screened text in memory for up to ten minutes. The architect recommended B.
-**Recommendation:** 1A, 2A, 3A as built (3B is a small follow-up if you prefer less screened text in memory).
+4. `decision.client_ref` is new client-supplied text stored with each decision. Clients may put identifiers in it, and the retention job does not touch it. A) keep it as long as the decision (built); B) clear it with `original_text` when retention hashes the text (this ends idempotency for old decisions, which is harmless).
+**Recommendation:** 1A, 2A, 3A as built (3B is a small follow-up if you prefer less screened text in memory), 4B as a follow-up once the retention period is confirmed.
 **Blocks:** T-034's merge (the gate).
 **Answer:**
 

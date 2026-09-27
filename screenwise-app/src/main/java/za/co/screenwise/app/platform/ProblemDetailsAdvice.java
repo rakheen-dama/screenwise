@@ -59,6 +59,9 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(TransactionException.class)
     ResponseEntity<ProblemDetail> transaction(TransactionException e) {
+        if (!DatabaseFailures.unreachable(e)) {
+            return unexpected(e);
+        }
         log.warn(
                 "Database unavailable while handling an API call: {}",
                 e.getClass().getName());

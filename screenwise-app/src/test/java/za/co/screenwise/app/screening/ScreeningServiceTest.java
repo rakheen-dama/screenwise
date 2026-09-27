@@ -140,6 +140,21 @@ class ScreeningServiceTest {
     }
 
     @Test
+    void aClientRefWithAControlCharacterIs400BeforeAnythingIsQueued() {
+        assertThatThrownBy(() -> screen("Riverbank Runners", "grp\u00001"))
+                .isInstanceOfSatisfying(ApiProblem.class, problem -> {
+                    assertThat(problem.status()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(problem.getMessage()).isEqualTo("clientRef must not contain control characters.");
+                });
+        assertThatThrownBy(() -> screen("Riverbank Runners", "grp\uD800"))
+                .isInstanceOfSatisfying(
+                        ApiProblem.class,
+                        problem -> assertThat(problem.getMessage())
+                                .isEqualTo("clientRef must not contain unpaired surrogates."));
+        assertThat(decisions.queued()).isZero();
+    }
+
+    @Test
     void aFullQueueIs503WithRetryAfterSoNoDecisionIsAnsweredWithoutARecord() {
         for (int i = 0; i < 3; i++) {
             screen("Riverbank Runners", null);

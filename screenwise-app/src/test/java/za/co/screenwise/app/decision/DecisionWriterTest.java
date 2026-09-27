@@ -268,6 +268,41 @@ class DecisionWriterTest {
         assertThat(depth()).isZero();
     }
 
+    @Test
+    void pastTheStopDeadlineNoFurtherInsertIsAttempted() {
+        // Each attempt against a database that is away takes a while (connection or socket timeout);
+        // without the check before every insert, 5 batches would each pay for one more attempt.
+        writer = new DecisionWriter(
+                repository,
+                new DecisionWriterProperties(
+                        10, 1, Duration.ofMillis(5), Duration.ofMillis(20), Duration.ofMillis(200)),
+                meters,
+                CLOCK);
+        repository.unreachableFor.set(Integer.MAX_VALUE);
+        repository.insertDelay = Duration.ofMillis(150);
+        for (int i = 0; i < 5; i++) {
+            writer.submit(Decisions.blocked("client-a"));
+        }
+        long started = System.nanoTime();
+
+        writer.stop();
+
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofMillis(600));
+        assertThat(dropped("stopped")).isEqualTo(5);
+    }
+
+    @Test
+    void aReplayOfADecisionRefusedAtCapacityIsRefusedToo() {
+        for (int i = 0; i < 3; i++) {
+            writer.submit(Decisions.blocked("client-a"));
+        }
+        DecisionRecord refused = Decisions.blocked("client-a");
+
+        assertThat(writer.submit(refused)).isFalse();
+        assertThat(writer.submit(refused)).isFalse();
+        assertThat(writer.pending(refused.id())).isEmpty();
+    }
+
     private double dropped(String reason) {
         return meters.counter("screenwise.decisions.dropped", "reason", reason).count();
     }
