@@ -16,6 +16,7 @@ import org.springframework.boot.jdbc.autoconfigure.DataSourceProperties;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 import org.springframework.stereotype.Component;
+import za.co.screenwise.app.platform.Backoff;
 
 /**
  * Runs every snapshot reload on one background thread, never a request thread: on each version

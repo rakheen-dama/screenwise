@@ -8,6 +8,7 @@ import java.util.Random;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 import za.co.screenwise.app.lexicon.SnapshotData;
 import za.co.screenwise.app.lexicon.SnapshotSource;
+import za.co.screenwise.app.platform.Backoff;
 
 /** Builds every component of this feature that registers meters, for the app's metrics catalogue test. */
 public final class ScreeningMeters {

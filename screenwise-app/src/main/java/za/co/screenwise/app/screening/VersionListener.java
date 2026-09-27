@@ -12,6 +12,7 @@ import org.postgresql.PGConnection;
 import org.postgresql.PGNotification;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import za.co.screenwise.app.platform.Backoff;
 
 /**
  * Listens on the {@code screenwise_versions} channel and calls {@code onChange} for every
