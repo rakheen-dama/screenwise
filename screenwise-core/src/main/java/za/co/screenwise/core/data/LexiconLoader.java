@@ -82,13 +82,17 @@ public final class LexiconLoader {
 
     private LexiconLoader() {}
 
-    /** Parses a curated lexicon file. {@code source} names the file in problems. */
+    /**
+     * Parses a curated lexicon file. {@code source} is the file's path relative to the data root
+     * ({@code lexicon/en.csv}): it names the file in problems and decides where universal rows may
+     * be (only in a file named {@code all.csv}, or in an example file under {@code examples/}).
+     */
     public static ParseResult<LexiconEntry> parse(String source, Reader in) throws IOException {
         return parse(source, in, Origin.CURATED, new IdRegistry());
     }
 
     /**
-     * Loads a curated lexicon file for the engine.
+     * Loads a curated lexicon file for the engine. {@code source} is as for {@link #parse(String, Reader)}.
      *
      * @return the ACTIVE entries, in file order
      * @throws DataValidationException if the file has any problem
@@ -266,6 +270,10 @@ public final class LexiconLoader {
 
     private static void checkUniversal(
             RowFields f, String id, List<String> languages, List<String> allowPhrases, Origin origin, String source) {
+        if (languages.stream().anyMatch(tag -> tag.startsWith(LanguageTag.ALL + "-"))) {
+            f.problem("languages " + LanguageTag.ALL + " takes no region");
+            return;
+        }
         if (languages.contains(LanguageTag.ALL) && languages.size() > 1) {
             f.problem("languages " + LanguageTag.ALL + " must stand alone");
             return;

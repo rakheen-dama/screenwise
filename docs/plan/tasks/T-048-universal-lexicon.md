@@ -75,7 +75,7 @@ Raised by the owner on 2026-09-27, after T-022.
 
 **Matcher (`LexiconMatcher`, `LexiconMatch`).** Universal entries index no allow-phrases, so no phrase from any source cancels them. The benign guard keeps a universal entry's guarded fuzzy hit, marked `nearBenign`; an occurrence is near-benign only when every hit in it is (an exact hit, or an unguarded fuzzy hit, wins). `LexiconMatch` gains `nearBenign` (only with a distance) and maps it to `LEXICON_FUZZY_BENIGN`. Language-file entries keep T-022's drop.
 
-**Policy (`PolicyProfile.decide`).** `LEXICON_FUZZY_BENIGN` is decided by rule 2: it never blocks and never reaches rule 4; unless something blocks, the verdict is REVIEW with `LEXICON_NEAR_MISS`. Like rule 2 it outranks rule 3 (a past ALLOW cannot turn it into ALLOW; the owner said never ALLOW), and then the review carries only its own code.
+**Policy (`PolicyProfile.decide`).** `LEXICON_FUZZY_BENIGN` is decided by rule 2: it never blocks and never reaches rule 4; unless something blocks, the verdict is REVIEW with `LEXICON_NEAR_MISS`. It yields to rule 3 (changed after review): Tier 1 never allows it on its own, but a human's past decision on the exact text is the review it asks for, and deep review can already settle any REVIEW, so refusing rule 3 alone would be inconsistent.
 
 **App.** Migration re-creating `decision_signal_source` with the new value; `DecisionRows` accepts a distance on either fuzzy source; ArchUnit's restricted-name rule also forbids the new constant. Snapshot and import paths already copy `languages`; tests prove `all` round-trips.
 
@@ -83,7 +83,7 @@ Raised by the owner on 2026-09-27, after T-022.
 
 **Tests.** `LanguageTagTest`, `LexiconLoaderTest` (each refusal, by line), `DataSetValidatorTest` (precedence, expected finding), `LexiconMatcherTest` (exact beats vocab, phrases ignored, near-benign kept and marked, unlisted near miss stays `LEXICON_FUZZY`, merge rule, language entries unchanged), `LexiconMatchTest`, `PolicyProfileTest` (REVIEW under every built-in profile, block wins, past allow), `ScreeningEngineTest` end to end, `EnumNamesTest`, app `DecisionRowsTest`, `SnapshotRowsTest`; e2e cases in `screen.spec.ts`.
 
-**Risks.** Adding `zzeverywhere` to the seeded vocabulary and lexicon must not shift existing e2e or golden-set expectations; checked by running both. Reason codes reach the API: the new code tells a client its word is near a blocked term, which is the same information any REVIEW gives.
+**Risks.** Adding `zzeverywhere` to the seeded vocabulary and lexicon must not shift existing e2e or golden-set expectations; checked by running both. Reason codes reach the API: the new code, with its SEVERE category score, tells a client its benign word is near a universal term of that category (design 5.2, known limitation; accepted, the owner requires the REVIEW). The console refuses `all`, so universal terms come only from `all.csv`.
 
 ## Follow-ups
 

@@ -316,6 +316,16 @@ class LexiconLoaderTest {
     }
 
     @Test
+    void allTakesNoRegion() throws Exception {
+        // Shaped like a language with a region, it would pass as an ordinary row that only looks universal.
+        ParseResult<LexiconEntry> result =
+                parse(VALID.with("id", "LEX-all-ZA-0001").with("languages", "all-ZA"));
+
+        assertThat(messages(result)).containsExactly("languages all takes no region");
+        assertThat(result.problems().getFirst().line()).isEqualTo(2);
+    }
+
+    @Test
     void everyRowOfTheUniversalFileIsUniversal() throws Exception {
         ParseResult<LexiconEntry> result =
                 parseAt(UNIVERSAL_SOURCE, UNIVERSAL.with("id", "LEX-zz-0001").with("languages", "en"));

@@ -16,7 +16,8 @@ public final class LanguageTag {
     /**
      * The language of a universal lexicon entry: a term blocked whatever language the text is in,
      * even where its spelling is an ordinary word in one of them. It stands alone in an entry's
-     * languages, and only the lexicon file {@code all.csv} uses it (data/lexicon/README.md).
+     * languages, and among the curated lexicon files only {@code all.csv} uses it; the synthetic
+     * examples may too (data/lexicon/README.md).
      */
     public static final String ALL = "all";
 

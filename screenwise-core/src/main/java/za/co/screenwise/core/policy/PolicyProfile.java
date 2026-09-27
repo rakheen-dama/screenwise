@@ -33,12 +33,12 @@ import za.co.screenwise.core.taxonomy.Severity;
  *       universal entry's near miss on a benign word ({@link
  *       za.co.screenwise.core.engine.SignalSource#LEXICON_FUZZY_BENIGN}) never blocks and never
  *       reaches rule 4: unless another rule blocks, the verdict is REVIEW ({@link
- *       ReasonCode#LEXICON_NEAR_MISS}). Like the rest of rule 2 it outranks rule 3, so a past ALLOW
- *       leaves it a REVIEW carrying only this code.
+ *       ReasonCode#LEXICON_NEAR_MISS}). Unlike the rest of rule 2 this review yields to rule 3: it asks
+ *       for a human's judgement, and a human's past decision on the exact text is one.
  *   <li>An exact match to a past human decision ({@link
  *       za.co.screenwise.core.engine.SignalSource#PAST_DECISION}) follows that decision ({@link
  *       ReasonCode#PAST_DECISION}): severity NONE allows, anything else blocks. It outranks rules 4
- *       and 5, not rules 1 and 2; when two exact matches disagree, the block wins.
+ *       and 5, not rules 1 and 2 apart from rule 2's near-miss review; when two exact matches disagree, the block wins.
  *   <li>Every other signal's score is held against the profile's {@link Thresholds} for its category
  *       and severity ({@link ReasonCode#CATEGORY_THRESHOLD}). The combined score per category and
  *       severity is the maximum over its signals, which crosses a threshold exactly when one signal
@@ -269,14 +269,11 @@ public record PolicyProfile(
         if (!codes.isEmpty()) {
             return new PolicyDecision(Verdict.BLOCK, blockScore, List.copyOf(codes), claimed);
         }
+        if (followsPastAllow) {
+            return new PolicyDecision(Verdict.ALLOW, pastAllowScore, List.of(ReasonCode.PAST_DECISION), claimed);
+        }
         if (nearMiss) {
             codes.add(ReasonCode.LEXICON_NEAR_MISS);
-        }
-        if (followsPastAllow) {
-            // Rule 2 outranks rule 3, and rule 3 still keeps rules 4 and 5 out.
-            return nearMiss
-                    ? new PolicyDecision(Verdict.REVIEW, grasp, List.copyOf(codes), claimed)
-                    : new PolicyDecision(Verdict.ALLOW, pastAllowScore, List.of(ReasonCode.PAST_DECISION), claimed);
         }
         if (thresholdReview) {
             codes.add(ReasonCode.CATEGORY_THRESHOLD);

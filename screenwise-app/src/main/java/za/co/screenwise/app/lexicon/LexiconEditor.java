@@ -192,6 +192,11 @@ public class LexiconEditor {
         if (languages.isEmpty()) {
             throw new InvalidTerm("Languages are required.");
         }
+        if (languages.contains(LanguageTag.ALL)) {
+            // Universal terms are curated in all.csv, where the validator checks them against every language file.
+            throw new InvalidTerm(
+                    "Terms blocked in every language are added through data/lexicon/all.csv, not the console.");
+        }
         for (String tag : languages) {
             // The id's shape, stricter than the loader's language rule, so any tag can name an id.
             if (!LanguageTag.isPrintable(tag)) {
