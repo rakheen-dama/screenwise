@@ -65,7 +65,8 @@ class FuzzyIndexTest {
     private static List<String> hits(LexiconEntry entry, NormalisedText candidate) {
         List<String> found = new ArrayList<>();
         FuzzyIndex.build(List.of(entry), NORMALISER)
-                .search(candidate, (index, start, end, distance, wordStart, wordEnd) -> {
+                .search(List.of(candidate), (searched, index, start, end, distance, wordStart, wordEnd) -> {
+                    assertThat(searched).isSameAs(candidate);
                     assertThat(index).isZero();
                     assertThat(wordStart).isLessThanOrEqualTo(start);
                     assertThat(end).isLessThanOrEqualTo(wordEnd);
@@ -345,6 +346,77 @@ class FuzzyIndexTest {
                 }
             }
             return word.toString();
+        }
+
+        /**
+         * Words of 60 to 150 code points span one, two and three {@code long}s of the bit rows, so
+         * every row path is checked against a plain table: stem hits against the best free-start
+         * alignment, prefix hits against the best alignment from the start of the word.
+         */
+        @Test
+        void longWords() {
+            Random random = new Random(64);
+            for (int round = 0; round < 600; round++) {
+                String term = randomWord(random, 10 + random.nextInt(4));
+                int width = 60 + random.nextInt(91);
+                String planted = mutate(random, term, random.nextInt(4));
+                int at = random.nextInt(width);
+                String filler = randomWord(random, width);
+                String word = (filler.substring(0, at) + planted + filler.substring(at)).substring(0, width);
+                String where = word + " against " + term;
+
+                int floating = plainTable(term, word, true);
+                List<String> stem = hits(entry(term, MatchMode.STEM, 2), word);
+                assertLeast(stem, floating, term, word, where);
+
+                int anchored = plainTable(term, word, false);
+                List<String> prefix = hits(entry(term, MatchMode.PREFIX, 2), word);
+                assertLeast(prefix, anchored, term, word, where);
+            }
+        }
+
+        private static void assertLeast(List<String> found, int expected, String term, String word, String where) {
+            int least = Integer.MAX_VALUE;
+            for (String hit : found) {
+                int dash = hit.indexOf('-');
+                int colon = hit.indexOf(':');
+                int start = Integer.parseInt(hit.substring(0, dash));
+                int end = Integer.parseInt(hit.substring(dash + 1, colon));
+                int distance = Integer.parseInt(hit.substring(colon + 1));
+                assertThat(osa(term, word.substring(start, end))).as(where).isEqualTo(distance);
+                least = Math.min(least, distance);
+            }
+            if (expected == 1 || expected == 2) {
+                assertThat(least).as(where).isEqualTo(expected);
+            } else if (expected > 2) {
+                assertThat(found).as(where).isEmpty();
+            }
+        }
+
+        /** The smallest distance of {@code term} to a part of {@code word} ending anywhere, starting anywhere or at 0. */
+        private static int plainTable(String term, String word, boolean freeStart) {
+            int[][] d = new int[term.length() + 1][word.length() + 1];
+            for (int j = 0; j <= word.length(); j++) {
+                d[0][j] = freeStart ? 0 : j;
+            }
+            for (int i = 1; i <= term.length(); i++) {
+                d[i][0] = i;
+                for (int j = 1; j <= word.length(); j++) {
+                    int cost = term.charAt(i - 1) == word.charAt(j - 1) ? 0 : 1;
+                    d[i][j] = Math.min(Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1), d[i - 1][j - 1] + cost);
+                    if (i > 1
+                            && j > 1
+                            && term.charAt(i - 1) == word.charAt(j - 2)
+                            && term.charAt(i - 2) == word.charAt(j - 1)) {
+                        d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+                    }
+                }
+            }
+            int best = Integer.MAX_VALUE;
+            for (int j = 1; j <= word.length(); j++) {
+                best = Math.min(best, d[term.length()][j]);
+            }
+            return best;
         }
 
         private static int bestSubstring(String term, String word) {

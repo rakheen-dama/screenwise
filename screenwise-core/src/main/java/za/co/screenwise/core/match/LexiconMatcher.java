@@ -164,19 +164,15 @@ public final class LexiconMatcher {
                     (isPhrase[pattern] ? phrases : hits).add(hit);
                 }
             });
-            fuzzy.search(candidate, (entry, start, end, distance, wordStart, wordEnd) -> {
-                // kinds() allocates, so the guard runs only on the rare fuzzy hit.
-                if (vocabulary.kinds(candidate, start, end).isEmpty()
-                        && vocabulary.kinds(candidate, wordStart, wordEnd).isEmpty()) {
-                    fuzzyHits.add(new Hit(
-                            entry,
-                            candidate.originalStart(start),
-                            candidate.originalEnd(end - 1),
-                            FUZZY_SCORE,
-                            distance));
-                }
-            });
         }
+        fuzzy.search(candidates, (candidate, entry, start, end, distance, wordStart, wordEnd) -> {
+            // kinds() allocates, so the guard runs only on the rare fuzzy hit.
+            if (vocabulary.kinds(candidate, start, end).isEmpty()
+                    && vocabulary.kinds(candidate, wordStart, wordEnd).isEmpty()) {
+                fuzzyHits.add(new Hit(
+                        entry, candidate.originalStart(start), candidate.originalEnd(end - 1), FUZZY_SCORE, distance));
+            }
+        });
         if (!fuzzyHits.isEmpty()) {
             List<int[]> benign = benignSpans(candidates.getFirst());
             for (Hit hit : fuzzyHits) {

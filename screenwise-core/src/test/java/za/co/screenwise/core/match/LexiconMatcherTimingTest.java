@@ -3,18 +3,23 @@ package za.co.screenwise.core.match;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestReporter;
 import za.co.screenwise.core.data.EntryStatus;
 import za.co.screenwise.core.data.LexiconEntry;
+import za.co.screenwise.core.data.LexiconLoader;
 import za.co.screenwise.core.data.MatchMode;
 import za.co.screenwise.core.normalise.DefaultNormaliser;
 import za.co.screenwise.core.normalise.NormalisedText;
 import za.co.screenwise.core.normalise.Normaliser;
 import za.co.screenwise.core.taxonomy.Category;
 import za.co.screenwise.core.taxonomy.Severity;
+import za.co.screenwise.core.taxonomy.TargetGroup;
 import za.co.screenwise.core.vocab.VocabularyIndex;
 
 /**
@@ -26,6 +31,11 @@ import za.co.screenwise.core.vocab.VocabularyIndex;
 class LexiconMatcherTimingTest {
 
     private static final int ENTRIES = 50_000;
+
+    private static final int FUZZY_ENTRIES = 2_000;
+
+    private static final List<MatchMode> FUZZY_MODES =
+            List.of(MatchMode.WHOLE_WORD, MatchMode.PREFIX, MatchMode.STEM, MatchMode.ANYWHERE);
 
     /**
      * Half the stage's upper budget, leaving the other half to the restricted-name matcher. The
@@ -74,6 +84,133 @@ class LexiconMatcherTimingTest {
                 .as("average microseconds to match %d candidates", candidates.size())
                 .isLessThan(MATCH_BUDGET_MICROS);
         assertThat(buildSeconds).as("seconds to build 50,000 entries").isLessThan(BUILD_BOUND_SECONDS);
+    }
+
+    /**
+     * T-022: 2,000 of the entries allow edits, each at the largest tolerance the loader lets its
+     * length carry (2 from 10 code points), with random spellings of 6 to 12 letters and the four
+     * modes in turn. Three inputs: an ordinary name, a name of near misses, and the worst case for
+     * the floating tries, one word of 100 code points made of near misses. Mean and p99 are
+     * reported; p99 must fit the share.
+     */
+    @Test
+    void twoThousandFuzzyEntriesMatchWithinBudget(TestReporter reporter) {
+        List<LexiconEntry> entries = new ArrayList<>(ENTRIES);
+        for (int i = 0; i < ENTRIES - FUZZY_ENTRIES; i++) {
+            entries.add(entry(i));
+        }
+        for (int i = 0; i < FUZZY_ENTRIES; i++) {
+            entries.add(fuzzyEntry(i));
+        }
+        long started = System.nanoTime();
+        LexiconMatcher matcher =
+                LexiconMatcher.build(entries, normaliser, VocabularyIndex.build(List.of(), normaliser));
+        double buildSeconds = (System.nanoTime() - started) / 1e9;
+
+        String ordinary = "Riverbank Runners Club Soweto Burial Society Stokvel Masakhane Group";
+        String nearMisses = nearMiss(3) + " " + term(7) + " riverbank " + nearMiss(40) + " runners club burial society "
+                + nearMiss(900) + " zzb4d";
+        StringBuilder word = new StringBuilder();
+        for (int k = 0; word.length() < 100; k++) {
+            word.append(nearMiss(k * 37));
+        }
+        String oneWord = word.substring(0, 100);
+        reporter.publishEntry("lexicon.fuzzy.buildSeconds.50000", String.format("%.2f", buildSeconds));
+        for (Map.Entry<String, String> named : Map.of(
+                        "ordinary", ordinary, "nearMisses", nearMisses, "oneWord", oneWord)
+                .entrySet()) {
+            String label = named.getKey();
+            String input = named.getValue();
+            List<NormalisedText> candidates = normaliser.normalise(input);
+            List<LexiconMatch> matches = matcher.match(candidates);
+            if (!label.equals("ordinary")) {
+                assertThat(matches).extracting(LexiconMatch::distance).contains(1);
+            }
+            double[] micros = timesMicros(matcher, candidates, 5_000);
+            reporter.publishEntry("lexicon.fuzzy." + label + ".codePoints", String.valueOf(input.length()));
+            reporter.publishEntry("lexicon.fuzzy." + label + ".candidates", String.valueOf(candidates.size()));
+            reporter.publishEntry("lexicon.fuzzy." + label + ".meanMicros", String.format("%.1f", mean(micros)));
+            reporter.publishEntry("lexicon.fuzzy." + label + ".p99Micros", String.format("%.1f", p99(micros)));
+            assertThat(p99(micros))
+                    .as("p99 microseconds to match %s, %d candidates", label, candidates.size())
+                    .isLessThan(MATCH_BUDGET_MICROS);
+        }
+    }
+
+    /** One substitution in the middle of fuzzy term {@code i}. */
+    private static String nearMiss(int i) {
+        String term = fuzzyTerm(i % FUZZY_ENTRIES);
+        int middle = term.length() / 2;
+        char swapped = term.charAt(middle) == 'x' ? 'y' : 'x';
+        return term.substring(0, middle) + swapped + term.substring(middle + 1);
+    }
+
+    private static double[] timesMicros(LexiconMatcher matcher, List<NormalisedText> candidates, int iterations) {
+        int sink = 0;
+        for (int i = 0; i < iterations; i++) {
+            sink += matcher.match(candidates).size();
+        }
+        double[] micros = new double[iterations];
+        for (int i = 0; i < iterations; i++) {
+            long started = System.nanoTime();
+            sink += matcher.match(candidates).size();
+            micros[i] = (System.nanoTime() - started) / 1_000.0;
+        }
+        // Keeps the calls from being optimised away; an input with no match still yields a list.
+        assertThat(sink).isNotNegative();
+        return micros;
+    }
+
+    private static double mean(double[] values) {
+        double sum = 0;
+        for (double value : values) {
+            sum += value;
+        }
+        return sum / values.length;
+    }
+
+    private static double p99(double[] values) {
+        double[] sorted = values.clone();
+        Arrays.sort(sorted);
+        return sorted[(int) Math.ceil(sorted.length * 0.99) - 1];
+    }
+
+    /** Random spellings of 6 to 12 letters, fixed by the seed. */
+    private static final List<String> FUZZY_TERMS = fuzzyTerms();
+
+    private static List<String> fuzzyTerms() {
+        Random random = new Random(22);
+        List<String> terms = new ArrayList<>(FUZZY_ENTRIES);
+        for (int i = 0; i < FUZZY_ENTRIES; i++) {
+            StringBuilder letters = new StringBuilder();
+            int length = 6 + random.nextInt(7);
+            for (int k = 0; k < length; k++) {
+                letters.append((char) ('a' + random.nextInt(26)));
+            }
+            terms.add(letters.toString());
+        }
+        return terms;
+    }
+
+    private static String fuzzyTerm(int i) {
+        return FUZZY_TERMS.get(i);
+    }
+
+    private static LexiconEntry fuzzyEntry(int i) {
+        return new LexiconEntry(
+                "LEX-zf-" + i,
+                fuzzyTerm(i),
+                List.of(),
+                List.of("zu"),
+                Category.HATE_SPEECH,
+                Optional.of(TargetGroup.RACE),
+                Severity.SEVERE,
+                FUZZY_MODES.get(i % FUZZY_MODES.size()),
+                fuzzyTerm(i).length() >= LexiconLoader.MIN_LENGTH_FOR_TOLERANCE_2 ? 2 : 1,
+                List.of(),
+                EntryStatus.ACTIVE,
+                "synthetic fixture",
+                "");
     }
 
     private static double averageMicros(LexiconMatcher matcher, List<NormalisedText> candidates, int iterations) {

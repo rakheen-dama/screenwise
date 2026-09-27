@@ -2,12 +2,13 @@ package za.co.screenwise.core.match;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import za.co.screenwise.core.data.LexiconEntry;
 import za.co.screenwise.core.data.LexiconLoader;
-import za.co.screenwise.core.data.MatchMode;
 import za.co.screenwise.core.normalise.NormalisedText;
 import za.co.screenwise.core.normalise.Normaliser;
 import za.co.screenwise.core.normalise.Step;
@@ -19,39 +20,64 @@ import za.co.screenwise.core.taxonomy.Severity;
  * section 5.2). Distance is optimal string alignment: substitution, insertion, deletion and a swap of
  * two neighbours each cost 1. Built once per snapshot; immutable and thread-safe.
  *
- * <p>The spellings sit in two code-point tries. Matching one word walks a trie depth first and
- * computes one row of the distance table per node, so spellings sharing a prefix share its rows,
- * and a subtree is left once its row cannot come back within the largest tolerance under it. The
- * cost follows the word and the tolerance, not the size of the lexicon. The <em>anchored</em> trie
- * aligns a spelling from the start of the word (whole word, prefix); the <em>floating</em> trie lets
- * it start anywhere in the word (stem, anywhere) and remembers where the best alignment began.
+ * <p>The spellings sit in code-point tries. Matching one word walks a trie depth first; each node
+ * adds one row of the distance table between the spelling so far and the word, so spellings sharing
+ * a prefix share its rows, and a subtree is left once no column of its row is within the largest
+ * tolerance under it. A row is kept as one bit set per distance {@code d} up to the tolerance, bit
+ * {@code j} saying that an alignment ending at column {@code j} costs at most {@code d}; a row of a
+ * 100 code point word is then a few operations on two {@code long}s rather than 100 cells. An
+ * <em>anchored</em> trie aligns a spelling from the start of the word (a whole word, a prefix); a
+ * <em>floating</em> trie lets it start anywhere in the word (stem, anywhere), and where one hits, a
+ * plain table along that spelling alone recovers where each alignment began.
  *
- * <p>Only one word of a candidate is compared at a time, with the matchers' word boundaries. In the
- * flat candidate ({@link Step#FLAT}), which is one word, every mode but {@code ANYWHERE} must cover
- * all of it. A spelling of several words is never fuzzy-matched.
+ * <p>Only one word of a candidate is compared at a time, with the matchers' word boundaries, and a
+ * word met in several candidates is searched once per call. Each mode has its own tries for normal
+ * and for flat candidates ({@link Step#FLAT}), so a walk never visits spellings that could not
+ * report: in the flat candidate, which is one word, every mode but {@code ANYWHERE} must cover all
+ * of it. A spelling of several words is never fuzzy-matched.
  */
 final class FuzzyIndex {
 
-    /** Receives each hit, in code points of the candidate, end exclusive. */
+    /** Receives each hit, in code points of its candidate, end exclusive. */
     @FunctionalInterface
     interface Hits {
         /**
          * One hit.
          *
+         * @param candidate the candidate it was found in
          * @param entry the entry's position in the list the index was built from
          * @param distance edits from the spelling, 1 up to the entry's tolerance
          * @param wordStart start of the word holding the hit
          * @param wordEnd end of the word holding the hit
          */
-        void hit(int entry, int start, int end, int distance, int wordStart, int wordEnd);
+        void hit(NormalisedText candidate, int entry, int start, int end, int distance, int wordStart, int wordEnd);
     }
 
-    private final Trie anchored;
-    private final Trie floating;
+    /** The loader's largest tolerance; rows keep one bit set per distance up to it. */
+    private static final int MAX_TOLERANCE = 2;
 
-    private FuzzyIndex(Trie anchored, Trie floating) {
-        this.anchored = anchored;
-        this.floating = floating;
+    /** A found hit is packed as entry, start and end within the word, distance, and 1 if it must cover the candidate. */
+    private static final int FIELDS = 5;
+
+    private static final int[] NO_HITS = {};
+
+    /** The tries walked for a word of a normal candidate, and for the flat candidate; empty ones left out. */
+    private final Trie[] wordTries;
+
+    private final Trie[] flatTries;
+    private final int maxDepth;
+
+    private FuzzyIndex(Trie[] wordTries, Trie[] flatTries) {
+        this.wordTries = wordTries;
+        this.flatTries = flatTries;
+        int depth = 0;
+        for (Trie trie : wordTries) {
+            depth = Math.max(depth, trie.maxDepth);
+        }
+        for (Trie trie : flatTries) {
+            depth = Math.max(depth, trie.maxDepth);
+        }
+        this.maxDepth = depth;
     }
 
     /**
@@ -63,14 +89,19 @@ final class FuzzyIndex {
      * @throws IllegalArgumentException if a tolerance is above 2
      */
     static FuzzyIndex build(List<LexiconEntry> entries, Normaliser normaliser) {
-        TrieBuilder anchored = new TrieBuilder(false);
-        TrieBuilder floating = new TrieBuilder(true);
+        // One trie per kind and tolerance: a tolerance-1 subtree prunes a level earlier when no
+        // tolerance-2 spelling shares its prefix.
+        TrieBuilder[] wordAnchored = builders(false);
+        TrieBuilder[] wordFloating = builders(true);
+        TrieBuilder[] flatAnchored = builders(false);
+        TrieBuilder[] flatFloating = builders(true);
         for (int e = 0; e < entries.size(); e++) {
             LexiconEntry entry = entries.get(e);
-            if (entry.fuzzyTolerance() == 0 || !entry.severity().isAtLeast(Severity.HIGH)) {
+            int tolerance = entry.fuzzyTolerance();
+            if (tolerance == 0 || !entry.severity().isAtLeast(Severity.HIGH)) {
                 continue;
             }
-            int minimum = LexiconLoader.minimumFuzzyLength(entry.fuzzyTolerance());
+            int minimum = LexiconLoader.minimumFuzzyLength(tolerance);
             List<String> spellings = new ArrayList<>(entry.variants());
             spellings.addFirst(entry.term());
             for (String spelling : spellings) {
@@ -79,30 +110,98 @@ final class FuzzyIndex {
                     continue;
                 }
                 int[] pattern = form.text().codePoints().toArray();
-                Terminal terminal = new Terminal(e, entry.fuzzyTolerance(), entry.matchMode());
-                if (entry.matchMode() != MatchMode.ANYWHERE) {
-                    anchored.add(pattern, terminal);
-                }
-                if (entry.matchMode() == MatchMode.STEM || entry.matchMode() == MatchMode.ANYWHERE) {
-                    floating.add(pattern, terminal);
+                Terminal whole = new Terminal(e, tolerance, true);
+                Terminal partial = new Terminal(e, tolerance, false);
+                int t = tolerance - 1;
+                switch (entry.matchMode()) {
+                    case WHOLE_WORD -> {
+                        wordAnchored[t].add(pattern, whole);
+                        flatAnchored[t].add(pattern, whole);
+                    }
+                    case PREFIX -> {
+                        wordAnchored[t].add(pattern, partial);
+                        flatAnchored[t].add(pattern, whole);
+                    }
+                    case STEM -> {
+                        wordFloating[t].add(pattern, partial);
+                        flatAnchored[t].add(pattern, whole);
+                    }
+                    case ANYWHERE -> {
+                        wordFloating[t].add(pattern, partial);
+                        flatFloating[t].add(pattern, partial);
+                    }
                 }
             }
         }
-        return new FuzzyIndex(anchored.build(), floating.build());
+        return new FuzzyIndex(tries(wordAnchored, wordFloating), tries(flatAnchored, flatFloating));
     }
 
-    /** Reports every fuzzy hit in {@code candidate}: per word and spelling, the alignments at the smallest distance. */
-    void search(NormalisedText candidate, Hits hits) {
-        if (anchored.isEmpty() && floating.isEmpty()) {
+    private static TrieBuilder[] builders(boolean floating) {
+        TrieBuilder[] builders = new TrieBuilder[MAX_TOLERANCE];
+        for (int t = 0; t < MAX_TOLERANCE; t++) {
+            builders[t] = new TrieBuilder(floating);
+        }
+        return builders;
+    }
+
+    private static Trie[] tries(TrieBuilder[] anchored, TrieBuilder[] floating) {
+        List<Trie> tries = new ArrayList<>();
+        for (TrieBuilder builder : List.of(anchored[0], anchored[1], floating[0], floating[1])) {
+            Trie trie = builder.build();
+            if (!trie.isEmpty()) {
+                tries.add(trie);
+            }
+        }
+        return tries.toArray(Trie[]::new);
+    }
+
+    /**
+     * Reports every fuzzy hit in the candidates of one input. Per word and spelling, overlapping
+     * alignments within tolerance form a group that reports its best: the smallest distance, then the
+     * leftmost start, then the longest span, which covers a substituted last letter. A group whose
+     * best is exact reports nothing; that hit is the exact matcher's.
+     */
+    void search(List<NormalisedText> candidates, Hits hits) {
+        if (wordTries.length == 0 && flatTries.length == 0) {
             return;
         }
-        boolean flat = candidate.derivedBy(Step.FLAT);
-        int maxDepth = Math.max(anchored.maxDepth, floating.maxDepth);
-        Rows rows = new Rows(maxDepth, candidate.length());
-        Words.forEach(candidate, (start, end) -> {
-            anchored.walk(candidate, start, end, flat, rows, hits);
-            floating.walk(candidate, start, end, flat, rows, hits);
-        });
+        int width = 0;
+        for (NormalisedText candidate : candidates) {
+            width = Math.max(width, candidate.length());
+        }
+        Scratch scratch = new Scratch(maxDepth, width);
+        Map<String, int[]> searched = new HashMap<>();
+        for (NormalisedText candidate : candidates) {
+            boolean flat = candidate.derivedBy(Step.FLAT);
+            Trie[] tries = flat ? flatTries : wordTries;
+            Words.forEach(candidate, (start, end) -> {
+                String key = key(candidate, start, end, flat);
+                int[] found = searched.get(key);
+                if (found == null) {
+                    scratch.load(candidate, start, end);
+                    for (Trie trie : tries) {
+                        trie.walk(scratch);
+                    }
+                    found = scratch.found();
+                    searched.put(key, found);
+                }
+                for (int k = 0; k < found.length; k += FIELDS) {
+                    // The exact matcher's rule for the flat candidate, so the two cannot drift.
+                    if (found[k + 4] == 1 && flat && !Words.noWordsOutside(candidate, start, end)) {
+                        continue;
+                    }
+                    hits.hit(candidate, found[k], start + found[k + 1], start + found[k + 2], found[k + 3], start, end);
+                }
+            });
+        }
+    }
+
+    private static String key(NormalisedText candidate, int start, int end, boolean flat) {
+        StringBuilder key = new StringBuilder(end - start + 1).append(flat ? 'F' : 'W');
+        for (int i = start; i < end; i++) {
+            key.appendCodePoint(candidate.codePointAt(i));
+        }
+        return key.toString();
     }
 
     private static boolean isOneWord(NormalisedText form) {
@@ -114,22 +213,114 @@ final class FuzzyIndex {
         return words[0] == 1 && words[1] == form.length();
     }
 
-    /** One spelling ending at a trie node: its entry, the entry's tolerance and match mode. */
-    private record Terminal(int entry, int tolerance, MatchMode mode) {}
+    /**
+     * One spelling ending at a trie node: its entry, the entry's tolerance, and whether it must be
+     * the whole word (or, in the flat candidate, the whole candidate) rather than a prefix or a part.
+     */
+    private record Terminal(int entry, int tolerance, boolean whole) {}
 
     /**
-     * Scratch rows of the distance table for one candidate: row {@code i} is the spelling's first
-     * {@code i} code points against the word, and {@code start} holds where each alignment began.
+     * Scratch space for one search. For the loaded word: its code points, and for each distinct code
+     * point a mask with bit {@code j} set where column {@code j} holds it. For the walk: the bit rows
+     * (row {@code i}, distance {@code d} at offset {@code d * words}), the path's code points and
+     * masks, and a plain table with alignment starts for floating hits. Then the hits found.
      */
-    private static final class Rows {
+    private static final class Scratch {
+        final int[] word;
+        int width;
+        int words;
+        long lastWord;
+        final int[] keys;
+        final long[] masks;
+        int distinct;
+        /** Mask index of each ASCII code point in the loaded word, -1 when absent; the common case skips a scan. */
+        private final int[] ascii = new int[128];
+
+        final long[][] bits;
+        final int[] path;
+        final int[] pathMask;
         final int[][] distance;
         final int[][] start;
-        final int[] path;
+        private int[] found = new int[FIELDS * 4];
+        private int size;
 
-        Rows(int maxDepth, int width) {
-            distance = new int[maxDepth + 1][width + 1];
-            start = new int[maxDepth + 1][width + 1];
+        Scratch(int maxDepth, int maxWidth) {
+            int maxWords = wordsFor(maxWidth);
+            word = new int[maxWidth];
+            keys = new int[maxWidth];
+            masks = new long[maxWidth * maxWords];
+            bits = new long[maxDepth + 1][(MAX_TOLERANCE + 1) * maxWords];
             path = new int[maxDepth + 1];
+            pathMask = new int[maxDepth + 1];
+            distance = new int[maxDepth + 1][maxWidth + 1];
+            start = new int[maxDepth + 1][maxWidth + 1];
+            Arrays.fill(ascii, -1);
+        }
+
+        /** Columns 0 to {@code width}, one bit each. */
+        private static int wordsFor(int width) {
+            return (width + 64) >>> 6;
+        }
+
+        void load(NormalisedText text, int from, int to) {
+            width = to - from;
+            words = wordsFor(width);
+            int lastBits = width + 1 - 64 * (words - 1);
+            lastWord = lastBits == 64 ? -1L : (1L << lastBits) - 1;
+            for (int m = 0; m < distinct; m++) {
+                if (keys[m] < ascii.length) {
+                    ascii[keys[m]] = -1;
+                }
+            }
+            distinct = 0;
+            Arrays.fill(masks, 0, width * words, 0L);
+            for (int j = 1; j <= width; j++) {
+                int codePoint = text.codePointAt(from + j - 1);
+                word[j - 1] = codePoint;
+                int mask = maskOf(codePoint);
+                if (mask < 0) {
+                    mask = distinct++;
+                    keys[mask] = codePoint;
+                    if (codePoint < ascii.length) {
+                        ascii[codePoint] = mask;
+                    }
+                }
+                masks[mask * words + (j >>> 6)] |= 1L << (j & 63);
+            }
+            size = 0;
+        }
+
+        /** The index of the mask of {@code codePoint}, or -1 when the word does not hold it. */
+        int maskOf(int codePoint) {
+            if (codePoint < ascii.length) {
+                return ascii[codePoint];
+            }
+            for (int m = 0; m < distinct; m++) {
+                if (keys[m] == codePoint) {
+                    return m;
+                }
+            }
+            return -1;
+        }
+
+        long mask(int mask, int w) {
+            return mask < 0 ? 0L : masks[mask * words + w];
+        }
+
+        void add(int entry, int from, int to, int distance, boolean whole) {
+            if (size + FIELDS > found.length) {
+                found = Arrays.copyOf(found, found.length * 2);
+            }
+            found[size] = entry;
+            found[size + 1] = from;
+            found[size + 2] = to;
+            found[size + 3] = distance;
+            found[size + 4] = whole ? 1 : 0;
+            size += FIELDS;
+        }
+
+        int[] found() {
+            return size == 0 ? NO_HITS : Arrays.copyOf(found, size);
         }
     }
 
@@ -146,6 +337,13 @@ final class FuzzyIndex {
         private final int[] childEnd;
         /** Largest tolerance of a spelling in each node's subtree, the node's own included. */
         private final int[] reach;
+        /**
+         * Shortest word any spelling in the subtree could match: its length less its tolerance. An
+         * alignment within {@code t} edits of {@code m} code points uses at least {@code m - t} of the word.
+         */
+        private final int[] shortest;
+        /** Longest word any spelling in the subtree could match: its length plus its tolerance, unbounded for a part. */
+        private final int[] longest;
 
         private final Terminal[][] terminals;
         final int maxDepth;
@@ -156,6 +354,8 @@ final class FuzzyIndex {
                 int[] childStart,
                 int[] childEnd,
                 int[] reach,
+                int[] shortest,
+                int[] longest,
                 Terminal[][] terminals,
                 int maxDepth) {
             this.floating = floating;
@@ -163,6 +363,8 @@ final class FuzzyIndex {
             this.childStart = childStart;
             this.childEnd = childEnd;
             this.reach = reach;
+            this.shortest = shortest;
+            this.longest = longest;
             this.terminals = terminals;
             this.maxDepth = maxDepth;
         }
@@ -171,126 +373,233 @@ final class FuzzyIndex {
             return childStart[ROOT] == childEnd[ROOT];
         }
 
-        void walk(NormalisedText text, int wordStart, int wordEnd, boolean flat, Rows rows, Hits hits) {
-            if (isEmpty()) {
+        /** Adds this trie's hits in the loaded word to the scratch. */
+        void walk(Scratch s) {
+            if (isEmpty() || !fits(ROOT, s.width)) {
                 return;
             }
-            int width = wordEnd - wordStart;
-            int[] first = rows.distance[0];
-            int[] firstStart = rows.start[0];
-            for (int j = 0; j <= width; j++) {
-                first[j] = floating ? 0 : j;
-                firstStart[j] = j;
+            // Row 0 is the empty spelling: free anywhere when floating, j edits at column j when anchored.
+            long[] first = s.bits[0];
+            for (int d = 0; d <= reach[ROOT]; d++) {
+                for (int w = 0; w < s.words; w++) {
+                    long all = w == s.words - 1 ? s.lastWord : -1L;
+                    int upTo = d - 64 * w;
+                    long anchored = upTo >= 63 ? -1L : upTo < 0 ? 0L : (1L << (upTo + 1)) - 1;
+                    first[d * s.words + w] = floating ? all : anchored & all;
+                }
             }
-            descend(ROOT, 0, text, wordStart, width, flat, rows, hits);
+            descend(ROOT, 0, s);
         }
 
-        private void descend(
-                int node,
-                int depth,
-                NormalisedText text,
-                int wordStart,
-                int width,
-                boolean flat,
-                Rows rows,
-                Hits hits) {
+        private void descend(int node, int depth, Scratch s) {
+            int i = depth + 1;
             for (int child = childStart[node]; child < childEnd[node]; child++) {
-                int i = depth + 1;
-                rows.path[i] = label[child];
-                int least = row(i, text, wordStart, width, rows);
-                if (least > reach[child]) {
+                if (!fits(child, s.width)) {
+                    continue;
+                }
+                s.path[i] = label[child];
+                s.pathMask[i] = s.maskOf(label[child]);
+                boolean alive = switch (s.words) {
+                    case 1 -> shortRow(i, reach[ROOT], reach[child], s);
+                    case 2 -> pairRow(i, reach[ROOT], reach[child], s);
+                    default -> row(i, reach[ROOT], reach[child], s);
+                };
+                if (!alive) {
                     continue;
                 }
                 for (Terminal terminal : terminals[child]) {
-                    report(terminal, i, text, wordStart, width, flat, rows, hits);
+                    report(terminal, i, s);
                 }
-                descend(child, i, text, wordStart, width, flat, rows, hits);
+                descend(child, i, s);
             }
         }
 
-        /** Fills row {@code i} and returns its smallest value. */
-        private static int row(int i, NormalisedText text, int wordStart, int width, Rows rows) {
-            int[] above = rows.distance[i - 1];
-            int[] aboveStart = rows.start[i - 1];
-            int[] current = rows.distance[i];
-            int[] currentStart = rows.start[i];
-            int letter = rows.path[i];
-            current[0] = i;
-            currentStart[0] = 0;
-            int least = i;
-            for (int j = 1; j <= width; j++) {
-                int at = text.codePointAt(wordStart + j - 1);
-                int best = above[j - 1] + (letter == at ? 0 : 1);
-                int began = aboveStart[j - 1];
-                if (i > 1
-                        && j > 1
-                        && letter == text.codePointAt(wordStart + j - 2)
-                        && rows.path[i - 1] == at
-                        && rows.distance[i - 2][j - 2] + 1 < best) {
-                    best = rows.distance[i - 2][j - 2] + 1;
-                    began = rows.start[i - 2][j - 2];
-                }
-                if (above[j] + 1 < best) {
-                    best = above[j] + 1;
-                    began = aboveStart[j];
-                }
-                if (current[j - 1] + 1 < best) {
-                    best = current[j - 1] + 1;
-                    began = currentStart[j - 1];
-                }
-                current[j] = best;
-                currentStart[j] = began;
-                least = Math.min(least, best);
-            }
-            return least;
+        private boolean fits(int node, int width) {
+            return shortest[node] <= width && width <= longest[node];
         }
 
-        private void report(
-                Terminal terminal,
-                int i,
-                NormalisedText text,
-                int wordStart,
-                int width,
-                boolean flat,
-                Rows rows,
-                Hits hits) {
-            int[] distances = rows.distance[i];
+        /**
+         * Fills bit row {@code i} for distances 0 to {@code tolerance} and says whether any column is
+         * within {@code alive}. Column {@code j} is within {@code d} when the previous row is within
+         * {@code d} at {@code j - 1} and the letters match; or within {@code d - 1} at {@code j - 1}
+         * (substitution) or at {@code j} (the spelling's letter unmatched); or this row is within
+         * {@code d - 1} at {@code j - 1} (the word's letter unmatched); or two rows up is within
+         * {@code d - 1} at {@code j - 2} and the two letters are swapped.
+         */
+        private static boolean row(int i, int tolerance, int alive, Scratch s) {
+            int words = s.words;
+            long[] above = s.bits[i - 1];
+            long[] current = s.bits[i];
+            long[] twoAbove = s.bits[Math.max(0, i - 2)];
+            int letter = s.pathMask[i];
+            int previous = i >= 2 ? s.pathMask[i - 1] : -1;
+            boolean swaps = i >= 2 && letter >= 0 && previous >= 0;
+            for (int d = 0; d <= tolerance; d++) {
+                int at = d * words;
+                int below = at - words;
+                for (int w = 0; w < words; w++) {
+                    long x = shift(above, at, w, 1) & s.mask(letter, w);
+                    if (d > 0) {
+                        x |= shift(above, below, w, 1) | above[below + w] | shift(current, below, w, 1);
+                        if (swaps) {
+                            long letterBefore = (s.mask(letter, w) << 1) | (w == 0 ? 0L : s.mask(letter, w - 1) >>> 63);
+                            x |= shift(twoAbove, below, w, 2) & s.mask(previous, w) & letterBefore;
+                        }
+                    }
+                    current[at + w] = w == words - 1 ? x & s.lastWord : x;
+                }
+            }
+            for (int w = 0; w < words; w++) {
+                if (current[alive * words + w] != 0) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** {@link #row} for a word shorter than 64 code points, where each bit set is one {@code long}. */
+        private static boolean shortRow(int i, int tolerance, int alive, Scratch s) {
+            long[] above = s.bits[i - 1];
+            long[] current = s.bits[i];
+            long[] twoAbove = s.bits[Math.max(0, i - 2)];
+            long letter = s.mask(s.pathMask[i], 0);
+            long swap = i >= 2 ? (letter << 1) & s.mask(s.pathMask[i - 1], 0) : 0L;
+            long last = s.lastWord;
+            current[0] = (above[0] << 1) & letter & last;
+            for (int d = 1; d <= tolerance; d++) {
+                long lower = above[d - 1];
+                long matched = (above[d] << 1) & letter;
+                long edited = (lower << 1) | lower | (current[d - 1] << 1);
+                long swapped = (twoAbove[d - 1] << 2) & swap;
+                current[d] = (matched | edited | swapped) & last;
+            }
+            return current[alive] != 0;
+        }
+
+        /**
+         * {@link #row} for a word of 64 to 127 code points, where each bit set is two {@code long}s: the
+         * flat candidate of a full-length input. Bits shifted out of the low half carry into the high.
+         */
+        private static boolean pairRow(int i, int tolerance, int alive, Scratch s) {
+            long[] above = s.bits[i - 1];
+            long[] current = s.bits[i];
+            long[] twoAbove = s.bits[Math.max(0, i - 2)];
+            long letterLow = s.mask(s.pathMask[i], 0);
+            long letterHigh = s.mask(s.pathMask[i], 1);
+            long swapLow = 0L;
+            long swapHigh = 0L;
+            if (i >= 2) {
+                swapLow = (letterLow << 1) & s.mask(s.pathMask[i - 1], 0);
+                swapHigh = ((letterHigh << 1) | (letterLow >>> 63)) & s.mask(s.pathMask[i - 1], 1);
+            }
+            long last = s.lastWord;
+            current[0] = (above[0] << 1) & letterLow;
+            current[1] = ((above[1] << 1) | (above[0] >>> 63)) & letterHigh & last;
+            for (int d = 1; d <= tolerance; d++) {
+                int at = 2 * d;
+                int below = at - 2;
+                long lowerLow = above[below];
+                long lowerHigh = above[below + 1];
+                long matchedLow = (above[at] << 1) & letterLow;
+                long matchedHigh = ((above[at + 1] << 1) | (above[at] >>> 63)) & letterHigh;
+                long editedLow = (lowerLow << 1) | lowerLow | (current[below] << 1);
+                long editedHigh = ((lowerHigh << 1) | (lowerLow >>> 63))
+                        | lowerHigh
+                        | ((current[below + 1] << 1) | (current[below] >>> 63));
+                long swappedLow = (twoAbove[below] << 2) & swapLow;
+                long swappedHigh = ((twoAbove[below + 1] << 2) | (twoAbove[below] >>> 62)) & swapHigh;
+                current[at] = matchedLow | editedLow | swappedLow;
+                current[at + 1] = (matchedHigh | editedHigh | swappedHigh) & last;
+            }
+            return (current[2 * alive] | current[2 * alive + 1]) != 0;
+        }
+
+        /** Word {@code w} of the bit set at {@code offset}, shifted towards higher columns by {@code by} (1 or 2). */
+        private static long shift(long[] row, int offset, int w, int by) {
+            long carried = w == 0 ? 0L : row[offset + w - 1] >>> (64 - by);
+            return (row[offset + w] << by) | carried;
+        }
+
+        /** The smallest distance up to {@code tolerance} at column {@code j} of row {@code i}, or {@code tolerance + 1}. */
+        private static int distanceAt(int i, int j, int tolerance, Scratch s) {
+            long bit = 1L << (j & 63);
+            for (int d = 0; d <= tolerance; d++) {
+                if ((s.bits[i][d * s.words + (j >>> 6)] & bit) != 0) {
+                    return d;
+                }
+            }
+            return tolerance + 1;
+        }
+
+        /** The last column from 1 within {@code d} in row {@code i}, or 0. */
+        private static int lastColumn(int i, int d, Scratch s) {
+            for (int w = s.words - 1; w >= 0; w--) {
+                long x = s.bits[i][d * s.words + w];
+                if (w == 0) {
+                    x &= ~1L;
+                }
+                if (x != 0) {
+                    return 64 * w + 63 - Long.numberOfLeadingZeros(x);
+                }
+            }
+            return 0;
+        }
+
+        private void report(Terminal terminal, int i, Scratch s) {
             int tolerance = terminal.tolerance();
-            boolean wholeWord;
-            if (floating) {
-                if (flat && terminal.mode() != MatchMode.ANYWHERE) {
-                    return;
-                }
-                wholeWord = false;
-            } else {
-                if (!flat && terminal.mode() == MatchMode.STEM) {
-                    return;
-                }
-                wholeWord = flat || terminal.mode() == MatchMode.WHOLE_WORD;
-            }
-            int wordEnd = wordStart + width;
-            if (wholeWord) {
-                int distance = distances[width];
-                // The flat candidate is one word; the check is the exact matcher's, so the two cannot drift.
-                boolean covers = !flat || Words.noWordsOutside(text, wordStart, wordEnd);
-                if (distance >= 1 && distance <= tolerance && covers) {
-                    hits.hit(terminal.entry(), wordStart, wordEnd, distance, wordStart, wordEnd);
+            if (terminal.whole()) {
+                int distance = distanceAt(i, s.width, tolerance, s);
+                if (distance >= 1 && distance <= tolerance) {
+                    s.add(terminal.entry(), 0, s.width, distance, true);
                 }
                 return;
             }
-            // Alignments within tolerance, by end; overlapping ones form a group, which reports its best.
+            if (lastColumn(i, tolerance, s) == 0) {
+                return;
+            }
+            if (floating) {
+                reportFloating(terminal, i, s);
+                return;
+            }
+            // A prefix: every alignment starts at column 0, so they are one group.
+            if (lastColumn(i, 0, s) > 0) {
+                return;
+            }
+            for (int d = 1; d <= tolerance; d++) {
+                int end = lastColumn(i, d, s);
+                if (end > 0) {
+                    s.add(terminal.entry(), 0, end, d, false);
+                    return;
+                }
+            }
+        }
+
+        /**
+         * Rebuilds the plain table along this spelling alone, tracking where each alignment began,
+         * and reports the best alignment of each group of overlapping ones. Only reached on a hit.
+         */
+        private static void reportFloating(Terminal terminal, int i, Scratch s) {
+            for (int j = 0; j <= s.width; j++) {
+                s.distance[0][j] = 0;
+                s.start[0][j] = j;
+            }
+            for (int row = 1; row <= i; row++) {
+                plainRow(row, s);
+            }
+            int[] distances = s.distance[i];
+            int tolerance = terminal.tolerance();
             int bestStart = -1;
             int bestEnd = -1;
             int best = Integer.MAX_VALUE;
             int groupEnd = -1;
-            for (int j = 1; j <= width; j++) {
+            for (int j = 1; j <= s.width; j++) {
                 int distance = distances[j];
-                int began = floating ? rows.start[i][j] : 0;
+                int began = s.start[i][j];
                 if (distance > tolerance || began >= j) {
                     continue;
                 }
                 if (began >= groupEnd && best != Integer.MAX_VALUE) {
-                    emit(terminal, best, wordStart + bestStart, wordStart + bestEnd, wordStart, wordEnd, hits);
+                    emit(terminal, best, bestStart, bestEnd, s);
                     best = Integer.MAX_VALUE;
                 }
                 if (distance < best
@@ -303,15 +612,48 @@ final class FuzzyIndex {
                 groupEnd = Math.max(groupEnd, j);
             }
             if (best != Integer.MAX_VALUE) {
-                emit(terminal, best, wordStart + bestStart, wordStart + bestEnd, wordStart, wordEnd, hits);
+                emit(terminal, best, bestStart, bestEnd, s);
+            }
+        }
+
+        /** One row of the plain floating table, with the column each alignment began at. */
+        private static void plainRow(int i, Scratch s) {
+            int[] above = s.distance[i - 1];
+            int[] aboveStart = s.start[i - 1];
+            int[] current = s.distance[i];
+            int[] currentStart = s.start[i];
+            int letter = s.path[i];
+            int previous = s.path[i - 1];
+            current[0] = i;
+            currentStart[0] = 0;
+            for (int j = 1; j <= s.width; j++) {
+                int at = s.word[j - 1];
+                int best = above[j - 1] + (letter == at ? 0 : 1);
+                int began = aboveStart[j - 1];
+                if (i > 1 && j > 1 && letter == s.word[j - 2] && previous == at) {
+                    int swapped = s.distance[i - 2][j - 2] + 1;
+                    if (swapped < best) {
+                        best = swapped;
+                        began = s.start[i - 2][j - 2];
+                    }
+                }
+                if (above[j] + 1 < best) {
+                    best = above[j] + 1;
+                    began = aboveStart[j];
+                }
+                if (current[j - 1] + 1 < best) {
+                    best = current[j - 1] + 1;
+                    began = currentStart[j - 1];
+                }
+                current[j] = best;
+                currentStart[j] = began;
             }
         }
 
         /** A group whose best alignment is exact is the exact matcher's. */
-        private static void emit(
-                Terminal terminal, int distance, int start, int end, int wordStart, int wordEnd, Hits hits) {
+        private static void emit(Terminal terminal, int distance, int start, int end, Scratch s) {
             if (distance > 0) {
-                hits.hit(terminal.entry(), start, end, distance, wordStart, wordEnd);
+                s.add(terminal.entry(), start, end, distance, false);
             }
         }
     }
@@ -377,21 +719,30 @@ final class FuzzyIndex {
             }
             Terminal[][] ends = new Terminal[size][];
             int[] reach = new int[size];
+            int[] shortest = new int[size];
+            int[] longest = new int[size];
             int maxDepth = 0;
             // Breadth-first order visits parents before children, so walking it backwards sees every child first.
             for (int k = size - 1; k >= 0; k--) {
                 int old = order[k];
                 int id = newId[old];
                 ends[id] = terminals.get(old).toArray(Terminal[]::new);
+                shortest[id] = Integer.MAX_VALUE;
+                longest[id] = Integer.MIN_VALUE;
                 for (Terminal terminal : ends[id]) {
                     reach[id] = Math.max(reach[id], terminal.tolerance());
+                    shortest[id] = Math.min(shortest[id], depth[id] - terminal.tolerance());
+                    longest[id] = Math.max(
+                            longest[id], terminal.whole() ? depth[id] + terminal.tolerance() : Integer.MAX_VALUE);
                 }
                 for (int child = childStart[id]; child < childEnd[id]; child++) {
                     reach[id] = Math.max(reach[id], reach[child]);
+                    shortest[id] = Math.min(shortest[id], shortest[child]);
+                    longest[id] = Math.max(longest[id], longest[child]);
                 }
                 maxDepth = Math.max(maxDepth, depth[id]);
             }
-            return new Trie(floating, label, childStart, childEnd, reach, ends, maxDepth);
+            return new Trie(floating, label, childStart, childEnd, reach, shortest, longest, ends, maxDepth);
         }
     }
 }
