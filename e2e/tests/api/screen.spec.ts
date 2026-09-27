@@ -61,6 +61,9 @@ test.describe("POST /v1/screen", () => {
     expect(body.toLowerCase()).not.toContain("zzbadword");
     expect(body.toLowerCase()).not.toContain("society");
     expect(body).not.toContain("LEX-");
+    // Evidence (entry ids, spans) stays in the app: the answer carries the documented fields only.
+    const documented = ["decisionId", "verdict", "confidence", "categories", "reasonCodes", "recommendedAction", "versions", "rationale"];
+    expect(Object.keys(JSON.parse(body)).filter((key) => !documented.includes(key))).toEqual([]);
   });
 
   test("validation: empty text and over-long text are 400 problem details", async ({ request }) => {

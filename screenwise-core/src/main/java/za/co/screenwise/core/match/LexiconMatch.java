@@ -1,6 +1,8 @@
 package za.co.screenwise.core.match;
 
+import java.util.Objects;
 import za.co.screenwise.core.data.LexiconEntry;
+import za.co.screenwise.core.engine.Checks;
 import za.co.screenwise.core.engine.EvidenceRef;
 import za.co.screenwise.core.engine.Signal;
 import za.co.screenwise.core.engine.SignalSource;
@@ -16,6 +18,17 @@ import za.co.screenwise.core.engine.SignalSource;
  *     when only derived candidates do
  */
 public record LexiconMatch(LexiconEntry entry, int start, int end, double score) {
+
+    /**
+     * @throws IllegalArgumentException if the span is negative or empty, or the score is outside [0, 1]
+     */
+    public LexiconMatch {
+        Objects.requireNonNull(entry, "entry");
+        if (start < 0 || end <= start) {
+            throw new IllegalArgumentException("span must satisfy 0 <= start < end");
+        }
+        score = Checks.unitInterval(score, "score");
+    }
 
     /**
      * The occurrence as evidence for the policy: category, target group and severity from the entry,

@@ -56,6 +56,7 @@ public final class LexiconMatcher {
      * hyphen or run together is recognised through the separator candidates.
      */
     public static LexiconMatcher build(List<LexiconEntry> entries, Normaliser normaliser) {
+        // Build-time structures may box; matching never touches them.
         List<LexiconEntry> active = new ArrayList<>();
         List<int[]> patterns = new ArrayList<>();
         List<Integer> owners = new ArrayList<>();
