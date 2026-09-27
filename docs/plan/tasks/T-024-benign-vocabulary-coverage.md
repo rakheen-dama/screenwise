@@ -2,7 +2,7 @@
 id: T-024
 title: Tokeniser and benign-vocabulary coverage
 phase: 1
-status: todo
+status: in_progress
 owner: agent
 model: opus
 depends_on: [T-020]
