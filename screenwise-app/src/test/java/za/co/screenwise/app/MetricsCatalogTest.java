@@ -57,6 +57,7 @@ class MetricsCatalogTest {
             "za.co.screenwise.app.decision.DecisionWriter",
             "za.co.screenwise.app.decision.PartitionMaintenance",
             "za.co.screenwise.app.decision.RetentionJob",
+            "za.co.screenwise.app.screening.ResultCache",
             "za.co.screenwise.app.screening.ScreeningMetrics",
             "za.co.screenwise.app.screening.SnapshotReloader",
             "za.co.screenwise.app.screening.VersionListener");

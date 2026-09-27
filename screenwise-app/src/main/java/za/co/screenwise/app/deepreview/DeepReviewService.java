@@ -81,7 +81,7 @@ public class DeepReviewService {
      */
     public DecisionResponse review(UUID id, ClientId client) {
         StoredDecision decision =
-                decisions.find(id, client).orElseThrow(() -> ApiProblem.notFound("No decision with that id."));
+                decisions.findStored(id, client).orElseThrow(() -> ApiProblem.notFound("No decision with that id."));
         Optional<DeepReviewOutcome> earlier = reviews.find(id, client.value());
         if (earlier.isPresent()) {
             return response(decision, earlier.get());

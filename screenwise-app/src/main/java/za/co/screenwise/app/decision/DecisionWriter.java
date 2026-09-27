@@ -23,12 +23,9 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
-import org.springframework.dao.DataAccessResourceFailureException;
-import org.springframework.dao.RecoverableDataAccessException;
-import org.springframework.dao.TransientDataAccessException;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.TransactionException;
 import za.co.screenwise.app.platform.Backoff;
+import za.co.screenwise.app.platform.DatabaseFailures;
 
 /**
  * Persists decisions after the response, so the database never sits on the request path (ADR 0003,
@@ -41,7 +38,7 @@ import za.co.screenwise.app.platform.Backoff;
  *   <li>Queue full: {@code submit} refuses the decision and counts it as {@code
  *       screenwise.decisions.dropped} with {@code reason=queue_full}; the caller answers 503, so no
  *       decision is answered without a record.
- *   <li>Database unreachable ({@link #unreachable}): the batch stays and is retried with capped
+ *   <li>Database unreachable ({@link DatabaseFailures#unreachable}): the batch stays and is retried with capped
  *       exponential backoff for as long as the writer runs, each retry counted as {@code
  *       screenwise.decisions.write.retries}.
  *   <li>Any other failure: the batch is written one decision at a time, and a decision that fails
@@ -207,7 +204,7 @@ public final class DecisionWriter implements SmartLifecycle {
                 succeeded(batch);
                 return true;
             } catch (RuntimeException e) {
-                if (!unreachable(e)) {
+                if (!DatabaseFailures.unreachable(e)) {
                     log.warn(
                             "Decision batch of {} failed: {}",
                             batch.size(),
@@ -229,19 +226,6 @@ public final class DecisionWriter implements SmartLifecycle {
                 }
             }
         }
-    }
-
-    /**
-     * True for the failures that mean the database is not reachable or not answering, which a retry
-     * can outlast. Spring files a failed connection under {@link DataAccessResourceFailureException},
-     * a non-transient type, so the list is explicit rather than {@link TransientDataAccessException}
-     * alone.
-     */
-    static boolean unreachable(RuntimeException e) {
-        return e instanceof DataAccessResourceFailureException
-                || e instanceof TransientDataAccessException
-                || e instanceof RecoverableDataAccessException
-                || e instanceof TransactionException;
     }
 
     /**

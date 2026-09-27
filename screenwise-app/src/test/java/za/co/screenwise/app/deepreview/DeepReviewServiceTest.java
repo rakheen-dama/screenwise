@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import za.co.screenwise.app.decision.DecisionFixture;
 import za.co.screenwise.app.decision.DecisionRecord;
 import za.co.screenwise.app.decision.DecisionResponse;
@@ -52,9 +53,22 @@ class DeepReviewServiceTest {
     private final DeepReviewService service = service(Optional.of(provider));
 
     @Test
+    void aDecisionNotYetStoredIs503AndNothingIsRecordedSoNoReviewCanPointAtAMissingDecision() {
+        DecisionRecord decision = decisions.submitReview(A.value());
+
+        assertThatThrownBy(() -> service.review(decision.id(), A))
+                .isInstanceOfSatisfying(
+                        ApiProblem.class,
+                        problem -> assertThat(problem.status()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
+        assertThat(provider.requests).isEmpty();
+        assertThat(reviews.recorded).isEmpty();
+    }
+
+    @Test
     void theFakeProviderEscalatesAReviewDecisionAndItIsQueued() {
         DeepReviewService withFake = service(Optional.of(new FakeDeepReviewProvider()));
         DecisionRecord decision = decisions.submitReview(A.value());
+        decisions.flush();
 
         DecisionResponse response = withFake.review(decision.id(), A);
 
@@ -75,6 +89,7 @@ class DeepReviewServiceTest {
     @Test
     void theProviderSeesTheDecisionWithItsText() {
         DecisionRecord decision = decisions.submitReview(A.value());
+        decisions.flush();
 
         service.review(decision.id(), A);
 
@@ -89,6 +104,7 @@ class DeepReviewServiceTest {
     void aConfidentProviderVerdictIsReturnedAndRecorded() {
         provider.next = new DeepReviewOutcome(DeepReviewOutcome.Verdict.ALLOW, "A place name.");
         DecisionRecord decision = decisions.submitReview(A.value());
+        decisions.flush();
 
         DecisionResponse response = service.review(decision.id(), A);
 
@@ -111,6 +127,7 @@ class DeepReviewServiceTest {
     @Test
     void anUnknownOrAnotherClientsDecisionIs404AndNothingIsAsked() {
         DecisionRecord decision = decisions.submitReview(A.value());
+        decisions.flush();
 
         assertProblem(() -> service.review(decision.id(), B), 404);
         assertProblem(() -> service.review(UUID.randomUUID(), A), 404);
@@ -121,6 +138,7 @@ class DeepReviewServiceTest {
     @Test
     void aDecisionThatIsNotReviewIs409AndNothingIsAsked() {
         DecisionRecord blocked = decisions.submitBlocked(A.value());
+        decisions.flush();
 
         assertProblem(() -> service.review(blocked.id(), A), 409);
         assertThat(provider.requests).isEmpty();
@@ -146,6 +164,7 @@ class DeepReviewServiceTest {
                         List.of(ReasonCode.UNCERTAIN),
                         new Versions(3, "none", 1),
                         "zzbrand club"));
+        decisions.flush();
 
         assertProblem(() -> service.review(decision.id(), A), 409);
         assertThat(provider.requests).isEmpty();
@@ -155,6 +174,7 @@ class DeepReviewServiceTest {
     void aFailingProviderDegradesToEscalatedNeverAllow() {
         provider.fail = true;
         DecisionRecord decision = decisions.submitReview(A.value());
+        decisions.flush();
 
         DecisionResponse response = service.review(decision.id(), A);
 
@@ -170,6 +190,7 @@ class DeepReviewServiceTest {
     void noConfiguredProviderEscalatesToo() {
         DeepReviewService none = service(Optional.empty());
         DecisionRecord decision = decisions.submitReview(A.value());
+        decisions.flush();
 
         DecisionResponse response = none.review(decision.id(), A);
 
@@ -183,6 +204,7 @@ class DeepReviewServiceTest {
     @Test
     void aRetryReturnsTheStoredOutcomeWithoutAskingOrQueueingAgain() {
         DecisionRecord decision = decisions.submitReview(A.value());
+        decisions.flush();
         DecisionResponse first = service.review(decision.id(), A);
         provider.next = new DeepReviewOutcome(DeepReviewOutcome.Verdict.BLOCK, "Changed its mind.");
 
@@ -197,6 +219,7 @@ class DeepReviewServiceTest {
     @Test
     void whenAConcurrentCallStoredFirstItsOutcomeIsReturnedAndNothingIsStoredTwice() {
         DecisionRecord decision = decisions.submitReview(A.value());
+        decisions.flush();
         DeepReviewOutcome theirs = new DeepReviewOutcome(DeepReviewOutcome.Verdict.BLOCK, "Stored first.");
         provider.next = new DeepReviewOutcome(DeepReviewOutcome.Verdict.ESCALATED, "Stored second.");
         // The other call commits between this call's find and its record.
@@ -229,6 +252,7 @@ class DeepReviewServiceTest {
         TickingClock clock = new TickingClock(Duration.ofMillis(120));
         DeepReviewService timed = new DeepReviewService(decisions.lookup(), reviews, Optional.of(provider), clock);
         DecisionRecord decision = decisions.submitReview(A.value());
+        decisions.flush();
 
         timed.review(decision.id(), A);
 

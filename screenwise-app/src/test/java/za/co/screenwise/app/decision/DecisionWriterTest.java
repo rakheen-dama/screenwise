@@ -16,11 +16,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.QueryTimeoutException;
-import org.springframework.dao.RecoverableDataAccessException;
-import org.springframework.jdbc.CannotGetJdbcConnectionException;
-import org.springframework.transaction.CannotCreateTransactionException;
 
 class DecisionWriterTest {
 
@@ -113,21 +108,6 @@ class DecisionWriterTest {
         assertThat(dropped("write_failed")).isEqualTo(1);
         assertThat(meters.counter("screenwise.decisions.written").count()).isEqualTo(2);
         assertThat(writer.awaitWritten(bad.id(), Duration.ZERO)).isEqualTo(DecisionWriter.WriteState.NOT_PENDING);
-    }
-
-    @Test
-    void onlyAnUnreachableDatabaseCountsAsWorthRetrying() {
-        assertThat(DecisionWriter.unreachable(new CannotGetJdbcConnectionException("down")))
-                .isTrue();
-        assertThat(DecisionWriter.unreachable(new QueryTimeoutException("slow")))
-                .isTrue();
-        assertThat(DecisionWriter.unreachable(new RecoverableDataAccessException("reconnect")))
-                .isTrue();
-        assertThat(DecisionWriter.unreachable(new CannotCreateTransactionException("no connection")))
-                .isTrue();
-        assertThat(DecisionWriter.unreachable(new DataIntegrityViolationException("bad row")))
-                .isFalse();
-        assertThat(DecisionWriter.unreachable(new IllegalStateException("bug"))).isFalse();
     }
 
     @Test

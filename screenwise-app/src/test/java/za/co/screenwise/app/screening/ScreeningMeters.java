@@ -18,6 +18,7 @@ public final class ScreeningMeters {
     /** Registers this feature's meters on {@code meters}; nothing is started or connected. */
     public static void registerAll(MeterRegistry meters) {
         new ScreeningMetrics(meters);
+        new ResultCache(new ResultCacheProperties(10, Duration.ofMinutes(1)), meters);
         SnapshotReloader.loadInitial(new EmptySource(), Clock.systemUTC(), meters);
         new VersionListener(
                 new SimpleDriverDataSource(),

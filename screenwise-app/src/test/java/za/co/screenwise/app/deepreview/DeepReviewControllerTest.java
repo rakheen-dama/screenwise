@@ -31,6 +31,7 @@ class DeepReviewControllerTest {
     @Test
     void syncIsTheDefaultAndEscalatesThroughTheFake() throws Exception {
         DecisionRecord decision = decisions.submitReview(A.value());
+        decisions.flush();
 
         mvc.perform(post("/v1/decisions/{id}/deep-review", decision.id()).requestAttr(ClientId.ATTRIBUTE, A))
                 .andExpect(status().isOk())
@@ -47,6 +48,7 @@ class DeepReviewControllerTest {
     @Test
     void asyncIsNotAvailableYet() throws Exception {
         DecisionRecord decision = decisions.submitReview(A.value());
+        decisions.flush();
 
         mvc.perform(post("/v1/decisions/{id}/deep-review?mode=async", decision.id())
                         .requestAttr(ClientId.ATTRIBUTE, A))
@@ -57,6 +59,7 @@ class DeepReviewControllerTest {
     @Test
     void anUnknownDecisionIs404AndABlockIs409AsProblemDetails() throws Exception {
         DecisionRecord blocked = decisions.submitBlocked(A.value());
+        decisions.flush();
 
         mvc.perform(post("/v1/decisions/{id}/deep-review", UUID.randomUUID()).requestAttr(ClientId.ATTRIBUTE, A))
                 .andExpect(status().isNotFound())

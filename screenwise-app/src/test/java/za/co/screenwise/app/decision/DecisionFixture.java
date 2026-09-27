@@ -2,6 +2,7 @@ package za.co.screenwise.app.decision;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
@@ -17,9 +18,22 @@ public final class DecisionFixture {
 
     private final FakeDecisionRepository repository = new FakeDecisionRepository();
     private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
-    private final DecisionWriter writer = new DecisionWriter(
-            repository, Decisions.writerProperties(100, 100), meters, Clock.fixed(Decisions.AT, ZoneOffset.UTC));
-    private final DecisionLookup lookup = new DecisionLookup(writer, repository);
+    private final DecisionWriter writer;
+    private final DecisionLookup lookup;
+
+    public DecisionFixture() {
+        this(100);
+    }
+
+    /** A writer that holds at most {@code queueCapacity} decisions; a lookup that waits 50 ms for a write. */
+    public DecisionFixture(int queueCapacity) {
+        writer = new DecisionWriter(
+                repository,
+                Decisions.writerProperties(queueCapacity, 100),
+                meters,
+                Clock.fixed(Decisions.AT, ZoneOffset.UTC));
+        lookup = new DecisionLookup(writer, repository, Duration.ofMillis(50));
+    }
 
     public DecisionWriter writer() {
         return writer;

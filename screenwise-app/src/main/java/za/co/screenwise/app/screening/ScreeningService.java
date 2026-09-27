@@ -3,6 +3,7 @@ package za.co.screenwise.app.screening;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.IllformedLocaleException;
 import java.util.Locale;
 import java.util.Optional;
@@ -25,8 +26,13 @@ import za.co.screenwise.core.engine.ScreeningResult;
 import za.co.screenwise.core.engine.TextType;
 
 /**
- * The first call (ADR 0003): validate, screen against the current snapshot, hand the decision to
- * the writer, answer. Nothing here waits on the database or the network.
+ * The first call (ADR 0003): validate, screen against the current snapshot (through the {@link
+ * ResultCache}), hand the decision to the writer, answer. Nothing here waits on the database or the
+ * network.
+ *
+ * <p>With a {@code clientRef}, the decision id is derived ({@link DecisionIds}), so a replay gets the
+ * same decision on any instance (ADR 0011). When the writer's queue is full the call is 503: no
+ * decision is answered without a record.
  *
  * <p>Validation happens before any work, and a rejection names the field and the rule, never the
  * value: the text is screened content, and the profile name and locale are client-supplied.
@@ -40,8 +46,11 @@ public class ScreeningService {
     static final String DECISION_ID_KEY = "screenwise.decision.id";
     static final int GROUP_NAME_MAX_CODE_POINTS = 100;
     static final int CLIENT_REF_MAX_LENGTH = 128;
+    /** How long a client is asked to wait when the writer's queue is full. */
+    static final Duration QUEUE_FULL_RETRY_AFTER = Duration.ofSeconds(10);
 
     private final ScreeningEngine engine;
+    private final ResultCache results;
     private final DecisionWriter writer;
     private final Clock clock;
     private final ScreeningMetrics metrics;
@@ -49,11 +58,13 @@ public class ScreeningService {
 
     ScreeningService(
             ScreeningEngine engine,
+            ResultCache results,
             DecisionWriter writer,
             Clock clock,
             ScreeningMetrics metrics,
             ObservationRegistry observations) {
         this.engine = engine;
+        this.results = results;
         this.writer = writer;
         this.clock = clock;
         this.metrics = metrics;
@@ -63,24 +74,28 @@ public class ScreeningService {
     /**
      * Screens one request for {@code client}.
      *
-     * @throws ApiProblem 400 if the request breaks a validation rule
+     * @throws ApiProblem 400 if the request breaks a validation rule, 503 if the decision cannot be
+     *     queued for writing
      */
-    // SKELETON: completed by T-034 (decision cache and clientRef idempotency)
     public DecisionResponse screen(ClientId client, ScreenRequestBody body) {
         // One read of the snapshot: the profile is checked against the snapshot that screens.
         EngineSnapshot snapshot = engine.current();
         ScreeningRequest request = validate(body, snapshot);
         long started = System.nanoTime();
-        ScreeningResult result = snapshot.screen(request);
+        ScreeningResult result = results.screen(snapshot, request);
         long engineNanos = System.nanoTime() - started;
         metrics.record(request.textType(), result, engineNanos);
-        DecisionRecord decision =
-                new DecisionRecord(UUID.randomUUID(), client.value(), request, result, clock.instant());
+        Optional<String> clientRef = Optional.ofNullable(body.clientRef());
+        UUID id = clientRef
+                .map(ref -> DecisionIds.derived(client.value(), ref, request, result))
+                .orElseGet(UUID::randomUUID);
+        DecisionRecord decision = new DecisionRecord(id, client.value(), request, result, clock.instant(), clientRef);
         correlate(decision.id());
         // Ties the log line's trace id to the decision; the id and verdict only, never the text.
         log.debug("Decision {}: {} in {} µs", decision.id(), result.verdict(), engineNanos / 1_000);
-        // A decision the writer drops is still answered; only its record is lost (DecisionWriter).
-        writer.submit(decision);
+        if (!writer.submit(decision)) {
+            throw ApiProblem.serviceUnavailable("The service is at capacity; try again later.", QUEUE_FULL_RETRY_AFTER);
+        }
         return DecisionResponse.of(StoredDecision.of(decision));
     }
 
