@@ -3,13 +3,18 @@ package za.co.screenwise.app.platform;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.Objects;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.jdbc.CannotGetJdbcConnectionException;
 import org.springframework.mock.http.MockHttpInputMessage;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.context.request.ServletWebRequest;
 
 class ProblemDetailsAdviceTest {
@@ -48,5 +53,46 @@ class ProblemDetailsAdviceTest {
 
         assertThat(problem.getStatus()).isEqualTo(400);
         assertThat(problem.getDetail()).isEqualTo("The request body is not valid JSON of the expected shape.");
+    }
+
+    @Test
+    void aDatabaseThatIsAwayIs503WithRetryAfterAndNoDriverMessage() {
+        var e = new CannotGetJdbcConnectionException("connection to zzbadword refused");
+
+        ResponseEntity<ProblemDetail> answer = advice.dataAccess(e);
+
+        assertThat(answer.getStatusCode().value()).isEqualTo(503);
+        assertThat(answer.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("10");
+        assertThat(Objects.requireNonNull(answer.getBody()).getDetail())
+                .isEqualTo("The decision store is unavailable; try again later.");
+    }
+
+    @Test
+    void aTransactionThatCannotStartIs503Too() {
+        ResponseEntity<ProblemDetail> answer =
+                advice.transaction(new CannotCreateTransactionException("no connection"));
+
+        assertThat(answer.getStatusCode().value()).isEqualTo(503);
+    }
+
+    @Test
+    void anyOtherDataAccessFailureIs500WithTheFixedDetail() {
+        ResponseEntity<ProblemDetail> answer =
+                advice.dataAccess(new DataIntegrityViolationException("duplicate zzbadword"));
+
+        assertThat(answer.getStatusCode().value()).isEqualTo(500);
+        assertThat(Objects.requireNonNull(answer.getBody()).getDetail())
+                .isEqualTo("The request could not be processed.");
+    }
+
+    @Test
+    void anApiProblemWithRetryAfterCarriesTheHeaderInSeconds() {
+        ResponseEntity<ProblemDetail> answer =
+                advice.apiProblem(ApiProblem.serviceUnavailable("At capacity.", Duration.ofSeconds(7)));
+
+        assertThat(answer.getStatusCode().value()).isEqualTo(503);
+        assertThat(answer.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("7");
+        assertThat(advice.apiProblem(ApiProblem.notFound("No.")).getHeaders().containsHeader(HttpHeaders.RETRY_AFTER))
+                .isFalse();
     }
 }
