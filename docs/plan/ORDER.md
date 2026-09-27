@@ -40,7 +40,7 @@ Last revised: 2026-09-27 (T-024 done).
 | # | Task | Model | After | Why here |
 | --- | --- | --- | --- | --- |
 | 10 | **T-021** Lexicon matcher: match modes, allow-phrases, spans | fable | T-020 | **Done, PR #44.** Critical path. |
-| 11 | **T-024** Tokeniser and benign-vocabulary coverage | opus | T-020 | **Done, PR #PRNUM.** Unlocks T-044 (with H-004), the biggest lever on the 90% target, and T-031 follow-up 2. |
+| 11 | **T-024** Tokeniser and benign-vocabulary coverage | opus | T-020 | **Done, PR #46.** Unlocks T-044 (with H-004), the biggest lever on the 90% target, and T-031 follow-up 2. |
 | 12 | **T-023** Restricted-name matcher | opus | T-020 | **Next.** |
 | 13 | **T-034** Decision writer durability, cache, idempotency | fable | T-032 | **Human gate:** its durability ADR needs your acceptance. Unlocks T-038. |
 | 14 | **T-043** Policy profiles as data | opus | T-025 | |
