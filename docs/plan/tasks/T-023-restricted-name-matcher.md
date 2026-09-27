@@ -39,4 +39,15 @@ Deterministic matching of restricted names with rules, qualifiers and exceptions
 
 ## Plan
 
+T-025 already landed the policy half (`PolicyInput.verifiedOwnerClaims`, `PolicyProfile.verifiedOwners`, `PolicyDecision.claimedRestrictedNames`), so this task is the matcher and the plumbing.
+
+1. `RestrictedNameMatcher.match(List<NormalisedText>)`, the same contract as `LexiconMatcher.match`: primary first. The rule is judged per candidate (a name, its qualifier and EXACT's "no other words" all in one reading). In the flat candidate a name or exception must cover the whole candidate, as the lexicon's non-ANYWHERE modes do. Exceptions are indexed in primary and flat form, bind as whole words, and cancel a hit of their own entry whose original span they cover, found in any candidate. One match per entry: the first uncancelled qualifying hit, primary candidate first.
+2. The signal carries the hit's span (`EvidenceRef(id, start, end)`), as the existing test name already promises.
+3. `ScreeningRequest` gains `Set<String> verifiedOwnerClaims` (copied, no blanks); the existing constructors keep working with no claims. `EngineSnapshot` runs the matcher on every candidate and passes claims into `PolicyInput`.
+4. `ScreeningResult` gains `List<EvidenceRef> claimedRestrictedNames` from the decision (the skip in the result's evidence); the six-argument constructor stays, with no claims. Persisting and exposing the skip waits for the API field (T-033): follow-up.
+5. Determinism: an ArchUnit rule that the restricted-name classes never touch the lexicon matcher's types or any random source, and unit tests that a one-edit near miss never matches and repeated runs are equal.
+6. Tests first: matcher (obfuscated, exception, `zzbrandy`, per-candidate qualifiers, flat), request/result validation, engine (claim skips only the named entry, signal kept), e2e in `screen.spec.ts`.
+
+Risks: an exception phrase that runs longer than the name only in a derived reading; handled by comparing original spans. More candidates means more automaton passes on the hot path; the list is small and the automaton linear, so the cost is the lexicon's again at most.
+
 ## Follow-ups
