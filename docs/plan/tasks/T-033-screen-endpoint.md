@@ -24,7 +24,7 @@ The skeleton endpoint (T-012) becomes the documented contract in `docs/design/03
 - Confidence and reason codes flow from the full engine; `recommendedAction` for every verdict.
 - Problem details for every error class in section 4, including 405, 406 and 415; 413 arrives with T-036's size cap.
 - The locale hint: document in `03-api.md` whatever T-026 decided (weighting or none in Phase 1); it never skips a check.
-- Verified-owner claim request field only if the inbox has answered what a claim is (T-023 built the core seam); otherwise the field stays out and the doc says so.
+- Verified-owner claim request field only if the inbox has answered what a claim is (T-023 built the core seam); otherwise the field stays out and the doc says so. If it goes in, a claim must be bound to the calling client (a client may claim only names it owns): since T-043, a profile's `verifiedOwners` is data any request can select by name, so the profile alone must not let one client skip another's restricted names (T-043 security review).
 - `docs/api/openapi.yaml` committed; `e2e/tests/api/openapi.spec.ts` fetches `/v3/api-docs` and compares it, normalised, with the committed file, so drift fails e2e. Later API tasks (T-035, T-036) update the file.
 - ArchUnit rule with a fixture: a `@RestController` class depends only on its own feature's service, its DTOs, `platform` and Spring web (controllers have no business logic).
 

@@ -23,7 +23,7 @@ The final verdict is the strictest result across all categories: any BLOCK block
  "verifiedOwners": []}
 ```
 
-Every field is required and unknown fields are refused, so a typo fails the load instead of quietly changing verdicts. A row that does not parse fails the snapshot load with a message naming the row and the field, never a value, and the previous snapshot keeps serving. Each instance serves the ACTIVE version of every name. A name has at most one ACTIVE version, a stored version's rules never change (a new version carries new rules), and any change notifies the instances, which reload as they do for a lexicon change. A data set without an ACTIVE `default` is refused, because a request that names no profile gets `default`. Activation is a database operation in Phase 1 (runbook, Policy profiles); console editing is Phase 2.
+Every field is required and unknown fields are refused, so a typo fails the load instead of quietly changing verdicts. A row that does not parse fails the snapshot load with a message naming the row and the field, never a value, and the previous snapshot keeps serving. Each instance serves the ACTIVE version of every name. A name has at most one ACTIVE version, a stored version's rules never change and only a DRAFT may be deleted (a new version carries new rules), every change is audited, and any change notifies the instances, which reload as they do for a lexicon change. A data set without an ACTIVE `default` is refused, because a request that names no profile gets `default`. Activation is a database operation in Phase 1 (runbook, Policy profiles); console editing is Phase 2.
 
 **Rules evaluated in order**
 

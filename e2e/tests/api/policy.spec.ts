@@ -52,9 +52,16 @@ test.describe("policy profiles as data", () => {
     expect(after.screenwise.snapshot.state).toBe("CURRENT");
     expect(after.screenwise.snapshot.loadedAt).not.toBe(before.screenwise.snapshot.loadedAt);
     expect(sql(`select status from policy_profile where name = 'default' and version = ${current}`)).toBe("RETIRED");
+    // The database audits the activation itself: there is no application code on this path in Phase 1.
+    expect(
+      sql(
+        `select string_agg(action || ' ' || coalesce(after->>'status', ''), ',' order by id) from audit_log
+          where entity in ('policy_profile:default:${current}', 'policy_profile:default:${next}') and at > now() - interval '5 minutes'`,
+      ),
+    ).toBe("policy.status RETIRED,policy.create ACTIVE");
   });
 
-  test("a stored version's rules never change in place, and a name has one ACTIVE version", async () => {
+  test("a stored version's rules never change in place, never go away, and a name has one ACTIVE version", async () => {
     expect(() => sqlWrite(`update policy_profile set rules = '{}' where name = 'strict' and version = 1`)).toThrow(
       /only status may change/,
     );
@@ -67,6 +74,14 @@ test.describe("policy profiles as data", () => {
     expect(() =>
       sqlWrite(`update policy_profile set status = 'LIVE' where name = 'strict' and version = 1`),
     ).toThrow(/policy_profile_status/);
+    // Delete and re-insert would bring the same version back with other rules.
+    expect(() => sqlWrite(`delete from policy_profile where name = 'strict' and version = 1`)).toThrow(
+      /only a DRAFT may be deleted/,
+    );
+    expect(() => sqlWrite(`truncate policy_profile`)).toThrow(/cannot be truncated/);
+    expect(() =>
+      sqlWrite(`insert into policy_profile (name, version, rules, status) values ('Strict Two', 1, '{}', 'DRAFT')`),
+    ).toThrow(/policy_profile_name/);
     expect(sql(`select status from policy_profile where name = 'strict' and version = 1`)).toBe("ACTIVE");
   });
 });

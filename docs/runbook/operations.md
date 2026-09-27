@@ -47,7 +47,9 @@ A policy profile turns signals into a verdict (design section 10). Each row of `
 Phase 1 has no console page for profiles: activating a version is a database operation, reviewed like a data change. The table enforces the rules that keep versions meaningful:
 
 - A name has at most one ACTIVE version (`policy_profile_one_active`), so activation retires the previous version in the same transaction.
-- A stored version's `name`, `version` and `rules` never change; only `status` does. New rules are a new version.
+- A stored version's `name`, `version` and `rules` never change; only `status` does. New rules are a new version. Only a DRAFT may be deleted, and the table cannot be truncated, so a version never comes back with other rules.
+- Names are lower-case identifiers (`policy_profile_name`).
+- Every insert, status change and delete writes an `audit_log` row (`policy.create`, `policy.status`, `policy.delete`) whose actor is the database role that made it, so connect as your own role, not the application's.
 - Any committed change notifies every instance, which reloads within seconds.
 
 To activate new rules for `default`, as one transaction:
@@ -62,7 +64,7 @@ COMMIT;
 
 Start from the current version's `rules` (`SELECT rules FROM policy_profile WHERE name = 'default' AND status = 'ACTIVE'`) and change only what you mean to. Every category but `RESTRICTED_NAME` needs thresholds at `LOW`, `MEDIUM`, `HIGH` and `SEVERE`; each pair is `{"review": r, "block": b}` with `0 <= r <= b <= 1`, and `1.0` means never. A new profile name is an INSERT alone; clients can use it once the instances have reloaded.
 
-Afterwards `/actuator/info` lists the new version under `screenwise.versions.policy` on every instance. If an instance goes DEGRADED with `SnapshotLoadException`, the rules did not parse; it keeps serving the previous version. To roll back, retire the bad version and set the previous one ACTIVE again in one transaction; a retired version is never deleted, because decisions refer to it.
+Afterwards `/actuator/info` lists the new version under `screenwise.versions.policy` on every instance. If an instance goes DEGRADED with `SnapshotLoadException`, the rules did not parse; it keeps serving the previous version. To roll back, retire the bad version and set the previous one ACTIVE again in one transaction; a retired version cannot be deleted, because decisions refer to it.
 
 ## Logs and traces
 

@@ -3,10 +3,12 @@
 -- form PolicyProfileJson reads. Every instance serves the ACTIVE version of each name and reloads when
 -- that set changes.
 
--- Status mirrors EntryStatus (EnumCheckConstraintTest keeps them in step).
+-- Status mirrors EntryStatus (EnumCheckConstraintTest keeps them in step). Names are what requests send
+-- and what logs and /actuator/info print, so they are plain identifiers.
 ALTER TABLE policy_profile
     ADD CONSTRAINT policy_profile_status CHECK (status IN ('DRAFT', 'ACTIVE', 'RETIRED')),
-    ADD CONSTRAINT policy_profile_version_positive CHECK (version >= 1);
+    ADD CONSTRAINT policy_profile_version_positive CHECK (version >= 1),
+    ADD CONSTRAINT policy_profile_name CHECK (name ~ '^[a-z][a-z0-9_-]{0,62}$');
 
 -- At most one ACTIVE version per name: activating a version retires the previous one in the same
 -- transaction (runbook, Policy profiles).
@@ -14,9 +16,20 @@ CREATE UNIQUE INDEX policy_profile_one_active ON policy_profile (name) WHERE sta
 
 -- A version is one set of rules for good: every decision records the version it was made under, and
 -- the reloader only notices a change of version. Only status may change; new rules are a new version.
+-- Deleting a version would let the same name and version come back with other rules, so only a DRAFT,
+-- which no decision can have used, may be deleted, and the table cannot be truncated.
 CREATE FUNCTION policy_profile_immutable() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
+    IF TG_OP = 'TRUNCATE' THEN
+        RAISE EXCEPTION 'policy_profile cannot be truncated: versions are kept for good'
+            USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION 'policy_profile % version %: only a DRAFT may be deleted; retire it instead',
+            OLD.name, OLD.version
+            USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
     RAISE EXCEPTION 'policy_profile % version %: only status may change; insert a new version',
         OLD.name, OLD.version
         USING ERRCODE = 'integrity_constraint_violation';
@@ -24,12 +37,54 @@ END;
 $$;
 
 CREATE TRIGGER policy_profile_immutable
-BEFORE UPDATE OF name, version, rules ON policy_profile
+BEFORE UPDATE ON policy_profile
 FOR EACH ROW
 WHEN (OLD.name IS DISTINCT FROM NEW.name
       OR OLD.version IS DISTINCT FROM NEW.version
       OR OLD.rules IS DISTINCT FROM NEW.rules)
 EXECUTE FUNCTION policy_profile_immutable();
+
+CREATE TRIGGER policy_profile_keep_versions
+BEFORE DELETE ON policy_profile
+FOR EACH ROW
+WHEN (OLD.status <> 'DRAFT')
+EXECUTE FUNCTION policy_profile_immutable();
+
+CREATE TRIGGER policy_profile_no_truncate
+BEFORE TRUNCATE ON policy_profile
+FOR EACH STATEMENT EXECUTE FUNCTION policy_profile_immutable();
+
+-- Activation is a database operation in Phase 1, so the database writes its audit row (design 13):
+-- the actor is the role that connected, which is why operators connect as their own role (runbook).
+CREATE FUNCTION audit_policy_profile() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        INSERT INTO audit_log (actor, action, entity, after)
+        VALUES (current_user, 'policy.create', 'policy_profile:' || NEW.name || ':' || NEW.version,
+                jsonb_build_object('status', NEW.status));
+    ELSIF TG_OP = 'UPDATE' THEN
+        INSERT INTO audit_log (actor, action, entity, before, after)
+        VALUES (current_user, 'policy.status', 'policy_profile:' || NEW.name || ':' || NEW.version,
+                jsonb_build_object('status', OLD.status), jsonb_build_object('status', NEW.status));
+    ELSE
+        INSERT INTO audit_log (actor, action, entity, before)
+        VALUES (current_user, 'policy.delete', 'policy_profile:' || OLD.name || ':' || OLD.version,
+                jsonb_build_object('status', OLD.status));
+    END IF;
+    RETURN NULL;
+END;
+$$;
+
+CREATE TRIGGER policy_profile_audit
+AFTER INSERT OR DELETE ON policy_profile
+FOR EACH ROW EXECUTE FUNCTION audit_policy_profile();
+
+CREATE TRIGGER policy_profile_audit_status
+AFTER UPDATE ON policy_profile
+FOR EACH ROW
+WHEN (OLD.status IS DISTINCT FROM NEW.status)
+EXECUTE FUNCTION audit_policy_profile();
 
 -- Any change to the table tells every instance to check its versions, as a lexicon_version insert
 -- does. Once per statement: an activation that retires one row and inserts another sends one
