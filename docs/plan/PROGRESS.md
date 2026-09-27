@@ -4,9 +4,10 @@ Newest entry first. One entry per task session. Keep entries short and factual: 
 
 ## 2026-09-27: H-002 ProfanityBench candidates promoted unreviewed (owner request)
 
-- **What:** 1,139 of 1,316 candidates moved into `data/lexicon/` as 1,043 `ACTIVE` rows with new `LEX-` ids (75 cross-language merges; new files for nso, st, ts, ss, ve, nr, hi-ZA, tsotsitaal, fanagalo; en-ZA rows in `en.csv`). One-off script, not committed; rules are in `data/candidates/profanitybench/REPORT.md`.
-- **Decision (owner):** filtered and marked unreviewed rather than approved outright. Held back as DRAFT: 100 terms already in the lexicon, 57 terms of 3 characters or fewer, 20 "affectionate tease" rows. Every promoted provenance contains `unreviewed`, so the seed import on test stacks loads them and the production import refuses them.
-- **Checked:** `verify.sh` passed. prof-test with the data overlay: seed imported 1,148 entries and the snapshot loaded in 110 ms; the 388 benign-vocabulary lines all ALLOW; every promoted term takes effect (SEVERE and HIGH block; most MEDIUM and LOW go to REVIEW; LEX-af-0132 is a LOW term that stays ALLOW).
+- **What:** 1,130 of 1,316 candidates moved into `data/lexicon/` as 1,035 `ACTIVE` rows with new `LEX-` ids (74 cross-language merges; new files for nso, st, ts, ss, ve, nr, hi-ZA, tsotsitaal, fanagalo; en-ZA rows in `en.csv`). One-off script, not committed; rules are in `data/candidates/profanitybench/REPORT.md`.
+- **Decision (owner):** filtered and marked unreviewed rather than approved outright. Held back as DRAFT: 100 terms already in the lexicon, 57 terms of 3 characters or fewer, 29 rows whose source category mentions affectionate teasing (the first pass matched only the exact label and let 9 through; the review caught it). Every promoted provenance contains `unreviewed`, so the seed import on test stacks loads them and the production import refuses them.
+- **Checked:** `verify.sh` passed. prof-test with the data overlay: seed imported 1,140 entries and the snapshot loaded in 89 ms; the 388 benign-vocabulary lines all ALLOW; every promoted term takes effect (SEVERE and HIGH block; most MEDIUM and LOW go to REVIEW; LEX-af-0132 is a LOW term that stays ALLOW).
+- **Review:** `code-reviewer` APPROVE; its should-fix (the 9 tease rows) and its report nits taken.
 - **Risk:** the source is LLM-assisted with keyword-assigned categories; ordinary words tagged as insults are now active on test stacks. H-002 carries the review.
 
 ## 2026-09-27: T-023 Restricted-name matcher
