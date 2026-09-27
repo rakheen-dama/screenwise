@@ -40,6 +40,9 @@ Source: `docs/design/15-delivery-risks.md`. Durations are for a small human team
 - Prompt-injection cases in the golden set pass.
 - Weekly random audit of auto-ALLOWs is running and reported.
 
+**Carried into planning**
+- The deep-review request carries the whole stored decision, signals and evidence included. Since T-021 that means lexicon entry ids and the span of each hit. When the Anthropic provider replaces the fake, send category, severity and span but not entry ids, or record in `06-deep-review.md` that a human accepted sending them. Text plus span plus id tells the provider which substring is which lexicon entry (T-021 security review).
+
 ## Phase 3: Learning
 
 **Goal:** exemplar similarity (pg_trgm, pgvector), LLM pre-labelling of the queue, the character n-gram model trained on accumulated labels and served through ONNX Runtime, score calibration, threshold tuning.

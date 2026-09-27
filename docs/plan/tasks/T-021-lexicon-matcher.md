@@ -78,7 +78,7 @@ A term's code points are all word code points, so on any one candidate STEM and 
 
 ## Follow-ups
 
-Proposed tasks, not started:
+Where each went (2026-09-27): the first two became T-047; the deep-review item is a Phase 2 planning input in `ROADMAP.md`; the T-022 and T-026 notes are in those task files.
 
 - **Diacritic-insensitive terms (proposed task, from the code review).** Terms, variants and phrases are indexed in their primary form only, which keeps marks. Input marks are stripped only in a derived candidate, so a term curated with a mark never matches the same word typed without it. This predates T-021 (T-010). Index each spelling's diacritic-stripped reading too (as `Patterns.flat` does for phrases), or have validation require the stripped variant. This matters for Tshivenda, Sepedi and Afrikaans entries.
 - **Partly joined multi-word phrases, and multi-word terms run together (5.2 states the gap).** A phrase of three or more words joined in only some places inside a longer name is not recognised. An ANYWHERE term written with a space does not get a run-together form. Both could index the spelling's separator readings through the normaliser.

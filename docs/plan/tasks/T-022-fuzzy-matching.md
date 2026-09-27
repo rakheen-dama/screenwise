@@ -23,7 +23,8 @@ Catch near-miss spellings of the worst terms without drowning innocent words in 
 - Edit-distance matching (1 or 2 per entry) only for entries that opt in, over words of each candidate. Choose the simplest structure that meets the budget with 2,000 fuzzy-enabled entries (a bounded DP over candidate words, or a Levenshtein automaton); justify in the PR.
 - The length limits come from the `LexiconLoader` constants, not a second copy (from T-004 follow-up 2).
 - Fuzzy hits carry a lower score than exact hits, source `LEXICON_FUZZY`, and the distance in evidence.
-- Allow-phrases and an exact benign-vocabulary token on the same span suppress a fuzzy hit. Use `VocabularyIndex`'s public API only: T-024 may change its internals in parallel.
+- Fuzzy hits score below `LexiconMatcher.DERIVED_SCORE` (0.9, T-021), so the order is exact, then derived exact, then fuzzy. Design 5.2 and section 10 say so.
+- Allow-phrases and an exact benign-vocabulary token on the same span suppress a fuzzy hit. `LexiconMatcher.match` already finds every allow-phrase occurrence by original span, in any candidate and bound by the entry's mode (T-021). Reuse those spans rather than scanning again. Use `VocabularyIndex`'s public API only: T-024 may change its internals in parallel.
 
 ## Out of scope
 
