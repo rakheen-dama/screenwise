@@ -72,6 +72,17 @@ class RestrictedNameMatcherTest {
     }
 
     @Test
+    void exactJudgesNothingElseInTheSameReadingAsTheName() {
+        List<RestrictedName> entries =
+                List.of(entry("RN-1", "zzagency", List.of(), RestrictedMatchRule.EXACT, List.of()));
+
+        assertThat(ids(entries, "zzag3ncy")).containsExactly("RN-1");
+        assertThat(ids(entries, "z z a g e n c y")).containsExactly("RN-1");
+        assertThat(ids(entries, "zzag3ncy club")).isEmpty();
+        assertThat(ids(entries, "zzagency 2024")).isEmpty();
+    }
+
+    @Test
     void containsWordMatchesAWholeWordPhraseAnywhere() {
         List<RestrictedName> entries =
                 List.of(entry("RN-2", "zz home office", List.of("zzho"), RestrictedMatchRule.CONTAINS_WORD, List.of()));

@@ -2,7 +2,7 @@
 id: T-023
 title: Restricted-name matcher
 phase: 1
-status: in_progress
+status: done
 owner: agent
 model: opus
 depends_on: [T-020]
@@ -30,12 +30,12 @@ Deterministic matching of restricted names with rules, qualifiers and exceptions
 
 ## Acceptance criteria
 
-- [ ] The obfuscated synthetic brand (`zzbr4nd supporters`) matches through the digit-folded candidate; `zzbrand fan club` does not, because of the exception phrase.
-- [ ] The whole-word rule does not fire inside a longer innocent word (`zzbrandy`).
-- [ ] A verified-owner claim skips only the named entry, the skip is visible in the result's evidence, and the signal is still recorded.
-- [ ] No randomness, no scores other than 1.0, no fuzzy logic in this path; a test proves fuzzy-enabled lexicon machinery is never consulted for names.
-- [ ] `e2e/tests/api/screen.spec.ts`: `zzbr4nd supporters` is BLOCK with `RESTRICTED_NAME` and confidence 1; `zzbrand fan club` carries no `RESTRICTED_NAME` code.
-- [ ] Every `SKELETON` marker naming T-023 is removed; `./scripts/verify.sh` passes.
+- [x] The obfuscated synthetic brand (`zzbr4nd supporters`) matches through the digit-folded candidate; `zzbrand fan club` does not, because of the exception phrase. (`ScreeningEngineTest.restrictedNamesAreMatchedOnEveryCandidateAndExceptionsCancelThem`, `RestrictedNameMatcherTest.anObfuscatedNameMatches...`, `...anExceptionPhraseCancels...`)
+- [x] The whole-word rule does not fire inside a longer innocent word (`zzbrandy`). (`RestrictedNameMatcherTest.theWholeWordRuleNeverFiresInsideALongerWord`)
+- [x] A verified-owner claim skips only the named entry, the skip is visible in the result's evidence, and the signal is still recorded. (`ScreeningEngineTest.aVerifiedOwnerClaimSkipsOnlyTheNamedEntryAndKeepsItsSignal`, `...aClaimTheProfileDoesNotPermitStillBlocks`)
+- [x] No randomness, no scores other than 1.0, no fuzzy logic in this path; a test proves fuzzy-enabled lexicon machinery is never consulted for names. (ArchUnit `RESTRICTED_NAMES_ARE_DETERMINISTIC` with failing fixtures in `ArchitectureRulesTest`; `RestrictedNameMatcherTest.nearMissesNeverMatch...`, `...matchingIsDeterministic`)
+- [x] `e2e/tests/api/screen.spec.ts`: `zzbr4nd supporters` is BLOCK with `RESTRICTED_NAME` and confidence 1; `zzbrand fan club` carries no `RESTRICTED_NAME` code. (`screen.spec.ts`: "an obfuscated restricted name is blocked and its exception phrase is not (T-023)")
+- [x] Every `SKELETON` marker naming T-023 is removed; `./scripts/verify.sh` passes.
 
 ## Plan
 
@@ -51,3 +51,10 @@ T-025 already landed the policy half (`PolicyInput.verifiedOwnerClaims`, `Policy
 Risks: an exception phrase that runs longer than the name only in a derived reading; handled by comparing original spans. More candidates means more automaton passes on the hot path; the list is small and the automaton linear, so the cost is the lexicon's again at most.
 
 ## Follow-ups
+
+1. **Store and show the verified-owner skip** (with T-033, when claims arrive): `ScreeningResult.claimedRestrictedNames` is not yet persisted, shown in the console or logged; design 08 says so.
+2. **T-033, claim input** (security review): cap the number and length of claims and accept only the restricted-name id format before building `ScreeningRequest` (its `toString` prints them); tie the policy profile a client may name to the client in the token, or a client could pick another's profile and claim its entry (open inbox item on what a claim is).
+3. **T-034, decision cache** (security review): a result that depends on claims must not be served from a cache keyed on text alone; add claims, client and profile to the key or skip the cache when claims are present.
+4. **Proposed task: restricted-name spellings in their mark-stripped reading.** Names are indexed in primary form only, so an entry curated with marks does not match the same name typed without them. T-047 does this for the lexicon; share its mechanism. Deterministic either way. T-047 handed the decision here; recorded in design 08.
+5. **For a human: qualifiers and the flat candidate.** CONTAINS_WITH_QUALIFIER cannot fire from the flat candidate (a name there must be the whole input, leaving no room for a qualifier), so `zz agency official` is not caught while `zzagency 0fficial` is. This mirrors the lexicon's flat rule and design 08 now states it; widening it is a product decision.
+6. **T-022** now names the contract the determinism rule relies on (fuzzy code only in `Lexicon*`/`*Fuzzy*` types, never in the shared `AhoCorasick`, `Patterns` or `Words`).

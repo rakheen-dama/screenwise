@@ -134,6 +134,9 @@ public final class RestrictedNameMatcher {
                 }
             }
         }
+        if (names.isEmpty()) {
+            return List.of();
+        }
         List<RestrictedNameMatch> matches = new ArrayList<>();
         Set<String> reported = new HashSet<>();
         for (RestrictedNameMatch name : names) {
