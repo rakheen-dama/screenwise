@@ -2,7 +2,7 @@
 id: T-048
 title: "Universal lexicon: one file for terms blocked in every language"
 phase: 1
-status: in_progress
+status: done
 owner: agent
 model: opus
 depends_on: [T-021, T-022]
@@ -49,17 +49,17 @@ Raised by the owner on 2026-09-27, after T-022.
 
 ## Acceptance criteria
 
-- [ ] `all.csv` loads through the normal loader, importer and snapshot path.
-- [ ] `languages` must read exactly `all` there, and `all` is refused anywhere else. Each refusal is reported by file and line.
-- [ ] A spelling ACTIVE in `all.csv` and in a language file is refused, naming both ids.
-- [ ] A universal entry blocks, or scores as its severity says, when its spelling is also a benign-vocabulary token. The vocabulary finding for it is marked as expected.
-- [ ] `allow_phrases` in `all.csv` is refused by the loader. A universal entry built with phrases (the database path) is not cancelled by them.
-- [ ] A near miss of a universal SEVERE term on a word the vocabulary lists is REVIEW, with the new reason code, under every built-in profile. The same near miss on an unlisted word is BLOCK. For entries in the language files, T-022's behaviour is unchanged.
-- [ ] `LexiconEntry` has one method that says an entry is universal. T-026's scope names it for the locale hint.
-- [ ] `e2e/tests/api/screen.spec.ts`, through `/v1/screen`:
+- [x] `all.csv` loads through the normal loader, importer and snapshot path.
+- [x] `languages` must read exactly `all` there, and `all` is refused anywhere else. Each refusal is reported by file and line.
+- [x] A spelling ACTIVE in `all.csv` and in a language file is refused, naming both ids.
+- [x] A universal entry blocks, or scores as its severity says, when its spelling is also a benign-vocabulary token. The vocabulary finding for it is marked as expected.
+- [x] `allow_phrases` in `all.csv` is refused by the loader. A universal entry built with phrases (the database path) is not cancelled by them.
+- [x] A near miss of a universal SEVERE term on a word the vocabulary lists is REVIEW, with the new reason code, under every built-in profile. The same near miss on an unlisted word is BLOCK. For entries in the language files, T-022's behaviour is unchanged.
+- [x] `LexiconEntry` has one method that says an entry is universal. T-026's scope names it for the locale hint.
+- [x] `e2e/tests/api/screen.spec.ts`, through `/v1/screen`:
   - the seeded synthetic universal term, which the seeded vocabulary also lists, is blocked;
   - a seeded benign word one edit from a universal term is REVIEW with the new reason code.
-- [ ] README, design 5.2 and the examples are updated; `./scripts/verify.sh` passes.
+- [x] README, design 5.2 and the examples are updated; `./scripts/verify.sh` passes.
 
 ## Plan
 
@@ -87,4 +87,9 @@ Raised by the owner on 2026-09-27, after T-022.
 
 ## Follow-ups
 
-(Proposed new tasks discovered while working.)
+Proposed, not started:
+
+- **Deduplicate review-queue items per client by normalised text** (security review). A benign near miss resubmitted many times adds one queue item per decision until the Phase 3 similarity stage settles repeats through rule 3. Today that holds for any REVIEW; universal near misses make it slightly easier to trigger on purpose.
+- **Extend T-022's fixed rule-2 score to `LEXICON_FUZZY_BENIGN`.** The near-miss REVIEW carries a SEVERE category score of 0.75, which with `LEXICON_NEAR_MISS` tells a prober that a listed word sits near a universal term (design 5.2, known limitation).
+- **Owner decision, if wanted: near misses on benign words for entries in the language files.** They keep T-022's drop; sending them to REVIEW like universal entries would be a separate product decision (out of scope here).
+- **Curators (H-002): fill `data/lexicon/all.csv`.** If LEX-en-0024 moves there, GS-AF-0012 becomes REVIEW and GS-TR-0010 loses its allow-phrase (H-005 relabelling).

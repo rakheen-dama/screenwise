@@ -315,13 +315,13 @@ class LexiconLoaderTest {
         assertThat(result.entries()).isEmpty();
     }
 
-    @Test
-    void allTakesNoRegion() throws Exception {
+    @ParameterizedTest
+    @CsvSource({"LEX-all-ZA-0001, all-ZA", "LEX-zz-0001, all-ZA", "LEX-all-ZA-0001, en"})
+    void allTakesNoRegion(String id, String languages) throws Exception {
         // Shaped like a language with a region, it would pass as an ordinary row that only looks universal.
-        ParseResult<LexiconEntry> result =
-                parse(VALID.with("id", "LEX-all-ZA-0001").with("languages", "all-ZA"));
+        ParseResult<LexiconEntry> result = parse(VALID.with("id", id).with("languages", languages));
 
-        assertThat(messages(result)).containsExactly("languages all takes no region");
+        assertThat(messages(result)).containsExactly("language all takes no region, in the id or in languages");
         assertThat(result.problems().getFirst().line()).isEqualTo(2);
     }
 

@@ -92,6 +92,7 @@ class LexiconEditorTest {
                 Arguments.of(form("zzbad", "all", "PROFANITY", null, "HIGH"), UNIVERSAL_REFUSED),
                 Arguments.of(form("zzbad", "en all", "PROFANITY", null, "HIGH"), UNIVERSAL_REFUSED),
                 Arguments.of(form("zzbad", "all|en", "PROFANITY", null, "HIGH"), UNIVERSAL_REFUSED),
+                Arguments.of(form("zzbad", "all-ZA", "PROFANITY", null, "HIGH"), UNIVERSAL_REFUSED),
                 Arguments.of(form("zzbad", "en", null, null, "HIGH"), "Category is required."),
                 Arguments.of(form("zzbad", "en", "zzbadword", null, "HIGH"), "Category is not a known value."),
                 Arguments.of(form("zzbad", "en", "PROFANITY", null, ""), "Severity is required."),

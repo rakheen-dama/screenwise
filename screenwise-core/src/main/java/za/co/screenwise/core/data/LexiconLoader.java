@@ -73,6 +73,8 @@ public final class LexiconLoader {
     static final Pattern CURATED_ID = Pattern.compile("LEX-" + LanguageTag.SHAPE + "-[0-9]{1,9}");
     static final Pattern CANDIDATE_ID = Pattern.compile("[A-Z]{2,8}-" + LanguageTag.SHAPE + "-[0-9]{1,9}");
     private static final Pattern UNIVERSAL_ID = Pattern.compile("[A-Z]{2,8}-" + LanguageTag.ALL + "-[0-9]{1,9}");
+    private static final Pattern REGIONAL_ALL_ID =
+            Pattern.compile("[A-Z]{2,8}-" + LanguageTag.ALL + "-[A-Z]{2}-[0-9]{1,9}");
 
     /** The one curated file that holds universal entries, and holds nothing else. */
     private static final String UNIVERSAL_FILE = "all.csv";
@@ -270,8 +272,9 @@ public final class LexiconLoader {
 
     private static void checkUniversal(
             RowFields f, String id, List<String> languages, List<String> allowPhrases, Origin origin, String source) {
-        if (languages.stream().anyMatch(tag -> tag.startsWith(LanguageTag.ALL + "-"))) {
-            f.problem("languages " + LanguageTag.ALL + " takes no region");
+        if (REGIONAL_ALL_ID.matcher(id).matches()
+                || languages.stream().anyMatch(tag -> tag.startsWith(LanguageTag.ALL + "-"))) {
+            f.problem("language " + LanguageTag.ALL + " takes no region, in the id or in languages");
             return;
         }
         if (languages.contains(LanguageTag.ALL) && languages.size() > 1) {

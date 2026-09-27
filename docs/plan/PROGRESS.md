@@ -2,6 +2,24 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-27: T-048 Universal lexicon
+
+- **What:**
+  - `data/lexicon/all.csv` (header only) holds terms blocked in every language: ids `LEX-all-<n>`, `languages` exactly `all` (`LanguageTag.ALL`). `LexiconEntry.isUniversal()` is the one test of the meaning.
+  - Loader: `all` stands alone, takes no region, matches an `all` id both ways, carries no allow-phrases, and appears in `all.csv` only (every row there) or in `examples/` files. Problems are by file and line.
+  - Validator: `problems()` refuses a spelling ACTIVE in a universal entry and in another entry, at the other entry's line, naming both ids (`IdRegistry` keeps locations). A vocabulary finding on a universal spelling is worded as expected.
+  - Matcher: universal entries index no allow-phrases. A universal entry's fuzzy hit that the benign guard would drop is kept, marked `nearBenign`, and becomes `SignalSource.LEXICON_FUZZY_BENIGN`. An occurrence is near-benign only when every hit in it is.
+  - Policy: rule 2 turns `LEXICON_FUZZY_BENIGN` into REVIEW with the new `ReasonCode.LEXICON_NEAR_MISS`. It never blocks and never reaches rule 4.
+  - App: migration `V202609271200` adds the source to the `decision_signal_source` check; `DecisionRows` accepts a distance on either fuzzy source (`SignalSource.isFuzzy()`). The console refuses `all`.
+  - Example data seeds `LEX-all-0001` (`zzeverywhere`), with the term and the near miss `zzeverywhery` in the vocabulary. The e2e cases cover block, REVIEW and the stored source.
+- **Decisions:**
+  - `examples/` files may mix universal and language rows, because they pin every row shape and are the prof-test seed.
+  - The near-miss review yields to rule 3 (changed after both reviewers flagged the inconsistency with deep review). Tier 1 never allows it on its own, but a human's past decision on the exact text settles it. Inactive until Phase 3.
+- **Reviews:**
+  - `code-reviewer` (rerun on Opus after a Fable limit) and `security-reviewer` both APPROVE in round 1, with SHOULD_FIX items: the rule-3 inconsistency, the source-path Javadoc, the console accepting `all`, and the near-miss probing limitation. All fixed. Both APPROVE in round 2; their last nits (console `all-ZA`, a regional `all` id, a console e2e step) are fixed too.
+- **Behaviour diff:** none on real data (`all.csv` is empty and no language file used `all`). The seed has one more lexicon entry and two more vocabulary tokens; the import counts in the unit and e2e tests are updated.
+- **Follow-ups:** four in the task file: queue dedupe by normalised text, the fixed rule-2 score for the near-miss signal, an owner decision on language-file near misses, and curators filling `all.csv`.
+
 ## 2026-09-27: T-022 Bounded fuzzy matching for severe terms
 
 - **What:**

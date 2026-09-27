@@ -45,5 +45,5 @@ A spelling (term or variant) may be ACTIVE in `all.csv` or in one language file,
 - Ids match the pattern and are unique across all lexicon files, candidates included.
 - `term` and `variants` are lower case.
 - The fuzzy tolerance, target group and allow-phrase rules in the table.
-- `all` stands alone in `languages` and takes no region; a row has it exactly when its id is `LEX-all-<number>`. Every row of `all.csv` has it and no row of another lexicon file does (the synthetic examples in `../examples/` may mix, since they pin every row shape in one file). A row with `all` has no allow-phrases.
+- `all` stands alone in `languages` and takes no region, there or in the id; a row has it exactly when its id is `LEX-all-<number>`. Every row of `all.csv` has it and no row of another lexicon file does (the synthetic examples in `../examples/` may mix, since they pin every row shape in one file). A row with `all` has no allow-phrases.
 - A term or variant ACTIVE in `all.csv` is ACTIVE in no other lexicon file.

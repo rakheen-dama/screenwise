@@ -192,7 +192,7 @@ public class LexiconEditor {
         if (languages.isEmpty()) {
             throw new InvalidTerm("Languages are required.");
         }
-        if (languages.contains(LanguageTag.ALL)) {
+        if (languages.stream().anyMatch(tag -> tag.equals(LanguageTag.ALL) || tag.startsWith(LanguageTag.ALL + "-"))) {
             // Universal terms are curated in all.csv, where the validator checks them against every language file.
             throw new InvalidTerm(
                     "Terms blocked in every language are added through data/lexicon/all.csv, not the console.");
