@@ -4,7 +4,7 @@ What an operator sees while the service runs, and what to do about it. Importing
 
 ## Snapshot reload
 
-Every instance serves screening from an in-memory snapshot of the lexicon, restricted names and vocabulary (ADR 0003). The snapshot is rebuilt, never edited: when a new `lexicon_version` row is committed, Postgres notifies every instance (`LISTEN screenwise_versions`), the instance reads the data in one repeatable-read transaction, builds a new snapshot on a background thread and swaps it in atomically. A 60-second poll (`screenwise.snapshot.poll-interval`) catches a notification missed while the listener was disconnected. Screening never waits on any of this.
+Every instance serves screening from an in-memory snapshot of the lexicon, restricted names, vocabulary and ACTIVE policy profiles (ADR 0003). The snapshot is rebuilt, never edited: when a new `lexicon_version` row is committed, or any change to `policy_profile` is (see Policy profiles), Postgres notifies every instance (`LISTEN screenwise_versions`), the instance reads the data in one repeatable-read transaction, builds a new snapshot on a background thread and swaps it in atomically. A 60-second poll (`screenwise.snapshot.poll-interval`) catches a notification missed while the listener was disconnected. Screening never waits on any of this.
 
 ### States
 
@@ -12,7 +12,7 @@ Every instance serves screening from an in-memory snapshot of the lexicon, restr
 
 | State | Meaning | Action |
 | --- | --- | --- |
-| `CURRENT` | The served lexicon version is the one the database holds, as of `lastCheckedAt` | None |
+| `CURRENT` | The served lexicon version and policy profile versions are the ones the database holds, as of `lastCheckedAt` | None |
 | `DEGRADED` | A version check, a load or a build failed. The previous snapshot keeps serving, so answers are still valid but may be stale. `lastFailure` in health names the exception class; every poll and every notification retries | See below |
 
 DEGRADED is not DOWN on purpose: every instance fails the same bad data at once, and taking the whole service out of traffic over a problem that does not change its answers would be worse than serving the last good version.
@@ -20,9 +20,10 @@ DEGRADED is not DOWN on purpose: every instance fails the same bad data at once,
 ### When an instance is DEGRADED
 
 1. **`lastFailure` is a connection or JDBC exception** (for example `CannotGetJdbcConnectionException`): the database is away or unreachable. Check the database and the network first. The instance recovers on its own: the next poll finds the version, or the listener reconnects and checks. Nothing to do on the instance.
-2. **`lastFailure` is `SnapshotLoadException`**: a stored row cannot be mapped (an unknown category or severity, a blank term). The exception message names the row id and the field, never the text; it is logged at DEBUG only, so set `logging.level.za.co.screenwise.app.screening=DEBUG` to read it. Fix the row, or roll the data back by re-importing the previous files; the next activation's notification reloads at once.
+2. **`lastFailure` is `SnapshotLoadException`**: a stored row cannot be mapped (an unknown category or severity, a blank term, a policy profile's `rules` missing a field or with thresholds out of order). The exception message names the row id (for a profile, its name and version) and the field, never the text; it is logged at DEBUG only, so set `logging.level.za.co.screenwise.app.screening=DEBUG` to read it. Fix the row, or roll the data back by re-importing the previous files; the next activation's notification reloads at once. A policy profile row cannot be fixed in place: retire the bad version and reactivate the previous one, or activate a corrected new version (see Policy profiles).
 3. **`lastFailure` is `IllegalArgumentException`**: the core engine rejected the data set (a version below 1, duplicate policy names). Same remedy as 2.
-4. **The state stays DEGRADED after the database is back**: look at `screenwise.snapshot.check.age`. If it keeps growing, the poll thread is stuck or the instance cannot reach the database while other clients can; restart the instance.
+4. **`lastFailure` is `IllegalStateException`**: no `default` policy profile is ACTIVE. Requests that name no profile get `default`, so the instance keeps the old snapshot rather than serve without it. Activate a `default` version (see Policy profiles).
+5. **The state stays DEGRADED after the database is back**: look at `screenwise.snapshot.check.age`. If it keeps growing, the poll thread is stuck or the instance cannot reach the database while other clients can; restart the instance.
 
 Retries take no backoff of their own. A check against a dead database costs the reload thread up to the pool's connection timeout (30 seconds by default), bounded to one poll plus one post-reconnect check per listener backoff period, so the cost is a WARN line a minute while the database is away. That line is the alertable condition; it is not deduplicated.
 
@@ -38,6 +39,32 @@ The listener holds one connection outside the pool. On any error it reconnects a
 - `screenwise.snapshot.reload.duration` growing with the lexicon: ADR 0003 says a rebuild longer than the five-minute freshness target is the sign the in-process design is wrong.
 
 Every metric is listed in `metrics.md`.
+
+## Policy profiles
+
+A policy profile turns signals into a verdict (design section 10). Each row of `policy_profile` is one version of a named profile; its `rules` column holds the thresholds, the uncertainty rule and the verified owners as JSON, in the form `PolicyProfileJson` documents. The migration seeds `default`, `strict` and `lenient` at version 1. Every instance serves the ACTIVE version of each name, and every decision records the version it was made under.
+
+Phase 1 has no console page for profiles: activating a version is a database operation, reviewed like a data change. The table enforces the rules that keep versions meaningful:
+
+- A name has at most one ACTIVE version (`policy_profile_one_active`), so activation retires the previous version in the same transaction.
+- A stored version's `name`, `version` and `rules` never change; only `status` does. New rules are a new version. Only a DRAFT may be deleted, a version that has left DRAFT never returns to it, and the table cannot be truncated, so a version never comes back with other rules.
+- Names are lower-case identifiers (`policy_profile_name`).
+- Every insert, status change and delete writes an `audit_log` row (`policy.create`, `policy.status`, `policy.delete`) whose actor is the database role that made it, so connect as your own role, not the application's. The trigger runs with your rights, so that role needs INSERT on `audit_log` as well as on `policy_profile`. The `policy.create` row carries an MD5 of the rules.
+- Any committed change notifies every instance, which reloads within seconds.
+
+To activate new rules for `default`, as one transaction:
+
+```sql
+BEGIN;
+UPDATE policy_profile SET status = 'RETIRED' WHERE name = 'default' AND status = 'ACTIVE';
+INSERT INTO policy_profile (name, version, rules, status)
+VALUES ('default', 2, '<the complete rules JSON>'::jsonb, 'ACTIVE');
+COMMIT;
+```
+
+`jsonb` keeps only the last of two equal keys, so a key written twice is not an error: check the rules you read back. Start from the current version's `rules` (`SELECT rules FROM policy_profile WHERE name = 'default' AND status = 'ACTIVE'`) and change only what you mean to. Every category but `RESTRICTED_NAME` needs thresholds at `LOW`, `MEDIUM`, `HIGH` and `SEVERE`; each pair is `{"review": r, "block": b}` with `0 <= r <= b <= 1`, and `1.0` means never. A new profile name is an INSERT alone; clients can use it once the instances have reloaded.
+
+Afterwards `/actuator/info` lists the new version under `screenwise.versions.policy` on every instance. If an instance goes DEGRADED with `SnapshotLoadException`, the rules did not parse; it keeps serving the previous version. To roll back, retire the bad version and set the previous one ACTIVE again in one transaction; a retired version cannot be deleted, because decisions refer to it.
 
 ## Logs and traces
 

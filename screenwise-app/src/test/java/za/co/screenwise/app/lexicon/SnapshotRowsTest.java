@@ -8,9 +8,12 @@ import java.util.List;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.node.ObjectNode;
 import za.co.screenwise.app.lexicon.SnapshotRows.LexiconRow;
+import za.co.screenwise.app.lexicon.SnapshotRows.PolicyProfileRow;
 import za.co.screenwise.app.lexicon.SnapshotRows.RestrictedNameRow;
 import za.co.screenwise.app.lexicon.SnapshotRows.VocabularyRow;
+import za.co.screenwise.app.policy.PolicyProfileJsonFixture;
 import za.co.screenwise.core.data.BenignVocabulary;
 import za.co.screenwise.core.data.EntryStatus;
 import za.co.screenwise.core.data.LexiconEntry;
@@ -19,6 +22,7 @@ import za.co.screenwise.core.data.RestrictedListType;
 import za.co.screenwise.core.data.RestrictedMatchRule;
 import za.co.screenwise.core.data.RestrictedName;
 import za.co.screenwise.core.data.VocabularyKind;
+import za.co.screenwise.core.policy.PolicyProfile;
 import za.co.screenwise.core.taxonomy.Category;
 import za.co.screenwise.core.taxonomy.Severity;
 import za.co.screenwise.core.taxonomy.TargetGroup;
@@ -154,5 +158,26 @@ class SnapshotRowsTest {
                 .doesNotContain("zzslurlongterm");
         assertThat(new VocabularyRow("stokvel", "WORD", List.of("en"), "synthetic fixture", "n/a").toString())
                 .doesNotContain("stokvel");
+    }
+
+    @Test
+    void aPolicyProfileRowIsReadFromItsRules() {
+        PolicyProfile strict = PolicyProfile.strictProfile();
+        String rules = PolicyProfileJsonFixture.json(strict).toString();
+
+        assertThat(SnapshotRows.policyProfile(new PolicyProfileRow("strict", 1, rules)))
+                .isEqualTo(strict);
+    }
+
+    @Test
+    void aPolicyProfileRowThatDoesNotParseFailsTheLoadNamingRowAndField() {
+        ObjectNode rules = PolicyProfileJsonFixture.json(PolicyProfile.defaultProfile());
+        rules.remove("uncertainty");
+        PolicyProfileRow row = new PolicyProfileRow("default", 2, rules.toString());
+
+        assertThatThrownBy(() -> SnapshotRows.policyProfile(row))
+                .isInstanceOf(SnapshotLoadException.class)
+                .hasMessage("policy_profile default version 2: rules.uncertainty is missing");
+        assertThat(row.toString()).isEqualTo("PolicyProfileRow[name=default, version=2]");
     }
 }

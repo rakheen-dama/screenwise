@@ -2,6 +2,41 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-27: T-043 Policy profiles as data
+
+- **What:**
+  - `policy_profile` rows are now the engine's profiles.
+  - `policy.PolicyProfileJson` walks the Jackson tree by hand, so a failure names the row and field path and never a value.
+  - Migration `V202609271100` seeds `default`, `strict` and `lenient` at v1. `PolicyProfileSeedTest` proves they equal `PolicyProfile.builtIn()`.
+  - `JdbcSnapshotSource` loads ACTIVE profiles in the snapshot's repeatable-read transaction.
+  - `SnapshotVersion` (the lexicon version plus each ACTIVE profile's version) replaces the lexicon-only version check. A profile-only change therefore reloads.
+  - The reloader refuses data without `default`, so start-up fails, or a reload degrades and keeps the old snapshot.
+  - The SKELETON built-in fallback is gone.
+- **Decisions:**
+  - The parser lives in the app, not core: Jackson is test-scope there, so no ADR was needed.
+  - Every JSON field is required and unknown fields are refused, so a typo fails the load instead of changing verdicts.
+- **Versions mean one rule set:** triggers refuse:
+  - UPDATE of name, version or rules
+  - DELETE of anything but a DRAFT
+  - any return to DRAFT
+  - TRUNCATE
+
+  The security review found the delete-and-reinsert path in round 1 and the via-DRAFT path in round 2. Running instances and the result cache would have kept old rules under an unchanged version.
+- **Other database changes:**
+  - One ACTIVE version per name (partial unique index).
+  - Names are constrained to lower-case identifiers.
+  - A statement-level NOTIFY fires on any change.
+  - The database writes `audit_log` rows itself (`policy.create` with a rules MD5, `policy.status`, `policy.delete`), because activation is a database operation in Phase 1.
+  - The runbook documents activation and rollback.
+- **Checked:**
+  - `verify.sh` passed.
+  - e2e passed. New `policy.spec.ts`: activating default v2 was live in about 0.3 s against a 60 s poll, and it also covers refused mutations and audit rows. `screen.spec.ts` covers profiles deciding differently, and `smoke.spec.ts` lists the three profiles.
+- **Reviews:**
+  - `security-reviewer` APPROVE in round 3. The verified-owner claim concern is written into T-033's scope.
+  - `code-reviewer` APPROVE in round 3. Round 2 caught an audit assertion that matched the seed's own row.
+- **Follow-ups:** in the task file: the Phase 2 editor versus immutable DRAFTs, T-033 claim binding, and per-operator database roles for T-039.
+- **Trap (CI after merging main):** `expect.poll` calls its callback outside its try block, so a callback that *throws* fails the poll at once; only a failed match is retried. `reload.spec.ts` polled `sql("select 1")` while postgres restarted and failed whenever readiness answered before the app noticed the restart. The callback now returns a value on psql errors. A second CI failure was Maven Central answering 403 inside the image build; a rerun passed.
+
 ## 2026-09-27: H-002 ProfanityBench candidates promoted unreviewed (owner request)
 
 - **What:** 1,130 of 1,316 candidates moved into `data/lexicon/` as 1,035 `ACTIVE` rows with new `LEX-` ids (74 cross-language merges; new files for nso, st, ts, ss, ve, nr, hi-ZA, tsotsitaal, fanagalo; en-ZA rows in `en.csv`). One-off script, not committed; rules are in `data/candidates/profanitybench/REPORT.md`.

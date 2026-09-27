@@ -1,4 +1,4 @@
-import { test, expect, screen, sql, uuid, onProfTestDb, FIXTURE, CLIENTS } from "../fixtures";
+import { test, expect, screen, sql, uuid, onProfTestDb, asOps, FIXTURE, CLIENTS, type ScreenResponse } from "../fixtures";
 
 
 const asA = { Authorization: `Bearer ${CLIENTS.a.token}` };
@@ -93,6 +93,35 @@ test.describe("POST /v1/screen", () => {
     expect(second.decisionId).not.toBe(first.decisionId);
     expect(second.verdict).toBe(first.verdict);
     expect(second.versions).toEqual(first.versions);
+  });
+
+  test("the seeded profiles decide the same terms differently and record their versions (T-043)", async ({
+    request,
+  }) => {
+    const policy = ((await (await request.get("/actuator/info", { headers: asOps() })).json()) as {
+      screenwise: { versions: { policy: Record<string, number> } };
+    }).screenwise.versions.policy;
+    const under = async (text: string, policyProfile: string) => {
+      const res = await screen(request, text, "a", { policyProfile });
+      expect(res.status()).toBe(200);
+      return (await res.json()) as ScreenResponse;
+    };
+
+    const lowDefault = await under(FIXTURE.lowTerm, "default");
+    expect(lowDefault.verdict).not.toBe("BLOCK");
+    expect(lowDefault.versions.policy).toBe(policy.default);
+    const lowStrict = await under(FIXTURE.lowTerm, "strict");
+    expect(lowStrict.verdict).toBe("BLOCK");
+    expect(lowStrict.reasonCodes).toEqual(["CATEGORY_THRESHOLD"]);
+    expect(lowStrict.versions.policy).toBe(1);
+
+    const highDefault = await under(FIXTURE.highTerm, "default");
+    expect(highDefault.verdict).toBe("BLOCK");
+    expect(highDefault.versions.policy).toBe(policy.default);
+    const highLenient = await under(FIXTURE.highTerm, "lenient");
+    expect(highLenient.verdict).toBe("REVIEW");
+    expect(highLenient.reasonCodes).toContain("CATEGORY_THRESHOLD");
+    expect(highLenient.versions.policy).toBe(1);
   });
 
   test("unknown tokens go to REVIEW under the uncertainty rule", async ({ screenText }) => {

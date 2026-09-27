@@ -117,7 +117,7 @@ public record PolicyProfile(
     /**
      * The built-in {@code default} profile, version 1, from the section 10 table: PROFANITY LOW
      * allowed and HIGH blocked, HATE_SPEECH blocked at MEDIUM and above, review below 60% coverage.
-     * Placeholder thresholds; T-043 stores it as data.
+     * Placeholder thresholds; the app's migration seeds it as data, and a test keeps the two equal.
      */
     public static PolicyProfile defaultProfile() {
         return fromTable(

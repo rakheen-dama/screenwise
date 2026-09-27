@@ -20,6 +20,8 @@ import org.springframework.boot.jdbc.autoconfigure.DataSourceProperties;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 import za.co.screenwise.app.lexicon.SnapshotData;
 import za.co.screenwise.app.lexicon.SnapshotSource;
+import za.co.screenwise.app.lexicon.SnapshotVersion;
+import za.co.screenwise.core.policy.PolicyProfile;
 
 /** The poll is the fallback when the listener cannot connect; LISTEN/NOTIFY itself is proven on prof-test. */
 class SnapshotRefreshTest {
@@ -101,13 +103,13 @@ class SnapshotRefreshTest {
         volatile long version = 1;
 
         @Override
-        public long currentVersion() {
-            return version;
+        public SnapshotVersion currentVersion() {
+            return load().version();
         }
 
         @Override
         public SnapshotData load() {
-            return new SnapshotData(version, List.of(), List.of(), List.of());
+            return new SnapshotData(version, List.of(), List.of(), List.of(), PolicyProfile.builtIn());
         }
     }
 }

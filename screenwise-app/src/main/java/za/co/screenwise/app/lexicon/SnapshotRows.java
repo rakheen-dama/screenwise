@@ -5,8 +5,10 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
+import za.co.screenwise.app.policy.PolicyProfileJson;
 import za.co.screenwise.core.data.BenignVocabulary;
 import za.co.screenwise.core.data.EntryStatus;
 import za.co.screenwise.core.data.LexiconEntry;
@@ -15,6 +17,7 @@ import za.co.screenwise.core.data.RestrictedListType;
 import za.co.screenwise.core.data.RestrictedMatchRule;
 import za.co.screenwise.core.data.RestrictedName;
 import za.co.screenwise.core.data.VocabularyKind;
+import za.co.screenwise.core.policy.PolicyProfile;
 import za.co.screenwise.core.taxonomy.Category;
 import za.co.screenwise.core.taxonomy.Severity;
 import za.co.screenwise.core.taxonomy.TargetGroup;
@@ -72,6 +75,24 @@ final class SnapshotRows {
         @Override
         public String toString() {
             return "VocabularyRow[kind=" + kind + ", source=" + source + "]";
+        }
+    }
+
+    record PolicyProfileRow(String name, long version, String rules) {
+
+        @Override
+        public String toString() {
+            return "PolicyProfileRow[name=" + name + ", version=" + version + "]";
+        }
+    }
+
+    static PolicyProfile policyProfile(PolicyProfileRow row) {
+        try {
+            return PolicyProfileJson.parse(row.name(), row.version(), row.rules());
+        } catch (IllegalArgumentException e) {
+            // The parser names the row and the field, never a value.
+            throw new SnapshotLoadException(Objects.requireNonNullElse(
+                    e.getMessage(), "policy_profile " + row.name() + " version " + row.version() + ": rules"));
         }
     }
 

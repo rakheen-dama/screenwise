@@ -16,9 +16,11 @@ import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.Status;
 import za.co.screenwise.app.lexicon.SnapshotData;
 import za.co.screenwise.app.lexicon.SnapshotSource;
+import za.co.screenwise.app.lexicon.SnapshotVersion;
 import za.co.screenwise.core.data.EntryStatus;
 import za.co.screenwise.core.data.LexiconEntry;
 import za.co.screenwise.core.data.MatchMode;
+import za.co.screenwise.core.policy.PolicyProfile;
 import za.co.screenwise.core.taxonomy.Category;
 import za.co.screenwise.core.taxonomy.Severity;
 
@@ -35,16 +37,16 @@ class SnapshotStatusReportingTest {
 
     private final SnapshotSource source = new SnapshotSource() {
         @Override
-        public long currentVersion() {
+        public SnapshotVersion currentVersion() {
             if (failVersion) {
                 throw new IllegalStateException("database unavailable");
             }
-            return version;
+            return load().version();
         }
 
         @Override
         public SnapshotData load() {
-            return new SnapshotData(version, lexicon, List.of(), List.of());
+            return new SnapshotData(version, lexicon, List.of(), List.of(), PolicyProfile.builtIn());
         }
     };
 
@@ -150,7 +152,13 @@ class SnapshotStatusReportingTest {
                         "screenwise",
                         Map.of(
                                 "versions",
-                                Map.of("lexicon", 2L, "model", "none", "policy", Map.of("default", 1L)),
+                                Map.of(
+                                        "lexicon",
+                                        2L,
+                                        "model",
+                                        "none",
+                                        "policy",
+                                        Map.of("default", 1L, "lenient", 1L, "strict", 1L)),
                                 "snapshot",
                                 Map.of(
                                         "state", "DEGRADED",
