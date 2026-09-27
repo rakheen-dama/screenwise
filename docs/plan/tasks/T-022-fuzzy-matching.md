@@ -40,4 +40,38 @@ Catch near-miss spellings of the worst terms without drowning innocent words in 
 
 ## Plan
 
+**Structure: a trie of fuzzy spellings walked with Damerau (OSA) rows.** A new package-private `FuzzyIndex` in `match` (the name keeps it inside `RESTRICTED_NAMES_ARE_DETERMINISTIC`) holds the spellings of ACTIVE entries with tolerance above 0, as code-point tries in flat arrays. Matching one word walks the trie depth first, computing one DP row per node (substitution, insertion, deletion and adjacent transposition each cost 1), and prunes a subtree once the row minimum exceeds the largest tolerance under it. Shared prefixes are computed once, and pruning keeps the visit near the word's neighbourhood, so the cost grows with the word and the tolerance, not with the lexicon. A Levenshtein automaton gives the same answers at more build cost and code; a DP per entry costs 2,000 × words × candidates. The timing test decides; numbers go in the PR.
+
+**Where a spelling may match** (same rules as exact matching, section 5.2), within one word of a candidate at a time:
+
+| Mode | Normal candidate | Flat candidate |
+| --- | --- | --- |
+| WHOLE_WORD | the whole word | the whole candidate (it is one word) |
+| PREFIX | a prefix of the word | the whole candidate |
+| STEM | any substring of the word | the whole candidate |
+| ANYWHERE | any substring of the word | any substring |
+
+So two tries: *anchored* (every fuzzy spelling; the DP starts at the word start and reads the last column for a whole word or the best column for a prefix) and *floating* (STEM and ANYWHERE spellings; the DP may start at any column, and tracks where the best alignment started). A spelling containing a non-word code point (several words) is left out of fuzzy matching: a word never contains a space. Known gap, documented.
+
+**Hits.** Distance 0 is the exact matcher's; fuzzy reports only 1 to the entry's tolerance, the smallest distance per word and entry. Fuzzy hits join the exact hits of the same entry in `LexiconMatcher.match`, so the existing merge, "one occurrence, one signal", and allow-phrase cancellation (`coveredByPhrase`, spans already computed) apply unchanged. An occurrence with any exact hit is `LEXICON` with the best exact score; one found only fuzzily is `LEXICON_FUZZY`, scores `FUZZY_SCORE` = 0.75, and carries the smallest distance.
+
+**Why 0.75:** below `DERIVED_SCORE` (0.9) as the order requires, and between the built-in HIGH review (0.5) and block (0.8) thresholds, so a fuzzy HIGH hit goes to REVIEW while a fuzzy SEVERE hit blocks by rule 2. A placeholder for H-005, like 0.9.
+
+**Benign vocabulary guard.** A fuzzy hit is dropped when the word holding it, in the candidate where it was found, is listed in the vocabulary (`VocabularyIndex.kinds(candidate, start, end)` non-empty; public API only). Exact hits are unaffected (the lexicon wins, section 5.3). `LexiconMatcher.build` takes the `VocabularyIndex`; `SnapshotBuilder` builds the index first. `match` then depends on `vocab`; `vocab` does not depend on `match`, so no cycle.
+
+**Evidence.** `EvidenceRef` gains an `OptionalInt distance` component (the record exception of the coding standard) with the existing constructors keeping it empty. `decision_signal.evidence` is jsonb built with `jsonb_strip_nulls`, so the app writes and reads a `distance` key with no migration; existing rows are unchanged.
+
+**Length limits.** The loader constants stay the only copy; `FuzzyIndex` trusts loaded entries and a test pins that an entry the loader would refuse is refused there, not here. Tolerance 2 is read per entry, so tolerance-2 edits match only where allowed.
+
+**Tests (first).**
+- `FuzzyIndexTest`: substitution, insertion, deletion, transposition at tolerance 1; two edits only at tolerance 2; distance 0 not reported; mode table above, including the flat candidate; multi-word spelling skipped; a property test that the trie distance equals a plain OSA reference over many synthetic word pairs.
+- `LexiconMatcherTest`: source, score, distance in the signal; exact beats fuzzy in one occurrence; allow-phrase and vocabulary suppression; a vocabulary word does not suppress an exact hit; LOW entries never fuzzy (the loader refuses; nothing to index).
+- `EvidenceRefTest`, `DecisionRowsTest`/repository mapping for the distance.
+- `LexiconMatcherTimingTest`: add 2,000 fuzzy entries (tolerance 1 and 2, all modes) and report the match time for a 100 code point input against the 1,000 µs share.
+- e2e `screen.spec.ts`: one substitution inside `zzslurlongterm` is BLOCK with `LEXICON_SEVERE`, stored as `LEXICON_FUZZY` with distance 1; `zzbadword` with two edits is not blocked.
+
+**Docs.** Design 5.2 (fuzzy paragraph, score order, gap), 14 (the structure is not a Levenshtein automaton), 9 (fuzzy score); remove the `SKELETON` marker.
+
+**Risks.** Floating matching inside long agglutinated words raises false positives for SEVERE ANYWHERE entries; the vocabulary guard is the main defence, and the golden-set traps (GS-AF-0012, GS-TR-0010) are checked by running the synthetic harness and by hand against the real data. Allocation: rows are allocated per `match` call, never per node.
+
 ## Follow-ups
