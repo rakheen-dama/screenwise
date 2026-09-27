@@ -9,9 +9,11 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import za.co.screenwise.core.data.BenignVocabulary;
 import za.co.screenwise.core.data.EntryStatus;
 import za.co.screenwise.core.data.LexiconEntry;
 import za.co.screenwise.core.data.MatchMode;
+import za.co.screenwise.core.data.VocabularyKind;
 import za.co.screenwise.core.engine.EvidenceRef;
 import za.co.screenwise.core.engine.Signal;
 import za.co.screenwise.core.engine.SignalSource;
@@ -22,6 +24,7 @@ import za.co.screenwise.core.taxonomy.Category;
 import za.co.screenwise.core.taxonomy.Severity;
 import za.co.screenwise.core.taxonomy.TargetGroup;
 import za.co.screenwise.core.testsupport.SyntheticTokens;
+import za.co.screenwise.core.vocab.VocabularyIndex;
 
 class LexiconMatcherTest {
 
@@ -30,8 +33,20 @@ class LexiconMatcherTest {
     private static final String ROOT = "zzroot";
     private static final String PREFIX = "zzpre";
 
+    private static final VocabularyIndex NO_VOCABULARY = VocabularyIndex.build(List.of(), NORMALISER);
+
     private static List<LexiconMatch> match(List<LexiconEntry> entries, String input) {
-        return LexiconMatcher.build(entries, NORMALISER).match(NORMALISER.normalise(input));
+        return match(entries, NO_VOCABULARY, input);
+    }
+
+    private static List<LexiconMatch> match(List<LexiconEntry> entries, VocabularyIndex vocabulary, String input) {
+        return LexiconMatcher.build(entries, NORMALISER, vocabulary).match(NORMALISER.normalise(input));
+    }
+
+    private static VocabularyIndex vocabulary(String... tokens) {
+        return VocabularyIndex.build(
+                List.of(new BenignVocabulary(VocabularyKind.WORD, List.of("en"), "synthetic", "n/a", List.of(tokens))),
+                NORMALISER);
     }
 
     private static List<LexiconMatch> match(LexiconEntry entry, String input) {
@@ -243,7 +258,7 @@ class LexiconMatcherTest {
             List<NormalisedText> candidates = NORMALISER.normalise("zzbadword s0ciety");
             assertThat(candidates).hasSizeGreaterThan(2);
 
-            assertThat(found(LexiconMatcher.build(List.of(SyntheticTokens.badword()), NORMALISER)
+            assertThat(found(LexiconMatcher.build(List.of(SyntheticTokens.badword()), NORMALISER, NO_VOCABULARY)
                             .match(candidates)))
                     .containsExactly("LEX-zz-0001@0-9");
         }
@@ -295,6 +310,140 @@ class LexiconMatcherTest {
         }
     }
 
+    @Nested
+    class Fuzzy {
+
+        private static final String TERM = "zzslurlongterm";
+
+        private static LexiconEntry severe(int tolerance, MatchMode mode, List<String> variants, List<String> phrases) {
+            return new LexiconEntry(
+                    "LEX-zz-0002",
+                    TERM,
+                    variants,
+                    List.of("en"),
+                    Category.HATE_SPEECH,
+                    Optional.of(TargetGroup.RACE),
+                    Severity.SEVERE,
+                    mode,
+                    tolerance,
+                    phrases,
+                    EntryStatus.ACTIVE,
+                    "synthetic fixture",
+                    "");
+        }
+
+        private static LexiconEntry severe(int tolerance) {
+            return severe(tolerance, MatchMode.WHOLE_WORD, List.of(), List.of());
+        }
+
+        @Test
+        void aNearMissIsAFuzzySignalWithItsDistanceInTheEvidence() {
+            LexiconMatch match =
+                    match(List.of(severe(1)), "the zzslurlongtirm club").getFirst();
+
+            assertThat(match.distance()).isEqualTo(1);
+            assertThat(match.toSignal())
+                    .isEqualTo(new Signal(
+                            SignalSource.LEXICON_FUZZY,
+                            Category.HATE_SPEECH,
+                            Optional.of(TargetGroup.RACE),
+                            Severity.SEVERE,
+                            LexiconMatcher.FUZZY_SCORE,
+                            new EvidenceRef("LEX-zz-0002", 4, 18, 1)));
+        }
+
+        @Test
+        void fuzzyScoresBelowADerivedExactHit() {
+            assertThat(LexiconMatcher.FUZZY_SCORE).isLessThan(LexiconMatcher.DERIVED_SCORE);
+            // In a derived candidate too: the leet reading of "zzs1urlongtirm" is one edit away.
+            assertThat(match(List.of(severe(1)), "zzs1urlongtirm"))
+                    .singleElement()
+                    .extracting(LexiconMatch::score, LexiconMatch::distance)
+                    .containsExactly(LexiconMatcher.FUZZY_SCORE, 1);
+        }
+
+        @Test
+        void twoEditsNeedAnEntryThatAllowsThem() {
+            assertThat(match(List.of(severe(1)), "zzslurlongtirn")).isEmpty();
+            assertThat(match(List.of(severe(2)), "zzslurlongtirn"))
+                    .singleElement()
+                    .extracting(LexiconMatch::distance)
+                    .isEqualTo(2);
+        }
+
+        @Test
+        void anEntryWithoutToleranceIsNeverFuzzy() {
+            assertThat(match(SyntheticTokens.badword(), "zzbadwxrd")).isEmpty();
+        }
+
+        @Test
+        void anExactAndAFuzzyHitOfOneOccurrenceAreOneExactMatch() {
+            // The variant matches exactly; the term is one edit from it.
+            LexiconEntry entry = severe(1, MatchMode.WHOLE_WORD, List.of("zzslurlongterms"), List.of());
+
+            assertThat(match(List.of(entry), "zzslurlongterms")).singleElement().satisfies(match -> {
+                assertThat(match.distance()).isZero();
+                assertThat(match.score()).isEqualTo(1.0);
+                assertThat(match.toSignal().source()).isEqualTo(SignalSource.LEXICON);
+                assertThat(match.toSignal().evidence().distance()).isEmpty();
+            });
+        }
+
+        @Test
+        void anAllowPhraseSuppressesTheFuzzyHitInsideIt() {
+            LexiconEntry entry = severe(1, MatchMode.WHOLE_WORD, List.of(), List.of("zzslurlongterms museum"));
+
+            assertThat(match(List.of(entry), "zzslurlongterms museum")).isEmpty();
+            assertThat(found(match(List.of(entry), "zzslurlongterms"))).containsExactly("LEX-zz-0002@0-15");
+            assertThat(found(match(List.of(entry), "zzslurlongterms museum zzslurlongtirm")))
+                    .containsExactly("LEX-zz-0002@23-37");
+        }
+
+        @Test
+        void aBenignWordSuppressesTheFuzzyHitOnIt() {
+            VocabularyIndex vocabulary = vocabulary("zzslurlongtirm", "club");
+
+            assertThat(match(List.of(severe(1)), vocabulary, "zzslurlongtirm club"))
+                    .isEmpty();
+            assertThat(found(match(List.of(severe(1)), vocabulary, "zzslurlongtarm club")))
+                    .containsExactly("LEX-zz-0002@0-14");
+        }
+
+        @Test
+        void aBenignWordNeverSuppressesAnExactHit() {
+            assertThat(found(match(List.of(severe(1)), vocabulary(TERM), TERM))).containsExactly("LEX-zz-0002@0-14");
+        }
+
+        @Test
+        void aBenignWordOfThePrimaryCandidateSuppressesFuzzyHitsInItsDerivedReadings() {
+            // Stripping the mark reads "zzslurlongtirm", one edit away; the word as written is listed.
+            VocabularyIndex vocabulary = vocabulary("zzslurl\u00f3ngtirm");
+
+            assertThat(match(List.of(severe(1)), vocabulary, "zzslurl\u00f3ngtirm"))
+                    .isEmpty();
+            assertThat(match(List.of(severe(1)), "zzslurl\u00f3ngtirm")).isNotEmpty();
+        }
+
+        @Test
+        void aBenignAlignedSpanInsideAWordSuppressesTheHit() {
+            LexiconEntry anywhere = severe(1, MatchMode.ANYWHERE, List.of(), List.of());
+
+            assertThat(match(List.of(anywhere), vocabulary("zzslurlongtirm"), "prezzslurlongtirmville"))
+                    .isEmpty();
+            assertThat(found(match(List.of(anywhere), "prezzslurlongtirmville")))
+                    .containsExactly("LEX-zz-0002@3-17");
+        }
+
+        @Test
+        void aNearMissSpacedAcrossBenignWordsStillMatches() {
+            // The flat candidate exists to catch a term spaced out as the whole input.
+            VocabularyIndex vocabulary = vocabulary("zzslur", "longtirm");
+
+            assertThat(found(match(List.of(severe(1)), vocabulary, "zzslur longtirm")))
+                    .containsExactly("LEX-zz-0002@0-15");
+        }
+    }
+
     @Test
     void aMatchBecomesALexiconSignalWithItsSpanButNotItsText() {
         LexiconMatch match = match(SyntheticTokens.slur(), "the zzs1ur club").getFirst();
@@ -312,7 +461,7 @@ class LexiconMatcherTest {
 
     @Test
     void refusesCandidatesThatDoNotStartWithThePrimary() {
-        LexiconMatcher matcher = LexiconMatcher.build(List.of(SyntheticTokens.badword()), NORMALISER);
+        LexiconMatcher matcher = LexiconMatcher.build(List.of(SyntheticTokens.badword()), NORMALISER, NO_VOCABULARY);
         List<NormalisedText> candidates = NORMALISER.normalise("zzb4dword");
 
         assertThatIllegalArgumentException().isThrownBy(() -> matcher.match(List.of()));

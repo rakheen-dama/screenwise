@@ -15,6 +15,7 @@ import za.co.screenwise.core.normalise.NormalisedText;
 import za.co.screenwise.core.normalise.Normaliser;
 import za.co.screenwise.core.taxonomy.Category;
 import za.co.screenwise.core.taxonomy.Severity;
+import za.co.screenwise.core.vocab.VocabularyIndex;
 
 /**
  * A lexicon of 50,000 synthetic entries builds in seconds, and matching every candidate of a 100
@@ -54,7 +55,8 @@ class LexiconMatcherTimingTest {
         }
 
         long started = System.nanoTime();
-        LexiconMatcher matcher = LexiconMatcher.build(entries, normaliser);
+        LexiconMatcher matcher =
+                LexiconMatcher.build(entries, normaliser, VocabularyIndex.build(List.of(), normaliser));
         double buildSeconds = (System.nanoTime() - started) / 1e9;
 
         // Hits in several modes, an allow-phrase, leet, spacing and stretching, and plain words.

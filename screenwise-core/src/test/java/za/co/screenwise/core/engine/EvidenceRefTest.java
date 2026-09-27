@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 import java.util.Optional;
+import java.util.OptionalInt;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -23,8 +24,35 @@ class EvidenceRefTest {
         EvidenceRef ref = new EvidenceRef("LEX-zz-0001", 4, 13);
 
         assertThat(ref.span()).contains(new EvidenceRef.Span(4, 13));
-        assertThat(ref).isEqualTo(new EvidenceRef("LEX-zz-0001", Optional.of(new EvidenceRef.Span(4, 13))));
+        assertThat(ref)
+                .isEqualTo(
+                        new EvidenceRef("LEX-zz-0001", Optional.of(new EvidenceRef.Span(4, 13)), OptionalInt.empty()));
         assertThat(ref).isNotEqualTo(new EvidenceRef("LEX-zz-0001"));
+        assertThat(ref.distance()).isEmpty();
+    }
+
+    @Test
+    void aFuzzyMatchKeepsItsEditDistance() {
+        EvidenceRef ref = new EvidenceRef("LEX-zz-0002", 0, 14, 1);
+
+        assertThat(ref.distance()).hasValue(1);
+        assertThat(ref.span()).contains(new EvidenceRef.Span(0, 14));
+        assertThat(ref).isNotEqualTo(new EvidenceRef("LEX-zz-0002", 0, 14));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1})
+    void rejectsADistanceBelowOne(int distance) {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new EvidenceRef("LEX-zz-0002", 0, 14, distance))
+                .withMessageContaining("distance");
+    }
+
+    @Test
+    void rejectsADistanceWithoutASpan() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new EvidenceRef("LEX-zz-0002", Optional.empty(), OptionalInt.of(1)))
+                .withMessageContaining("distance");
     }
 
     @ParameterizedTest

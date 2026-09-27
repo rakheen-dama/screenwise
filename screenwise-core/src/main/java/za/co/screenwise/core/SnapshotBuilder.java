@@ -98,11 +98,13 @@ public final class SnapshotBuilder {
             }
         }
         Normaliser normaliser = new DefaultNormaliser(maxCandidates);
+        // The lexicon matcher needs the vocabulary: benign words guard its fuzzy hits.
+        VocabularyIndex vocabulary = VocabularyIndex.build(vocabularies, normaliser);
         return new EngineSnapshot(
                 normaliser,
-                LexiconMatcher.build(lexicon, normaliser),
+                LexiconMatcher.build(lexicon, normaliser, vocabulary),
                 RestrictedNameMatcher.build(restrictedNames, normaliser),
-                VocabularyIndex.build(vocabularies, normaliser),
+                vocabulary,
                 byName,
                 lexiconVersion,
                 model,
