@@ -17,7 +17,8 @@ CREATE UNIQUE INDEX policy_profile_one_active ON policy_profile (name) WHERE sta
 -- A version is one set of rules for good: every decision records the version it was made under, and
 -- the reloader only notices a change of version. Only status may change; new rules are a new version.
 -- Deleting a version would let the same name and version come back with other rules, so only a DRAFT,
--- which no decision can have used, may be deleted, and the table cannot be truncated.
+-- which no decision can have used, may be deleted; a version that left DRAFT never returns to it, and
+-- the table cannot be truncated.
 CREATE FUNCTION policy_profile_immutable() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -27,6 +28,11 @@ BEGIN
     END IF;
     IF TG_OP = 'DELETE' THEN
         RAISE EXCEPTION 'policy_profile % version %: only a DRAFT may be deleted; retire it instead',
+            OLD.name, OLD.version
+            USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
+    IF OLD.status <> 'DRAFT' AND NEW.status = 'DRAFT' THEN
+        RAISE EXCEPTION 'policy_profile % version %: a version that left DRAFT never returns to it',
             OLD.name, OLD.version
             USING ERRCODE = 'integrity_constraint_violation';
     END IF;
@@ -41,7 +47,8 @@ BEFORE UPDATE ON policy_profile
 FOR EACH ROW
 WHEN (OLD.name IS DISTINCT FROM NEW.name
       OR OLD.version IS DISTINCT FROM NEW.version
-      OR OLD.rules IS DISTINCT FROM NEW.rules)
+      OR OLD.rules IS DISTINCT FROM NEW.rules
+      OR (OLD.status <> 'DRAFT' AND NEW.status = 'DRAFT'))
 EXECUTE FUNCTION policy_profile_immutable();
 
 CREATE TRIGGER policy_profile_keep_versions
@@ -62,7 +69,7 @@ BEGIN
     IF TG_OP = 'INSERT' THEN
         INSERT INTO audit_log (actor, action, entity, after)
         VALUES (current_user, 'policy.create', 'policy_profile:' || NEW.name || ':' || NEW.version,
-                jsonb_build_object('status', NEW.status));
+                jsonb_build_object('status', NEW.status, 'rulesMd5', md5(NEW.rules::text)));
     ELSIF TG_OP = 'UPDATE' THEN
         INSERT INTO audit_log (actor, action, entity, before, after)
         VALUES (current_user, 'policy.status', 'policy_profile:' || NEW.name || ':' || NEW.version,

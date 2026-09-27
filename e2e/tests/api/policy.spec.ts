@@ -74,7 +74,10 @@ test.describe("policy profiles as data", () => {
     expect(() =>
       sqlWrite(`update policy_profile set status = 'LIVE' where name = 'strict' and version = 1`),
     ).toThrow(/policy_profile_status/);
-    // Delete and re-insert would bring the same version back with other rules.
+    // Delete and re-insert would bring the same version back with other rules, directly or by way of DRAFT.
+    expect(() => sqlWrite(`update policy_profile set status = 'DRAFT' where name = 'strict' and version = 1`)).toThrow(
+      /never returns to it/,
+    );
     expect(() => sqlWrite(`delete from policy_profile where name = 'strict' and version = 1`)).toThrow(
       /only a DRAFT may be deleted/,
     );

@@ -47,9 +47,9 @@ A policy profile turns signals into a verdict (design section 10). Each row of `
 Phase 1 has no console page for profiles: activating a version is a database operation, reviewed like a data change. The table enforces the rules that keep versions meaningful:
 
 - A name has at most one ACTIVE version (`policy_profile_one_active`), so activation retires the previous version in the same transaction.
-- A stored version's `name`, `version` and `rules` never change; only `status` does. New rules are a new version. Only a DRAFT may be deleted, and the table cannot be truncated, so a version never comes back with other rules.
+- A stored version's `name`, `version` and `rules` never change; only `status` does. New rules are a new version. Only a DRAFT may be deleted, a version that has left DRAFT never returns to it, and the table cannot be truncated, so a version never comes back with other rules.
 - Names are lower-case identifiers (`policy_profile_name`).
-- Every insert, status change and delete writes an `audit_log` row (`policy.create`, `policy.status`, `policy.delete`) whose actor is the database role that made it, so connect as your own role, not the application's.
+- Every insert, status change and delete writes an `audit_log` row (`policy.create`, `policy.status`, `policy.delete`) whose actor is the database role that made it, so connect as your own role, not the application's. The trigger runs with your rights, so that role needs INSERT on `audit_log` as well as on `policy_profile`. The `policy.create` row carries an MD5 of the rules.
 - Any committed change notifies every instance, which reloads within seconds.
 
 To activate new rules for `default`, as one transaction:
