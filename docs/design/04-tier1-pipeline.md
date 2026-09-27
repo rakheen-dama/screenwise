@@ -27,7 +27,7 @@ The **primary candidate** is the canonical form. It is lossy only where the loss
 
 **The cap.** At most 16 candidates per input by default (`SnapshotBuilder.maxCandidates`), primary included. The primary is always first and does not depend on the cap. Right after it come the two forms with every step applied (through the joined and through the flat separator candidate) and their leet readings, so the cap can never drop the form an evader stacked every trick into; then each step is applied to every candidate so far. Derived candidates are generated in that fixed order, de-duplicated and never empty, so the set for a given input is deterministic across versions of the same steps. A plain multi-word name yields two candidates (primary and flat); the worst case before the cap is 48.
 
-**Known gaps, by design.** Multi-character substitutions (`rn` for `m`, `vv` for `w`) belong to bounded edit-distance matching (section 5.2). The leet symbols `@ $ | +` count as word code points, so `zz+bad+word` reads `zztbadtword` and never `zzbadword`. Repeats collapse before leet reads, so `zzb444d` reads `zzbaaad`. A letter whose look-alike is not an ASCII letter (Cyrillic `в`, lowercase Cherokee) is not folded; the unknown word lowers coverage but does not by itself reach REVIEW (ADR 0009). Emoji are reduced to their base code points here; treating an emoji as a token of its own is the tokeniser's job (T-024).
+**Known gaps, by design.** Multi-character substitutions (`rn` for `m`, `vv` for `w`) belong to bounded edit-distance matching (section 5.2). The leet symbols `@ $ | +` count as word code points, so `zz+bad+word` reads `zztbadtword` and never `zzbadword`. Repeats collapse before leet reads, so `zzb444d` reads `zzbaaad`. A letter whose look-alike is not an ASCII letter (Cyrillic `в`, lowercase Cherokee) is not folded; the unknown word lowers coverage but does not by itself reach REVIEW (ADR 0009). Emoji are reduced to their base code points here; the tokeniser then makes each one a token of its own for coverage (section 5.3), while the matchers keep treating it as a boundary.
 
 ## 5.2 Lexicon matching
 
@@ -69,6 +69,22 @@ On 50,000 synthetic entries the automaton builds in about 0.3 s. Matching all 16
 A known-benign vocabulary is as valuable as the bad-word list, because the hard problem is confidently saying "this is fine" in a language the system barely knows. It holds South African first names, surnames, place names and common words across the official languages, plus group-name staples such as stokvel, burial society, church and school terms.
 
 The pipeline computes coverage: the share of tokens recognised as benign. "Masakhane Stokvel Soweto" at 100% coverage with no other signals is a confident ALLOW. Tokens unknown everywhere lower confidence and push towards REVIEW. This signal is likely the single biggest lever on the 90% target.
+
+**Tokens are not the matchers' words.** `Words` gives two segmentations of the primary candidate. The matchers bind on words, runs of letters, digits and marks, so an apostrophe, a hyphen or an emoji ends a word and `zzbadword's`, `zzbadword-club` and `zzbadword🔥` still hold a whole-word term. Coverage counts tokens:
+
+| Input | Tokens | Rule |
+| --- | --- | --- |
+| `O'Brien`, `Riverbank-Runners`, `St Mary’s` | `o'brien`, `riverbank-runners`, `st`, `mary’s` | A single apostrophe (`'` `’`) or hyphen (`-` `‐`) between two word code points joins; one at an edge or doubled does not |
+| `Class of 2024` | `class`, `of`, `2024` | Digits are word code points. A number is unknown unless listed: `88` and `1488` are hate codes, so numbers are not benign by default |
+| `Soweto 🔥🔥 🇿🇦` | `soweto`, `🔥`, `🔥`, `🇿🇦` | Each emoji is a token; two regional indicators are one (a flag). An emoji is known only when a vocabulary lists it |
+
+A token is known when the vocabulary lists it whole (joiners compare in their ASCII form), or when it is joined and every part is known. A one-letter part next to an apostrophe (`'s`, `'n`, `o'`, `d'`) is a clitic and is skipped, provided another part counts: `sipho's` is known through `sipho`. Stop words such as `and`, `van` and `se` get no special rule; they are `WORD` tokens in the vocabulary like any other.
+
+Coverage reports the token count, how many are known, the unknown count and the length of the longest unknown token, never its text. No tokens means ratio 0, so empty or symbol-only input is uncertain.
+
+**The index.** Tokens are packed as UTF-8 in one byte array, each behind its length and a mask of the kinds it is listed under (`NAME`, `PLACE`, `WORD`), and found through an open-addressing table of offsets. Lookup hashes and compares the input's code points in place and allocates nothing per token. For 2 million synthetic tokens of about 8 letters it holds 32 MB, against about 180 MB for a `HashSet<String>` and 17 MB for sorted 64-bit hashes, which were rejected because a colliding unknown token would count as benign. Covering a 100 code point name takes about 1 µs; building takes about 2.5 s, off the hot path.
+
+**Tokens that are lexicon spellings.** `DataSetValidator.findings()` reports a benign token that is the term or a variant of a lexicon entry that is not retired, by vocabulary file, line and entry id. A finding does not fail validation: at runtime the lexicon wins unless an allow-phrase covers the context.
 
 ## 5.4 Similarity to past decisions (Phase 3)
 
