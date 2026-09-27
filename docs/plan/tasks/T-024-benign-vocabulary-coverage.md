@@ -41,4 +41,24 @@ Measure how much of the input the system recognises as benign, so the policy lay
 
 ## Plan
 
+**Two segmentations, one owner.** `Words` keeps its matcher boundaries exactly as they are (a word is a run of letters, digits and marks). Joining words across `'` or `-`, or making emoji word code points, would let `zzbadword's`, `zzbadword-club` and `zzbadword🔥` escape WHOLE_WORD and EXACT entries, so the matchers keep today's boundaries and a test pins that. Coverage reads **tokens**, a new `Words.forEachToken`:
+
+- a run of word code points, where a single apostrophe (`'`, `’`) or hyphen (`-`, `‐`) between two word code points joins (`o'brien`, `riverbank-runners`, `st mary's`); a doubled joiner or one at an edge does not;
+- each emoji (`Character.isExtendedPictographic`) is a token of its own, and two regional indicators are one token (a flag);
+- digits are word code points, so `2024` and `covid19` are tokens. A number is looked up like any word and is unknown unless listed: `88` and `1488` are hate codes, so numbers must not count as benign by default (design 5.1 already says an all-digit word lowers coverage). Stop words likewise are vocabulary `WORD` tokens, not a built-in list.
+
+**Known.** A token is known when the index holds it whole (joiners compared as `'` and `-` whatever their form), or when it has joiners and every part is known, skipping a one-letter part next to an apostrophe (`'s`, `'n`, `o'`, `d'`) provided another part counts. So `sipho's` is known through `sipho`, and `riverbank-runners` through its two parts.
+
+**`Coverage(words, known, unknown longest)`**: `words` counts tokens; `unknown()` is `words - known`; `longestUnknown` is the code-point length of the longest unknown token, never its text. `ratio()` is unchanged (0 for no tokens).
+
+**`VocabularyIndex`** becomes an open-addressing hash table over packed UTF-8: one `byte[]` holding `[length][kinds bitmask][UTF-8 bytes]` per distinct token, and an `int[]` of slots (offset + 1; 0 is empty) sized for load 0.6 with multiply-shift range reduction, linear probing. Lookup hashes the token's code points in place and compares by encoding code points on the fly: no `substring`, no allocation per token. Tokens over 255 UTF-8 bytes are dropped at build (no screened word is that long). `kinds(text, start, end)` returns the token's `VocabularyKind`s. Measured against `HashSet<String>` and sorted 64-bit hashes (probabilistic: a colliding unknown token would count as benign) for 2 million synthetic tokens in `VocabularyIndexScaleTest`, which reports memory and lookup time through `TestReporter`.
+
+**Allocation.** `VocabularyIndexAllocationTest` uses `com.sun.management.ThreadMXBean.getThreadAllocatedBytes`: after warm-up, the bytes allocated per `coverage` call do not grow with the number of tokens (a 1-token and a 40-token input allocate the same).
+
+**Cross-dataset rule.** `DataSetValidator` remembers each vocabulary token's file and line and each non-retired lexicon entry's term and variants; `findings()` reports a token equal to a term or variant as a `DataProblem` (vocabulary file, token line, lexicon entry id, a fixed message). Findings are not problems: the README says the lexicon wins when both apply, so `verify` and the importer do not fail on them. Printing them in the importer's dry run is T-031 follow-up 2 (now unblocked); not done here, to keep the app out of this task.
+
+**Tests first:** `WordsTest` (token rules, matcher boundaries unchanged), `VocabularyIndexTest` (joined tokens, parts, clitics, emoji, flags, digits, kinds, coverage counts), `CoverageTest`, `DataSetValidatorTest` (finding by line and id; retired entries ignored; no term text in the message), the scale and allocation tests. Then run all matcher tests, the synthetic golden set and e2e.
+
+**Risks.** Coverage denominators change (`riverbank-runners` was two words, now one token; emoji now count), which can move golden-set or e2e cases between ALLOW and REVIEW. Build time for 2 million tokens goes through the full normaliser; measured, and left alone if it stays off the hot path within seconds.
+
 ## Follow-ups
