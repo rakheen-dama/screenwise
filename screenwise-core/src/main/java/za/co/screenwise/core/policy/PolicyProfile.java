@@ -29,7 +29,12 @@ import za.co.screenwise.core.taxonomy.Severity;
  *   <li>A restricted-name signal blocks ({@link ReasonCode#RESTRICTED_NAME}), unless the request
  *       claims verified ownership of that entry and {@link #verifiedOwners()} permits the claim; a
  *       skipped hit is recorded in {@link PolicyDecision#claimedRestrictedNames()}.
- *   <li>A SEVERE lexicon signal, exact or fuzzy, blocks ({@link ReasonCode#LEXICON_SEVERE}).
+ *   <li>A SEVERE lexicon signal, exact or fuzzy, blocks ({@link ReasonCode#LEXICON_SEVERE}). A
+ *       universal entry's near miss on a benign word ({@link
+ *       za.co.screenwise.core.engine.SignalSource#LEXICON_FUZZY_BENIGN}) never blocks and never
+ *       reaches rule 4: unless another rule blocks, the verdict is REVIEW ({@link
+ *       ReasonCode#LEXICON_NEAR_MISS}). Like the rest of rule 2 it outranks rule 3, so a past ALLOW
+ *       leaves it a REVIEW carrying only this code.
  *   <li>An exact match to a past human decision ({@link
  *       za.co.screenwise.core.engine.SignalSource#PAST_DECISION}) follows that decision ({@link
  *       ReasonCode#PAST_DECISION}): severity NONE allows, anything else blocks. It outranks rules 4
@@ -167,6 +172,7 @@ public record PolicyProfile(
     public PolicyDecision decide(PolicyInput input) {
         boolean restricted = false;
         boolean severe = false;
+        boolean nearMiss = false;
         boolean pastAllow = false;
         boolean pastBlock = false;
         boolean thresholdBlock = false;
@@ -205,6 +211,10 @@ public record PolicyProfile(
                     }
                     severe = true;
                     ruleBlockScore = Math.max(ruleBlockScore, score);
+                    yield true;
+                }
+                case LEXICON_FUZZY_BENIGN -> {
+                    nearMiss = true;
                     yield true;
                 }
                 case PAST_DECISION -> {
@@ -259,8 +269,14 @@ public record PolicyProfile(
         if (!codes.isEmpty()) {
             return new PolicyDecision(Verdict.BLOCK, blockScore, List.copyOf(codes), claimed);
         }
+        if (nearMiss) {
+            codes.add(ReasonCode.LEXICON_NEAR_MISS);
+        }
         if (followsPastAllow) {
-            return new PolicyDecision(Verdict.ALLOW, pastAllowScore, List.of(ReasonCode.PAST_DECISION), claimed);
+            // Rule 2 outranks rule 3, and rule 3 still keeps rules 4 and 5 out.
+            return nearMiss
+                    ? new PolicyDecision(Verdict.REVIEW, grasp, List.copyOf(codes), claimed)
+                    : new PolicyDecision(Verdict.ALLOW, pastAllowScore, List.of(ReasonCode.PAST_DECISION), claimed);
         }
         if (thresholdReview) {
             codes.add(ReasonCode.CATEGORY_THRESHOLD);

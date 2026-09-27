@@ -14,6 +14,11 @@ public enum ReasonCode {
     RESTRICTED_NAME,
     /** Rule 2: a SEVERE lexicon hit, exact or fuzzy. */
     LEXICON_SEVERE,
+    /**
+     * Rule 2: a universal lexicon entry's near miss on a word the benign vocabulary lists, which goes
+     * to review instead of blocking (T-048). Only a REVIEW carries it.
+     */
+    LEXICON_NEAR_MISS,
     /** Rule 3: the input matches a past human decision, and the verdict follows it. */
     PAST_DECISION,
     /** Rule 4: a category's combined score crossed one of the profile's thresholds. */

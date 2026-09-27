@@ -18,6 +18,7 @@ import za.co.screenwise.core.archfixture.UsesStandardOut;
 import za.co.screenwise.core.archfixture.UsesThirdPartyLibrary;
 import za.co.screenwise.core.archfixture.cycle.a.Ping;
 import za.co.screenwise.core.archfixture.cycle.b.Pong;
+import za.co.screenwise.core.archfixture.stages.match.RestrictedNameAsFuzzySignal;
 import za.co.screenwise.core.archfixture.stages.match.RestrictedNameByChance;
 import za.co.screenwise.core.archfixture.stages.match.RestrictedNameViaLexicon;
 import za.co.screenwise.core.archfixture.stages.match.ReturnsVerdict;
@@ -213,6 +214,17 @@ class ArchitectureRulesTest {
         assertThat(details(result))
                 .contains("java.util.concurrent.ThreadLocalRandom")
                 .contains("Math.random()");
+    }
+
+    @Test
+    void restrictedNamesRuleRejectsANameMatcherThatReportsFuzzySignals() {
+        var rule = ArchitectureRules.restrictedNamesAreDeterministic("za.co.screenwise.core.archfixture.stages");
+        var result = rule.evaluate(importOf(RestrictedNameAsFuzzySignal.class));
+
+        assertThat(result.hasViolation()).isTrue();
+        assertThat(details(result))
+                .contains("SignalSource.LEXICON_FUZZY>")
+                .contains("SignalSource.LEXICON_FUZZY_BENIGN>");
     }
 
     @Test

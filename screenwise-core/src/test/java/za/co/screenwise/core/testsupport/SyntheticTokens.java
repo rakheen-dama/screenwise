@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import za.co.screenwise.core.data.EntryStatus;
+import za.co.screenwise.core.data.LanguageTag;
 import za.co.screenwise.core.data.LexiconEntry;
 import za.co.screenwise.core.data.MatchMode;
 import za.co.screenwise.core.data.RestrictedListType;
@@ -30,6 +31,15 @@ public final class SyntheticTokens {
 
     /** Low-severity colloquialism. */
     public static final String MILD = "zzmild";
+
+    /**
+     * Universal PROFANITY, SEVERE, fuzzy tolerance 1: blocked in every language (T-048). The example
+     * data seeds it with {@link #EVERYWHERE_NEAR_MISS} and itself in the benign vocabulary.
+     */
+    public static final String EVERYWHERE = "zzeverywhere";
+
+    /** A benign word one substitution from {@link #EVERYWHERE}. */
+    public static final String EVERYWHERE_NEAR_MISS = "zzeverywhery";
 
     /** Restricted client brand. */
     public static final String BRAND = "zzbrand";
@@ -83,6 +93,24 @@ public final class SyntheticTokens {
     /** {@link #SLUR} as HATE_SPEECH aimed at RACE, SEVERE. */
     public static LexiconEntry slur() {
         return lexiconEntry("LEX-zz-0002", SLUR, Category.HATE_SPEECH, Severity.SEVERE);
+    }
+
+    /** {@link #EVERYWHERE} as a universal PROFANITY entry, SEVERE, whole word, fuzzy tolerance 1. */
+    public static LexiconEntry everywhere() {
+        return new LexiconEntry(
+                "LEX-all-0001",
+                EVERYWHERE,
+                List.of(),
+                List.of(LanguageTag.ALL),
+                Category.PROFANITY,
+                Optional.empty(),
+                Severity.SEVERE,
+                MatchMode.WHOLE_WORD,
+                1,
+                List.of(),
+                EntryStatus.ACTIVE,
+                "synthetic fixture",
+                "");
     }
 
     /** {@link #MILD} as PROFANITY, LOW. */
