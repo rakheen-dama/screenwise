@@ -35,6 +35,7 @@ Newest entry first. One entry per task session. Keep entries short and factual: 
   - `security-reviewer` APPROVE in round 3. The verified-owner claim concern is written into T-033's scope.
   - `code-reviewer` APPROVE in round 3. Round 2 caught an audit assertion that matched the seed's own row.
 - **Follow-ups:** in the task file: the Phase 2 editor versus immutable DRAFTs, T-033 claim binding, and per-operator database roles for T-039.
+- **Trap (CI after merging main):** `expect.poll` calls its callback outside its try block, so a callback that *throws* fails the poll at once; only a failed match is retried. `reload.spec.ts` polled `sql("select 1")` while postgres restarted and failed whenever readiness answered before the app noticed the restart. The callback now returns a value on psql errors. A second CI failure was Maven Central answering 403 inside the image build; a rerun passed.
 
 ## 2026-09-27: H-002 ProfanityBench candidates promoted unreviewed (owner request)
 
