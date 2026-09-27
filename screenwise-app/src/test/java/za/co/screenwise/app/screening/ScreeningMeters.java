@@ -8,7 +8,9 @@ import java.util.Random;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 import za.co.screenwise.app.lexicon.SnapshotData;
 import za.co.screenwise.app.lexicon.SnapshotSource;
+import za.co.screenwise.app.lexicon.SnapshotVersion;
 import za.co.screenwise.app.platform.Backoff;
+import za.co.screenwise.core.policy.PolicyProfile;
 
 /** Builds every component of this feature that registers meters, for the app's metrics catalogue test. */
 public final class ScreeningMeters {
@@ -30,13 +32,13 @@ public final class ScreeningMeters {
 
     private static final class EmptySource implements SnapshotSource {
         @Override
-        public long currentVersion() {
-            return 1;
+        public SnapshotVersion currentVersion() {
+            return load().version();
         }
 
         @Override
         public SnapshotData load() {
-            return new SnapshotData(1, List.of(), List.of(), List.of());
+            return new SnapshotData(1, List.of(), List.of(), List.of(), PolicyProfile.builtIn());
         }
     }
 }

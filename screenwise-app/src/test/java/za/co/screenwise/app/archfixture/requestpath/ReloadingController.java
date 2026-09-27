@@ -12,6 +12,6 @@ public final class ReloadingController {
     }
 
     public long version() {
-        return source.currentVersion();
+        return source.currentVersion().lexicon();
     }
 }

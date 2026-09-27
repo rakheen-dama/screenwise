@@ -7,7 +7,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
-import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 import za.co.screenwise.core.policy.PolicyProfile;
@@ -19,29 +18,11 @@ import za.co.screenwise.core.taxonomy.Severity;
 
 class PolicyProfileJsonTest {
 
-    private static final JsonMapper JSON = JsonMapper.builder().build();
     // Stands in for any stored value; no failure message may repeat it.
     private static final String VALUE = "zzsecretvalue";
 
-    /** The stored form of {@code profile}, written independently of the parser under test. */
-    static ObjectNode json(PolicyProfile profile) {
-        ObjectNode root = JSON.createObjectNode();
-        ObjectNode thresholds = root.putObject("thresholds");
-        profile.rules().forEach((category, bySeverity) -> {
-            ObjectNode severities = thresholds.putObject(category.name());
-            bySeverity
-                    .bySeverity()
-                    .forEach((severity, pair) -> severities
-                            .putObject(severity.name())
-                            .put("review", pair.review())
-                            .put("block", pair.block()));
-        });
-        root.putObject("uncertainty")
-                .put("minimumCoverage", profile.uncertainty().minimumCoverage())
-                .put("modelConfidence", profile.uncertainty().modelConfidence());
-        ArrayNode owners = root.putArray("verifiedOwners");
-        profile.verifiedOwners().stream().sorted().forEach(owners::add);
-        return root;
+    private static ObjectNode json(PolicyProfile profile) {
+        return PolicyProfileJsonFixture.json(profile);
     }
 
     private static PolicyProfile parse(ObjectNode rules) {

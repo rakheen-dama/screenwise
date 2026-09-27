@@ -10,11 +10,13 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import za.co.screenwise.app.lexicon.SnapshotData;
 import za.co.screenwise.app.lexicon.SnapshotSource;
+import za.co.screenwise.app.lexicon.SnapshotVersion;
 import za.co.screenwise.app.screening.SnapshotReloader.State;
 import za.co.screenwise.core.EngineSnapshot;
 import za.co.screenwise.core.ScreeningEngine;
@@ -24,6 +26,7 @@ import za.co.screenwise.core.data.MatchMode;
 import za.co.screenwise.core.engine.ScreeningRequest;
 import za.co.screenwise.core.engine.TextType;
 import za.co.screenwise.core.engine.Verdict;
+import za.co.screenwise.core.policy.PolicyProfile;
 import za.co.screenwise.core.taxonomy.Category;
 import za.co.screenwise.core.taxonomy.Severity;
 
@@ -49,7 +52,20 @@ class SnapshotReloaderTest {
     }
 
     private static SnapshotData data(long version, LexiconEntry... entries) {
-        return new SnapshotData(version, List.of(entries), List.of(), List.of());
+        return new SnapshotData(version, List.of(entries), List.of(), List.of(), PolicyProfile.builtIn());
+    }
+
+    private static SnapshotData data(long version, List<PolicyProfile> profiles) {
+        return new SnapshotData(version, List.of(), List.of(), List.of(), profiles);
+    }
+
+    private static SnapshotVersion versionAt(long lexicon) {
+        return data(lexicon).version();
+    }
+
+    private static PolicyProfile atVersion(PolicyProfile profile, long version) {
+        return new PolicyProfile(
+                profile.name(), version, profile.rules(), profile.uncertainty(), profile.verifiedOwners());
     }
 
     private static LexiconEntry badword() {
@@ -83,7 +99,83 @@ class SnapshotReloaderTest {
         assertThat(reloader.engine().current().lexiconVersion()).isEqualTo(2);
         assertThat(screen(reloader.engine(), "zzbadword club")).isEqualTo(Verdict.BLOCK);
         assertThat(reloader.status())
-                .isEqualTo(new SnapshotReloader.Status(2, State.CURRENT, T0, T0, Duration.ZERO, Optional.empty(), 1));
+                .isEqualTo(new SnapshotReloader.Status(
+                        versionAt(2), State.CURRENT, T0, T0, Duration.ZERO, Optional.empty(), 1));
+    }
+
+    @Test
+    void theSnapshotServesTheSourcesProfilesAtTheirVersions() {
+        source.data = data(2, List.of(atVersion(PolicyProfile.defaultProfile(), 4), PolicyProfile.strictProfile()));
+
+        SnapshotReloader reloader = load();
+
+        assertThat(reloader.engine().current().profiles().keySet()).containsExactlyInAnyOrder("default", "strict");
+        assertThat(reloader.engine().current().profiles().get("default"))
+                .isEqualTo(source.data.profiles().get(0));
+        assertThat(reloader.status().version()).isEqualTo(new SnapshotVersion(2, Map.of("default", 4L, "strict", 1L)));
+    }
+
+    @Test
+    void aNewPolicyVersionAloneIsBuiltAndSwappedIn() {
+        source.data = data(2);
+        SnapshotReloader reloader = load();
+        assertThat(policyVersion(reloader.engine(), "default")).isEqualTo(1);
+
+        source.data = data(
+                2,
+                List.of(
+                        atVersion(PolicyProfile.defaultProfile(), 2),
+                        PolicyProfile.strictProfile(),
+                        PolicyProfile.lenientProfile()));
+        reloader.reloadIfChanged();
+
+        assertThat(source.loads).isEqualTo(2);
+        assertThat(policyVersion(reloader.engine(), "default")).isEqualTo(2);
+        assertThat(policyVersion(reloader.engine(), "strict")).isEqualTo(1);
+        assertThat(reloader.status().version().policies()).containsEntry("default", 2L);
+        assertThat(reloader.status().state()).isEqualTo(State.CURRENT);
+        assertThat(meters.counter("screenwise.snapshot.reloads").count()).isEqualTo(1.0);
+    }
+
+    @Test
+    void aRetiredProfileLeavesTheSnapshotOnReload() {
+        source.data = data(2);
+        SnapshotReloader reloader = load();
+
+        source.data = data(2, List.of(PolicyProfile.defaultProfile(), PolicyProfile.strictProfile()));
+        reloader.reloadIfChanged();
+
+        assertThat(reloader.engine().current().profiles().keySet()).containsExactlyInAnyOrder("default", "strict");
+    }
+
+    @Test
+    void dataWithoutTheDefaultProfileKeepsTheOldSnapshotAndDegrades() {
+        source.data = data(2);
+        SnapshotReloader reloader = load();
+        EngineSnapshot before = reloader.engine().current();
+
+        source.data = data(2, List.of(PolicyProfile.strictProfile(), PolicyProfile.lenientProfile()));
+        reloader.reloadIfChanged();
+
+        assertThat(reloader.engine().current()).isSameAs(before);
+        assertThat(reloader.status().state()).isEqualTo(State.DEGRADED);
+        assertThat(reloader.status().lastFailure()).contains(IllegalStateException.class.getName());
+        assertThat(failures("build")).isEqualTo(1.0);
+    }
+
+    @Test
+    void dataWithoutTheDefaultProfileFailsStartUp() {
+        source.data = data(2, List.of(PolicyProfile.strictProfile()));
+
+        assertThatThrownBy(() -> load())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("no ACTIVE policy profile named default");
+    }
+
+    private static long policyVersion(ScreeningEngine engine, String profile) {
+        return engine.screen(new ScreeningRequest("stokvel", TextType.GROUP_NAME, profile))
+                .versions()
+                .policy();
     }
 
     @Test
@@ -128,7 +220,7 @@ class SnapshotReloaderTest {
 
         // Version 3 was current at the check; 4 landed before the load read its rows.
         source.data = data(4);
-        source.versionOverride = 3L;
+        source.versionOverride = versionAt(3);
         reloader.reloadIfChanged();
 
         assertThat(reloader.status().lexiconVersion()).isEqualTo(4);
@@ -149,7 +241,7 @@ class SnapshotReloaderTest {
         assertThat(screen(reloader.engine(), "zzbadword club")).isEqualTo(Verdict.BLOCK);
         assertThat(reloader.status())
                 .isEqualTo(new SnapshotReloader.Status(
-                        2,
+                        versionAt(2),
                         State.DEGRADED,
                         T0,
                         T0,
@@ -216,7 +308,7 @@ class SnapshotReloaderTest {
         Instant loaded = T0.plusSeconds(10).plus(TickingClock.TICK);
         assertThat(reloader.status())
                 .isEqualTo(new SnapshotReloader.Status(
-                        3, State.CURRENT, loaded, loaded, TickingClock.TICK, Optional.empty(), 0));
+                        versionAt(3), State.CURRENT, loaded, loaded, TickingClock.TICK, Optional.empty(), 0));
         assertThat(meters.counter("screenwise.snapshot.reloads").count()).isEqualTo(1.0);
         assertThat(meters.timer("screenwise.snapshot.reload.duration").count()).isEqualTo(1);
         assertThat(meters.timer("screenwise.snapshot.reload.duration")
@@ -323,7 +415,7 @@ class SnapshotReloaderTest {
         TickingClock clock = new TickingClock(T0);
 
         @Nullable
-        Long versionOverride;
+        SnapshotVersion versionOverride;
 
         boolean failVersion;
         boolean failLoad;
@@ -332,11 +424,11 @@ class SnapshotReloaderTest {
         int loads;
 
         @Override
-        public long currentVersion() {
+        public SnapshotVersion currentVersion() {
             if (failVersion) {
                 throw new IllegalStateException("database unavailable");
             }
-            return versionOverride != null ? versionOverride : data.lexiconVersion();
+            return versionOverride != null ? versionOverride : data.version();
         }
 
         @Override
@@ -348,7 +440,8 @@ class SnapshotReloaderTest {
             clock.advance(loadTakes);
             if (badBuild) {
                 // Version 0 passes the row mapping but the core builder rejects it.
-                return new SnapshotData(0, data.lexicon(), data.restrictedNames(), data.vocabularies());
+                return new SnapshotData(
+                        0, data.lexicon(), data.restrictedNames(), data.vocabularies(), data.profiles());
             }
             return data;
         }
