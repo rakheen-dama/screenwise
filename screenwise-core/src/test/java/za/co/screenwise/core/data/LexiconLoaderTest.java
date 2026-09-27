@@ -280,7 +280,7 @@ class LexiconLoaderTest {
 
     private static final String UNIVERSAL_SOURCE = "lexicon/all.csv";
 
-    private static final CsvFixture UNIVERSAL =
+    static final CsvFixture UNIVERSAL =
             VALID.with("id", "LEX-all-0001").with("languages", "all").with("allow_phrases", "");
 
     private static ParseResult<LexiconEntry> parseAt(String source, CsvFixture fixture) throws Exception {

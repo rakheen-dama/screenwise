@@ -6,9 +6,12 @@ import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Validates a whole {@code data/} tree, one file at a time: each file against the rules for its
@@ -17,7 +20,9 @@ import java.util.Optional;
  *
  * <p>Across files it also looks for {@linkplain #findings() benign tokens that are lexicon
  * spellings}, whatever order the files come in. For that it keeps every vocabulary token and its
- * line for the run: about 100 MB at 2 million tokens, acceptable for a batch tool.
+ * line for the run: about 100 MB at 2 million tokens, acceptable for a batch tool. And it refuses
+ * a spelling that is ACTIVE both in a universal entry ({@code all.csv}) and in any other entry,
+ * since a spelling belongs in {@code all.csv} or in one language file, not both.
  *
  * <p>The caller walks the tree and opens each file; this class never touches the file system.
  * Not thread-safe: one instance per run.
@@ -87,8 +92,9 @@ public final class DataSetValidator {
      * decomposed spelling meet). Each names the vocabulary file, the
      * token's line and the entry id, never the token. These are findings, not problems: when both
      * apply the lexicon wins (data/benign-vocab/README.md), so they are reported for reviewers and
-     * importers to act on and do not fail validation. In the order the vocabulary files were checked,
-     * then by line.
+     * importers to act on and do not fail validation. A universal entry's finding says it is
+     * expected: that term is blocked by design wherever the vocabulary lists it. In the order the
+     * vocabulary files were checked, then by line.
      */
     public List<DataProblem> findings() {
         Map<String, List<Spelling>> bySpelling = new HashMap<>();
@@ -96,13 +102,16 @@ public final class DataSetValidator {
             if (entry.status() == EntryStatus.RETIRED) {
                 continue;
             }
+            // A universal term is blocked even where it is an ordinary word, so its finding is expected.
+            String kind = entry.isUniversal() ? "universal lexicon entry" : "lexicon entry";
+            String expected = entry.isUniversal() ? "; expected, the term is blocked in every language" : "";
             bySpelling
                     .computeIfAbsent(nfc(entry.term()), spelling -> new ArrayList<>())
-                    .add(new Spelling(entry.id(), "token is also the term of this lexicon entry"));
+                    .add(new Spelling(entry.id(), "token is also the term of this " + kind + expected));
             for (String variant : entry.variants()) {
                 bySpelling
                         .computeIfAbsent(nfc(variant), spelling -> new ArrayList<>())
-                        .add(new Spelling(entry.id(), "token is also a variant of this lexicon entry"));
+                        .add(new Spelling(entry.id(), "token is also a variant of this " + kind + expected));
             }
         }
         List<DataProblem> findings = new ArrayList<>();
@@ -121,9 +130,58 @@ public final class DataSetValidator {
         return Normalizer.normalize(text, Normalizer.Form.NFC);
     }
 
-    /** Every problem found so far, in the order files were checked. */
+    /**
+     * Every problem found so far, in the order files were checked, then each ACTIVE entry that shares
+     * a spelling (term or variant, compared after NFC) with an ACTIVE universal entry, at that entry's
+     * line and naming the universal entry's id.
+     */
     public List<DataProblem> problems() {
-        return List.copyOf(problems);
+        List<DataProblem> all = new ArrayList<>(problems);
+        all.addAll(universalClashes());
+        return List.copyOf(all);
+    }
+
+    private List<DataProblem> universalClashes() {
+        Map<String, String> universalIds = new HashMap<>();
+        for (LexiconEntry entry : lexicon) {
+            if (entry.status() == EntryStatus.ACTIVE && entry.isUniversal()) {
+                spellings(entry).forEach(spelling -> universalIds.putIfAbsent(spelling, entry.id()));
+            }
+        }
+        if (universalIds.isEmpty()) {
+            return List.of();
+        }
+        List<DataProblem> clashes = new ArrayList<>();
+        for (LexiconEntry entry : lexicon) {
+            if (entry.status() != EntryStatus.ACTIVE || entry.isUniversal()) {
+                continue;
+            }
+            Set<String> clashing = new LinkedHashSet<>();
+            for (String spelling : spellings(entry)) {
+                String universalId = universalIds.get(spelling);
+                if (universalId != null) {
+                    clashing.add(universalId);
+                }
+            }
+            // Only rows without problems are kept, and every one of those registered its id.
+            IdRegistry.Location at = Objects.requireNonNull(lexiconIds.where(entry.id()));
+            for (String universalId : clashing) {
+                clashes.add(new DataProblem(
+                        at.source(),
+                        at.line(),
+                        Optional.of(entry.id()),
+                        "a spelling is also ACTIVE in universal entry " + universalId
+                                + "; keep it in all.csv or in one language file, not both"));
+            }
+        }
+        return clashes;
+    }
+
+    private static List<String> spellings(LexiconEntry entry) {
+        List<String> spellings = new ArrayList<>();
+        spellings.add(nfc(entry.term()));
+        entry.variants().forEach(variant -> spellings.add(nfc(variant)));
+        return spellings;
     }
 
     /** How many files were validated (or reported as unrecognised); golden sets, docs and dot-files are not counted. */
