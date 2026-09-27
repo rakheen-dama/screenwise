@@ -2,7 +2,7 @@
 id: T-043
 title: "Policy profiles as data: table rows, JSON form, snapshot loading and reload on activation"
 phase: 1
-status: todo
+status: in_progress
 owner: agent
 model: opus
 depends_on: [T-025]
