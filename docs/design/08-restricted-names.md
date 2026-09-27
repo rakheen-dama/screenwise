@@ -11,7 +11,7 @@ Restricted names are handled by a separate, fully deterministic path with no ML 
 
 The examples are illustrative. The legal team owns the content and should confirm each entry's legal basis; the system's job is to give them a safe way to manage it.
 
-**Matching.** Entries go through the same normalisation as the lexicon, so an obfuscated bank name with a misspelt "official" still matches. Each entry has a match rule: exact, contains, or contains-with-qualifier. Qualifiers cut false positives: "bank" alone would block "Riverbank Runners" and "Food Bank Volunteers", so the rule can require whole-word matching and an exceptions list.
+**Matching.** Entries go through the same normalisation as the lexicon, so an obfuscated bank name with a misspelt "official" still matches. Each entry has a match rule: exact, contains, or contains-with-qualifier. Qualifiers cut false positives: "bank" alone would block "Riverbank Runners" and "Food Bank Volunteers", so the rule can require whole-word matching and an exceptions list. Every normalised candidate is searched, and the rule is judged within one candidate: the name, its qualifier and "nothing else" for an exact entry all hold in the same reading of the text. An exception phrase cancels the hits of its own entry that it covers, wherever it is found. Each entry is reported once, as one signal with score 1.0.
 
 **Permitted use.** Some clients will have legitimate users of a restricted name, such as an official bank staff group. The policy profile can carry an allow-list of verified owners, passed by the client as a claim, so the rule is skipped for them and the skip is logged.
 
