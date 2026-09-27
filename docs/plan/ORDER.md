@@ -12,7 +12,7 @@ Last revised: 2026-09-27 (T-024 done).
 | --- | --- |
 | Phase 0: foundations (T-001 to T-006) | Done |
 | Phase 1: walking skeleton (T-010 to T-015) | Done (skeleton gate merged, PR #30) |
-| **Phase 1: thickening (T-020 to T-047)** | **In progress: 13 of 24 done** (T-041, T-020, T-025, T-032, T-042, T-030, T-031, T-037, T-036, T-046, T-021, T-045, T-024). Next is T-023. Order below |
+| **Phase 1: thickening (T-020 to T-048)** | **In progress: 13 of 24 done** (T-041, T-020, T-025, T-032, T-042, T-030, T-031, T-037, T-036, T-046, T-021, T-045, T-024). Next is T-023. Order below |
 | Phase 1 gate (T-040) | Last |
 | Phases 2 to 4 | Planned by `/plan-phase` after each gate |
 
@@ -51,6 +51,7 @@ Last revised: 2026-09-27 (T-024 done).
 | --- | --- | --- | --- | --- |
 | 15 | **T-022** Bounded fuzzy matching for severe terms | fable | T-021 | Critical path. |
 | 15b | **T-047** Lexicon spellings in their derived readings (marks, run-together multi-word terms) | opus | T-021 | From T-021's review. Small, and runs alongside T-022. T-026 waits for it so that the golden-set baselines include marked spellings, which matter for Tshivenda, Sepedi and Afrikaans. |
+| 15c | **T-048** Universal lexicon: one file for terms blocked in every language | opus | T-021, T-022 | Owner's request, 2026-09-27. Small. T-026 waits for it because its locale-hint rule must never weaken a universal entry. |
 | 16 | **T-044** Benign vocabulary importers for the approved sources | opus | T-024, **H-004** | Needs H-004 marked done: its source list is merged, so the task can be closed. |
 | 16a | **T-045** Starter data drafted by the model for the owner to edit | fable | none (owner's instruction, 2026-09-26) | **Done, PR #36** (ADR 0006 amended). Gave H-002, H-003 and H-005 a starting point: 105 lexicon rows, 18 restricted names, 96 golden-set items, all marked unreviewed. |
 
@@ -58,7 +59,7 @@ Last revised: 2026-09-27 (T-024 done).
 
 | # | Task | Model | After | Why here |
 | --- | --- | --- | --- | --- |
-| 17 | **T-026** Complete the engine | fable | T-021 to T-025, T-047 | Critical path. Runs every golden-set file at its committed baseline, so H-005 should land around here. |
+| 17 | **T-026** Complete the engine | fable | T-021 to T-025, T-047, T-048 | Critical path. Runs every golden-set file at its committed baseline, so H-005 should land around here. |
 
 ### Wave 5
 
