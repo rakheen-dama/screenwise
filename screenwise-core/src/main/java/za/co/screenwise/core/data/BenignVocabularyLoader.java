@@ -11,6 +11,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import za.co.screenwise.core.normalise.DefaultNormaliser;
+import za.co.screenwise.core.normalise.Normaliser;
+import za.co.screenwise.core.normalise.Words;
 
 /**
  * Reads a benign vocabulary file (data/benign-vocab/README.md): a comment header, then one token
@@ -23,6 +26,9 @@ public final class BenignVocabularyLoader {
 
     private static final Pattern HEADER_LINE = Pattern.compile("#\\s*([a-z_]+)\\s*:(.*)");
     private static final Pattern LANGUAGE_TAG = Pattern.compile("[a-z]{2,}(?:-[A-Za-z0-9]+)*");
+
+    /** The primary form alone: a line must read as one token the way input does. */
+    private static final Normaliser PRIMARY = new DefaultNormaliser(1);
 
     private BenignVocabularyLoader() {}
 
@@ -126,6 +132,10 @@ public final class BenignVocabularyLoader {
             problems.add(number, Optional.empty(), "token must be lower case");
         } else if (origin == Origin.CURATED && line.chars().anyMatch(Character::isWhitespace)) {
             problems.add(number, Optional.empty(), "one token per line; found a space");
+        } else if (origin == Origin.CURATED
+                && !Words.isSingleToken(PRIMARY.normalise(line).getFirst())) {
+            problems.add(
+                    number, Optional.empty(), "not one token as the engine reads input (data/benign-vocab/README.md)");
         } else {
             Integer first = tokens.putIfAbsent(line, number);
             if (first != null) {

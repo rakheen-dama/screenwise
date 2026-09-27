@@ -76,7 +76,7 @@ class WordsTest {
     void tokensAreWordsJoinedByASingleApostropheOrHyphen() {
         assertThat(tokens("O'Brien St Mary’s Riverbank-Runners"))
                 .containsExactly("o'brien", "st", "mary’s", "riverbank-runners");
-        assertThat(tokens("rock'n'roll mary‐jane")).containsExactly("rock'n'roll", "mary‐jane");
+        assertThat(tokens("rock'n'roll mary‐jane mary–jane")).containsExactly("rock'n'roll", "mary‐jane", "mary–jane");
     }
 
     @Test
@@ -113,8 +113,37 @@ class WordsTest {
         assertThat(Words.canonicalJoiner('’')).isEqualTo('\'');
         assertThat(Words.canonicalJoiner('-')).isEqualTo('-');
         assertThat(Words.canonicalJoiner('‐')).isEqualTo('-');
+        assertThat(Words.canonicalJoiner('–')).isEqualTo('-');
+        assertThat(Words.isJoiner('–')).isTrue();
+        assertThat(Words.isJoiner('—')).isFalse();
         assertThat(Words.canonicalJoiner('a')).isEqualTo('a');
         assertThat(Words.isApostrophe('’')).isTrue();
         assertThat(Words.isApostrophe('-')).isFalse();
+    }
+
+    @Test
+    void emojiTokensAreRecognised() {
+        NormalisedText text = text("a🔥🇿🇦");
+
+        assertThat(Words.isEmojiToken(text, 0)).isFalse();
+        assertThat(Words.isEmojiToken(text, 1)).isTrue();
+        assertThat(Words.isEmojiToken(text, 2)).isTrue();
+    }
+
+    @Test
+    void aSingleTokenIsTheWholeTextAsOneToken() {
+        assertThat(Words.isSingleToken(text("o'brien"))).isTrue();
+        assertThat(Words.isSingleToken(text("Riverbank-Runners"))).isTrue();
+        assertThat(Words.isSingleToken(text("2024"))).isTrue();
+        assertThat(Words.isSingleToken(text("❤️"))).isTrue();
+        assertThat(Words.isSingleToken(text("🇿🇦"))).isTrue();
+        assertThat(Words.isSingleToken(text("st."))).isFalse();
+        assertThat(Words.isSingleToken(text("'n"))).isFalse();
+        assertThat(Words.isSingleToken(text("runners'"))).isFalse();
+        assertThat(Words.isSingleToken(text("mary--jane"))).isFalse();
+        assertThat(Words.isSingleToken(text("burial society"))).isFalse();
+        assertThat(Words.isSingleToken(text("🔥🔥"))).isFalse();
+        assertThat(Words.isSingleToken(text(""))).isFalse();
+        assertThat(Words.isSingleToken(text("!"))).isFalse();
     }
 }

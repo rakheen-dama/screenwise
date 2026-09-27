@@ -96,11 +96,12 @@ public final class Words {
 
     /**
      * True for the code points that join words into one token: the apostrophes {@code '} and
-     * {@code ’} and the hyphens {@code -} and {@code ‐}. Inside a token, only joiners are not word
-     * code points.
+     * {@code ’}, the hyphens {@code -} and {@code ‐}, and the en dash {@code –} that phone keyboards
+     * put in place of a hyphen. Inside a token, only joiners are not word code points.
      */
     public static boolean isJoiner(int codePoint) {
-        return canonicalJoiner(codePoint) != codePoint || codePoint == '\'' || codePoint == '-';
+        int canonical = canonicalJoiner(codePoint);
+        return canonical == '\'' || canonical == '-';
     }
 
     /** True for either apostrophe. */
@@ -108,13 +109,35 @@ public final class Words {
         return canonicalJoiner(codePoint) == '\'';
     }
 
-    /** The ASCII form of a joiner ({@code ’} reads {@code '}, {@code ‐} reads {@code -}); any other code point as it is. */
+    /**
+     * The ASCII form of a joiner ({@code ’} reads {@code '}; {@code ‐} and {@code –} read {@code -});
+     * any other code point as it is.
+     */
     public static int canonicalJoiner(int codePoint) {
         return switch (codePoint) {
             case '\u2019' -> '\'';
-            case '\u2010' -> '-';
+            case '\u2010', '\u2013' -> '-';
             default -> codePoint;
         };
+    }
+
+    /**
+     * True when the token starting at {@code start} is an emoji (or a flag) rather than a run of
+     * words. Unicode's {@code Extended_Pictographic} property decides, so it includes symbols such as
+     * {@code ©}, {@code ★} and {@code ❤}.
+     */
+    public static boolean isEmojiToken(NormalisedText text, int start) {
+        return isEmoji(text.codePointAt(start));
+    }
+
+    /** True when the whole of {@code text} is exactly one token: what a vocabulary line must be. */
+    public static boolean isSingleToken(NormalisedText text) {
+        int[] span = {-1, -1};
+        forEachToken(text, (start, end) -> {
+            span[0] = span[0] == -1 ? start : -2;
+            span[1] = end;
+        });
+        return span[0] == 0 && span[1] == text.length();
     }
 
     private static boolean isEmoji(int codePoint) {

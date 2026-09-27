@@ -74,9 +74,9 @@ The pipeline computes coverage: the share of tokens recognised as benign. "Masak
 
 | Input | Tokens | Rule |
 | --- | --- | --- |
-| `O'Brien`, `Riverbank-Runners`, `St Mary’s` | `o'brien`, `riverbank-runners`, `st`, `mary’s` | A single apostrophe (`'` `’`) or hyphen (`-` `‐`) between two word code points joins; one at an edge or doubled does not |
+| `O'Brien`, `Riverbank-Runners`, `St Mary’s` | `o'brien`, `riverbank-runners`, `st`, `mary’s` | A single apostrophe (`'` `’`) or hyphen (`-` `‐`, and the en dash `–` that phone keyboards substitute) between two word code points joins; one at an edge or doubled does not |
 | `Class of 2024` | `class`, `of`, `2024` | Digits are word code points. A number is unknown unless listed: `88` and `1488` are hate codes, so numbers are not benign by default |
-| `Soweto 🔥🔥 🇿🇦` | `soweto`, `🔥`, `🔥`, `🇿🇦` | Each emoji is a token; two regional indicators are one (a flag). An emoji is known only when a vocabulary lists it |
+| `Soweto 🔥🔥 🇿🇦` | `soweto`, `🔥`, `🔥`, `🇿🇦` | Each emoji (Unicode `Extended_Pictographic`, which includes `©`, `★`, `❤`) is a token; two regional indicators are one (a flag). A listed emoji counts as known; an unlisted one is not counted at all, so decoration neither raises nor lowers coverage. An offensive emoji is a lexicon entry, matched whatever the coverage |
 
 A token is known when the vocabulary lists it whole (joiners compare in their ASCII form), or when it is joined and every part is known. A one-letter part next to an apostrophe (`'s`, `'n`, `o'`, `d'`) is a clitic and is skipped, provided another part counts: `sipho's` is known through `sipho`. Stop words such as `and`, `van` and `se` get no special rule; they are `WORD` tokens in the vocabulary like any other.
 
@@ -84,7 +84,9 @@ Coverage reports the token count, how many are known, the unknown count and the 
 
 **The index.** Tokens are packed as UTF-8 in one byte array, each behind its length and a mask of the kinds it is listed under (`NAME`, `PLACE`, `WORD`), and found through an open-addressing table of offsets. Lookup hashes and compares the input's code points in place and allocates nothing per token. For 2 million synthetic tokens of about 8 letters it holds 32 MB, against about 180 MB for a `HashSet<String>` and 17 MB for sorted 64-bit hashes, which were rejected because a colliding unknown token would count as benign. Covering a 100 code point name takes about 1 µs; building takes about 2.5 s, off the hot path.
 
-**Tokens that are lexicon spellings.** `DataSetValidator.findings()` reports a benign token that is the term or a variant of a lexicon entry that is not retired, by vocabulary file, line and entry id. A finding does not fail validation: at runtime the lexicon wins unless an allow-phrase covers the context.
+**Vocabulary lines.** A curated vocabulary line must normalise to exactly one token, or the loader reports it by line: `st.`, `'n` or `mary--jane` could never be matched.
+
+**Tokens that are lexicon spellings.** `DataSetValidator.findings()` reports a benign token that is the term or a variant of a lexicon entry that is not retired (compared after NFC), by vocabulary file, line and entry id. A finding does not fail validation: at runtime the lexicon wins unless an allow-phrase covers the context. `DataDirectoryValidationTest` publishes them for the repository's own data.
 
 ## 5.4 Similarity to past decisions (Phase 3)
 

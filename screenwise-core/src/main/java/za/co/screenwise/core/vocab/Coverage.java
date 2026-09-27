@@ -2,10 +2,11 @@ package za.co.screenwise.core.vocab;
 
 /**
  * How many of the input's tokens the benign vocabulary recognises. Tokens are those of {@link
- * za.co.screenwise.core.normalise.Words#forEachToken}. The longest unknown token is given by its
- * length only: its text is screened content.
+ * za.co.screenwise.core.normalise.Words#forEachToken}, less the emoji no vocabulary lists (see
+ * {@link VocabularyIndex}). The component is still called {@code words}; it counts tokens. The
+ * longest unknown token is given by its length only: its text is screened content.
  *
- * @param words tokens in the primary candidate
+ * @param words tokens counted in the primary candidate
  * @param known how many of them are known benign
  * @param longestUnknown code points in the longest unknown token; 0 exactly when every token is known
  */

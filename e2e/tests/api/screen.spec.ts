@@ -55,6 +55,22 @@ test.describe("POST /v1/screen", () => {
     expect(r.recommendedAction).toBe("DEEP_REVIEW");
   });
 
+  test("coverage reads joined tokens and clitics, and unlisted emoji neither help nor hurt (T-024)", async ({
+    screenText,
+  }) => {
+    // The seeded vocabulary (data/examples) lists riverbank, runners, club, stokvel and society, and no emoji.
+    // A hyphenated token is known through its parts; an apostrophe at its edge does not join.
+    expect((await screenText("Riverbank-Runners' Club")).verdict).toBe("ALLOW");
+    // A one-letter clitic is skipped: counted on its own, "s" would halve the coverage.
+    expect((await screenText("Riverbank's")).verdict).toBe("ALLOW");
+    // Decoration is not counted, so a known name stays ALLOW however it is dressed.
+    expect((await screenText("Riverbank Runners Club 🔥🔥🔥 ★")).verdict).toBe("ALLOW");
+    // An unknown part makes the whole joined token unknown.
+    expect((await screenText("riverbank-qwxvzz")).verdict).toBe("REVIEW");
+    // Emoji alone are no evidence either way: nothing recognised, so REVIEW.
+    expect((await screenText("🔥🔥")).verdict).toBe("REVIEW");
+  });
+
   test("response never echoes the input or matched terms", async ({ request }) => {
     const res = await screen(request, FIXTURE.highTerm);
     const body = await res.text();

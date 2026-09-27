@@ -21,6 +21,10 @@ import za.co.screenwise.core.normalise.Words;
  * clitic ({@code 's}, {@code 'n}, {@code o'}) and is skipped, provided another part counts. Joiners
  * compare in their ASCII form ({@link Words#canonicalJoiner}).
  *
+ * <p>An emoji token counts as known when a vocabulary lists it, and is not counted at all when none
+ * does: decoration ({@code ★}, {@code 🔥}, {@code ®}) neither raises nor lowers coverage, and an
+ * offensive emoji is the lexicon's to match, not coverage's.
+ *
  * <p>The tokens are packed into one byte array as UTF-8, each behind its length and a kinds mask,
  * and found through an open-addressing table of offsets. For 2 million tokens that is about a sixth
  * of a {@code HashSet<String>}, and a lookup hashes and compares the input's code points in place,
@@ -161,7 +165,11 @@ public final class VocabularyIndex {
         return 0;
     }
 
-    /** Compares the stored UTF-8 with the span's code points, encoding them as it goes. */
+    /**
+     * Compares the stored UTF-8 with the span's code points, encoding them as it goes. A lone
+     * surrogate encodes as three bytes here but was stored as {@code ?}, so it never matches, which is
+     * the right answer for text no vocabulary can hold.
+     */
     private boolean sameToken(int offset, NormalisedText text, int start, int end) {
         int position = offset + HEADER;
         int limit = position + (entries[offset] & 0xFF);
@@ -254,8 +262,12 @@ public final class VocabularyIndex {
 
         @Override
         public void word(int start, int end) {
+            boolean isKnown = isKnown(text, start, end);
+            if (!isKnown && Words.isEmojiToken(text, start)) {
+                return;
+            }
             tokens++;
-            if (isKnown(text, start, end)) {
+            if (isKnown) {
                 known++;
             } else {
                 longestUnknown = Math.max(longestUnknown, end - start);

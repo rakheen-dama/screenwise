@@ -66,6 +66,7 @@ class VocabularyIndexTest {
         assertThat(coverage("O'Brien club")).isEqualTo(new Coverage(2, 2, 0));
         assertThat(coverage("O’Brien")).isEqualTo(new Coverage(1, 1, 0));
         assertThat(coverage("D'Arcy‐Smith")).isEqualTo(new Coverage(1, 1, 0));
+        assertThat(coverage("D’Arcy–Smith")).isEqualTo(new Coverage(1, 1, 0));
         // Listed whole only: its parts are not known on their own.
         assertThat(coverage("brien")).isEqualTo(new Coverage(1, 0, 5));
     }
@@ -95,11 +96,14 @@ class VocabularyIndexTest {
     }
 
     @Test
-    void emojiAreTokensKnownOnlyWhenListed() {
+    void aListedEmojiIsKnownAndAnUnlistedOneIsNeutral() {
         assertThat(coverage("Soweto Stokvel 🙏")).isEqualTo(new Coverage(3, 3, 0));
-        assertThat(coverage("Soweto Stokvel 🔥🔥")).isEqualTo(new Coverage(4, 2, 1));
         assertThat(coverage("🇿🇦 club")).isEqualTo(new Coverage(2, 2, 0));
-        assertThat(coverage("🔥")).isEqualTo(new Coverage(1, 0, 1));
+        // Decoration neither helps nor hurts: an unlisted emoji or symbol is not counted at all.
+        assertThat(coverage("★ Soweto Stokvel ★ 🔥🔥 ®")).isEqualTo(new Coverage(2, 2, 0));
+        assertThat(coverage("qwxv 🔥")).isEqualTo(new Coverage(1, 0, 4));
+        // So an input of unlisted emoji alone has no tokens, and no coverage.
+        assertThat(coverage("🔥🔥")).isEqualTo(new Coverage(0, 0, 0));
     }
 
     @Test

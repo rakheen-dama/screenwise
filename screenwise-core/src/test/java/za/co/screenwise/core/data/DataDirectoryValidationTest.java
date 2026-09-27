@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestReporter;
 import za.co.screenwise.core.testsupport.DataDirectory;
 import za.co.screenwise.core.testsupport.goldenset.Baseline;
 import za.co.screenwise.core.testsupport.goldenset.GoldenItem;
@@ -32,7 +33,7 @@ class DataDirectoryValidationTest {
     private static final Path DATA = DataDirectory.find();
 
     @Test
-    void everyDataFileIsValid() throws IOException {
+    void everyDataFileIsValid(TestReporter reporter) throws IOException {
         DataSetValidator validator = new DataSetValidator();
         // Golden sets and their baseline need JSON, which core main does not have; test support reads them.
         GoldenSetLoader goldenSets = new GoldenSetLoader();
@@ -56,6 +57,15 @@ class DataDirectoryValidationTest {
                     }
                 }
             }
+        }
+        // Findings do not fail the build (the lexicon wins at runtime); they are published for reviewers, by
+        // file, line and entry id only.
+        List<DataProblem> findings = validator.findings();
+        reporter.publishEntry("data.crossDatasetFindings", String.valueOf(findings.size()));
+        if (!findings.isEmpty()) {
+            reporter.publishEntry(
+                    "data.crossDatasetFindings.list",
+                    findings.stream().map(DataProblem::toString).collect(Collectors.joining("\n")));
         }
         List<DataProblem> problems = new ArrayList<>(validator.problems());
         problems.addAll(goldenProblems);

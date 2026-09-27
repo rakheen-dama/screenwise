@@ -126,6 +126,21 @@ class DataSetValidatorTest {
     }
 
     @Test
+    void findingsCompareComposedAndDecomposedSpellingsAlike() throws Exception {
+        DataSetValidator validator = new DataSetValidator();
+
+        validator.check(
+                "lexicon/zz.csv",
+                LexiconLoaderTest.VALID
+                        .with("term", "zzb\u00e4dword")
+                        .with("allow_phrases", "")
+                        .reader());
+        validator.check("benign-vocab/words.txt", new StringReader(VOCAB + "zzba\u0308dword\n"));
+
+        assertThat(validator.findings()).extracting(DataProblem::line).containsExactly(6);
+    }
+
+    @Test
     void validDataWithoutOverlapHasNoFindings() throws Exception {
         DataSetValidator validator = new DataSetValidator();
 

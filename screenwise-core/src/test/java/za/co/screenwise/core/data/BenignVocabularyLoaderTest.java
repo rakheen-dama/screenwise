@@ -138,6 +138,24 @@ class BenignVocabularyLoaderTest {
     @Test
     void candidateFilesMayHoldPhrases() throws Exception {
         assertThat(parseCandidate(HEADER + "burial society\n").problems()).isEmpty();
+        assertThat(parseCandidate(HEADER + "st.\n").problems()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"o'brien", "d’arcy-smith", "2024", "ŝoŝo", "🙏", "❤️", "🇿🇦"})
+    void aCuratedTokenMayBeAnythingTheEngineReadsAsOneToken(String token) throws Exception {
+        assertThat(messages(HEADER + token + "\n")).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"st.", "'n", "runners'", "mary--jane", "🔥🔥", "!"})
+    void aCuratedTokenTheEngineCannotReadAsOneTokenIsRejected(String token) throws Exception {
+        ParseResult<BenignVocabulary> result = parse(HEADER + "club\n" + token + "\n");
+
+        assertThat(result.problems())
+                .extracting(DataProblem::message)
+                .containsExactly("not one token as the engine reads input (data/benign-vocab/README.md)");
+        assertThat(result.problems().getFirst().line()).isEqualTo(6);
     }
 
     @Test

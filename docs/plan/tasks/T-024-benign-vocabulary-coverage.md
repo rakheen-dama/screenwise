@@ -33,7 +33,7 @@ Measure how much of the input the system recognises as benign, so the policy lay
 ## Acceptance criteria
 
 - [x] Coverage is 1.0 for an all-known input, 0.0 for all-unknown and for no words, and correct for mixes; apostrophe, hyphen, digit and emoji tokens are tested; unknown count and longest-unknown length are tested.
-- [x] Matcher tests (T-010, T-021, T-023 where merged) still pass with the new boundaries.
+- [x] Matcher tests (T-010, T-021, T-023 where merged) still pass with the new boundaries. (The matchers' boundaries did not change: coverage got its own tokens. `WordsTest.apostrophesHyphensAndEmojiStayMatcherBoundaries` pins that, and the matcher suites are untouched and green.)
 - [x] Memory for 2 million synthetic tokens is measured and reported in the PR.
 - [x] Lookup does not allocate per token on the hot path, shown by an allocation-counting test or profiling output in the PR.
 - [x] The cross-dataset rule reports a synthetic token that is also a lexicon term, naming line and entry id only.
@@ -44,7 +44,7 @@ Measure how much of the input the system recognises as benign, so the policy lay
 **Two segmentations, one owner.** `Words` keeps its matcher boundaries exactly as they are (a word is a run of letters, digits and marks). Joining words across `'` or `-`, or making emoji word code points, would let `zzbadword's`, `zzbadword-club` and `zzbadword🔥` escape WHOLE_WORD and EXACT entries, so the matchers keep today's boundaries and a test pins that. Coverage reads **tokens**, a new `Words.forEachToken`:
 
 - a run of word code points, where a single apostrophe (`'`, `’`) or hyphen (`-`, `‐`) between two word code points joins (`o'brien`, `riverbank-runners`, `st mary's`); a doubled joiner or one at an edge does not;
-- each emoji (`Character.isExtendedPictographic`) is a token of its own, and two regional indicators are one token (a flag);
+- each emoji (`Character.isExtendedPictographic`) is a token of its own, and two regional indicators are one token (a flag); a listed emoji counts as known, an unlisted one is not counted (changed in review: counting it unknown sent `★ Soweto Stokvel ★` to REVIEW with no emoji list in sight);
 - digits are word code points, so `2024` and `covid19` are tokens. A number is looked up like any word and is unknown unless listed: `88` and `1488` are hate codes, so numbers must not count as benign by default (design 5.1 already says an all-digit word lowers coverage). Stop words likewise are vocabulary `WORD` tokens, not a built-in list.
 
 **Known.** A token is known when the index holds it whole (joiners compared as `'` and `-` whatever their form), or when it has joiners and every part is known, skipping a one-letter part next to an apostrophe (`'s`, `'n`, `o'`, `d'`) provided another part counts. So `sipho's` is known through `sipho`, and `riverbank-runners` through its two parts.
@@ -61,6 +61,8 @@ Measure how much of the input the system recognises as benign, so the policy lay
 
 **Risks.** Coverage denominators change (`riverbank-runners` was two words, now one token; emoji now count), which can move golden-set or e2e cases between ALLOW and REVIEW. Build time for 2 million tokens goes through the full normaliser; measured, and left alone if it stays off the hot path within seconds.
 
+**Review changes.** The code review asked for an e2e spec (added to `screen.spec.ts`: joined token, clitic, decoration, unknown part, emoji alone), for the findings to be visible (`DataDirectoryValidationTest` publishes them), for a loader rule rejecting curated lines that are not one token, and for emoji not to penalise decorated names. Also taken: en dash as a joiner, NFC in the findings comparison, an absolute allocation bound.
+
 **Results.** 2 million synthetic tokens (8.1 letters on average): the index holds 32 MB, a `HashSet<String>` 180 MB, sorted 64-bit hashes 17 MB (rejected: probabilistic). Covering a 100 code point name takes about 0.9 µs; the build takes about 2.4 s. A `coverage` call allocates 56 bytes for one token and for forty (with a `substring` per token the test measured 104 and 1,976 and failed). The 96 curated golden items get the same verdicts as on `main` (scratch run, not committed). The real `data/` has 36 cross-dataset findings, none between a curated vocabulary token and a curated lexicon term: 35 are candidate-file tokens, and one is a curated staples token equal to candidate PB-af-0134.
 
 ## Follow-ups
@@ -68,6 +70,6 @@ Measure how much of the input the system recognises as benign, so the policy lay
 Proposed, none started:
 
 1. **T-031 follow-up 2 is unblocked.** Print `DataSetValidator.findings()` in the importer's report (count, then file, line and id). Not done here to keep the app out of this task.
-2. **Stop words and benign emoji in the vocabulary.** They get no built-in rule and are unknown until listed. `staples-groups.txt` (human-owned) or T-044's word lists should carry `and`, `the`, `of`, `van`, `se`, `na` and so on, and a short list of benign emoji. This is the lever T-045's note pointed at.
+2. **Stop words and benign emoji in the vocabulary.** Stop words get no built-in rule and are unknown until listed; unlisted emoji are left out of coverage, and listing one makes it count as known. `staples-groups.txt` (human-owned) or T-044's word lists should carry `and`, `the`, `of`, `van`, `se`, `na` and so on, and a short list of benign emoji. This is the lever T-045's note pointed at.
 3. **A primary-only path for building indexes.** `VocabularyIndex.build` (like the matchers) normalises each token into every candidate and keeps the first. A `Normaliser.primary(String)` would cut the 2.4 s build for 2 million tokens. Only worth it if reload time matters (T-043).
 4. **Findings for H-002 and H-004 reviewers.** Curated `staples-groups.txt` line 147 equals the spelling of candidate entry PB-af-0134. Decide which side is right before the candidate is promoted.

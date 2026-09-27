@@ -2,6 +2,7 @@ package za.co.screenwise.core.data;
 
 import java.io.IOException;
 import java.io.Reader;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -15,7 +16,8 @@ import java.util.Optional;
  * (lexicon ids, curated and candidate together; restricted-name ids).
  *
  * <p>Across files it also looks for {@linkplain #findings() benign tokens that are lexicon
- * spellings}, whatever order the files come in.
+ * spellings}, whatever order the files come in. For that it keeps every vocabulary token and its
+ * line for the run: about 100 MB at 2 million tokens, acceptable for a batch tool.
  *
  * <p>The caller walks the tree and opens each file; this class never touches the file system.
  * Not thread-safe: one instance per run.
@@ -81,7 +83,8 @@ public final class DataSetValidator {
 
     /**
      * Benign tokens that are also the term or a variant of a lexicon entry that is not retired,
-     * curated and candidate files alike, compared as written. Each names the vocabulary file, the
+     * curated and candidate files alike, compared as written after NFC (so a composed and a
+     * decomposed spelling meet). Each names the vocabulary file, the
      * token's line and the entry id, never the token. These are findings, not problems: when both
      * apply the lexicon wins (data/benign-vocab/README.md), so they are reported for reviewers and
      * importers to act on and do not fail validation. In the order the vocabulary files were checked,
@@ -105,13 +108,17 @@ public final class DataSetValidator {
         List<DataProblem> findings = new ArrayList<>();
         for (TokenLines vocabulary : vocabularies) {
             vocabulary.lines().forEach((token, line) -> {
-                for (Spelling spelling : bySpelling.getOrDefault(token, List.of())) {
+                for (Spelling spelling : bySpelling.getOrDefault(nfc(token), List.of())) {
                     findings.add(new DataProblem(
                             vocabulary.source(), line, Optional.of(spelling.entryId()), spelling.message()));
                 }
             });
         }
         return List.copyOf(findings);
+    }
+
+    private static String nfc(String text) {
+        return Normalizer.normalize(text, Normalizer.Form.NFC);
     }
 
     /** Every problem found so far, in the order files were checked. */
