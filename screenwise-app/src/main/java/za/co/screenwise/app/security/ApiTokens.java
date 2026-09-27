@@ -5,6 +5,8 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.security.interfaces.RSAPublicKey;
 import java.util.List;
+import java.util.Objects;
+import org.springframework.core.io.Resource;
 import org.springframework.security.converter.RsaKeyConverters;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
@@ -24,14 +26,17 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtGra
  * Spring's decoder and validators, our policy. A token is accepted only when its RS256 signature
  * verifies against the configured key, it has an expiry and is inside its validity window (Spring's
  * default clock skew), it names the configured issuer and audience, and it carries a non-blank
- * client id. Nothing here touches the network (ADR 0010).
+ * client id. With a configured key nothing touches the network; {@link ApiKeys} fetches keys from
+ * the issuer when it has a JWKS endpoint instead (ADR 0010).
  */
 final class ApiTokens {
 
     private ApiTokens() {}
 
+    /** A decoder over the configured public key; {@link ApiKeys} decides between this and fetching. */
     static JwtDecoder decoder(ApiAuthProperties properties) {
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withPublicKey(publicKey(properties))
+        Resource location = Objects.requireNonNull(properties.publicKeyLocation(), "public-key-location");
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withPublicKey(publicKey(location))
                 .signatureAlgorithm(SignatureAlgorithm.RS256)
                 .build();
         decoder.setJwtValidator(validator(properties));
@@ -65,8 +70,8 @@ final class ApiTokens {
         return converter;
     }
 
-    private static RSAPublicKey publicKey(ApiAuthProperties properties) {
-        try (InputStream in = properties.publicKeyLocation().getInputStream()) {
+    private static RSAPublicKey publicKey(Resource location) {
+        try (InputStream in = location.getInputStream()) {
             return RsaKeyConverters.x509().convert(in);
         } catch (IOException e) {
             throw new UncheckedIOException("screenwise.api.auth.public-key-location could not be read", e);

@@ -2,6 +2,17 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-27: T-046 Keycloak in the Compose stacks
+
+- **Why:** the owner, after T-036: "Im not interested in security at this point. If we have to have something then add a keycloak 26.* to the docker-compose. Pre-create client and users." Chosen: Keycloak in prof-dev and prof-test, keys by JWKS (ADR 0010 part 5, now accepted), users in the realm with the console keeping form login.
+- **Keycloak 26.7.4** in both stacks (8180 prof-dev, 8181 prof-test), dev mode with an in-memory store (`KC_DB: dev-mem`, from the PR review: the default file store kept a stale realm across restarts), realm imported from `keycloak/screenwise-realm.json` on every start: service-account clients `client-a`, `client-b`, `client-limited`, `screenwise-ops` (secret `<id>-local-secret`) with optional scopes and an audience scope for `screenwise-api`; users `reviewer`, `editor`, `approver` with the console's roles; tokens live 10 hours (the configured access-token lifespan) (local only; a longer UI session is restarted). `KC_HOSTNAME` fixes the issuer to the host-facing URL, so the app fetches keys over the stack network (`keycloak:8080`) while tokens name `localhost:8181`. Healthcheck over bash `/dev/tcp` (no curl in the image).
+- **App:** `security.ApiKeys` fetches keys from `jwk-set-uri` (2 s timeouts, scheduled refresh ahead, outage tolerance up to 50 minutes, rate-limited refetch for unknown key ids, warm-up at start-up that only warns, failures 401); a PEM key remains the alternative. Client id from `azp` (Keycloak's claim). The hot-path rule in CLAUDE.md now names this one exception.
+- **e2e:** `tests/global-setup.ts` fetches a token per test client; `requestToken` asks for fewer scopes where a spec needs a 403. The per-run key scripts are gone; forged expiry, issuer and audience stay in `ApiTokensTest`.
+- **Checked by hand:** the prof-dev runbook as written (Keycloak token by curl, `spring-boot:run`, `/v1/screen` answered). p99 unchanged (9.2 ms).
+- **Verify:** 7,342 core and 444 app tests, coverage met. e2e: 46 passed.
+- **Reviews:** `security-reviewer` APPROVE (nits: log the fetch failure's cause, taken; https for a production issuer and the Phase 2 audience scope as follow-ups). `code-reviewer` APPROVE with should-fixes, all taken: the refresh ahead is now scheduled (the default only refreshed on a request near expiry, so a quiet instance would have waited), doctor and docs know ports 8180 and 8181, the outage bound is in the runbook.
+- **Follow-ups** in the task file.
+
 ## 2026-09-27: T-036 API security
 
 - **Tokens:** static bearer tokens replaced by OAuth2 client-credentials JWTs validated in the process (`security.ApiTokens`, ADR 0010, proposed): RS256 only, expiry required, issuer, audience, token type `JWT`/`at+jwt`/none, and a non-blank client-id claim (`client_id` by default; claim names are configuration). `screenwise.api.auth.*` is required, so an unconfigured service stops at start-up. Spring's `NimbusJwtDecoder` and validators do the work; Boot's resource-server properties are not used (audience optional there, and untestable as a unit).

@@ -15,7 +15,7 @@ Template:
 
 ---
 
-### [OPEN] Identity provider, token claims and first client credentials for the API (from T-036, 2026-09-26)
+### [ANSWERED] Identity provider, token claims and first client credentials for the API (from T-036, 2026-09-26)
 **Context:** T-036 replaces the static API tokens with OAuth2 client-credentials JWTs validated by the service (Spring Security resource server). It is being built against a test issuer whose key only the `e2e` profile knows, with every name configurable, so the answers below are configuration, not code. The task is `human_gate: true`, and this answer is part of the gate.
 **Options:**
 1. Identity provider: A) Keycloak we host; B) Microsoft Entra ID; C) Auth0 or Okta; D) the client's own IdP, one issuer per client (needs a small code change: several issuers).
@@ -29,7 +29,7 @@ Template:
 Note on 1D: with several issuers, `client_id` is unique only per issuer, so the tenancy key would become issuer plus client id (a schema change).
 **Recommendation:** 1A or 1C (one issuer we control), 2A, 3 as listed, 4 as proposed, 5A, 6A for Phase 1 and 6B with T-039, 7A (rotation by hand is an outage waiting to happen), 8 as proposed until the first client's volumes are known.
 **Blocks:** T-036's human gate (the code merges configurable either way); T-039 (shadow mode needs a real issuer).
-**Answer:**
+**Answer:** (owner, 2026-09-27) "Im not interested in security at this point. If we have to have something then add a keycloak 26.* to the docker-compose. Pre-create client and users." Then chose: Keycloak in prof-dev and prof-test; keys fetched by JWKS (question 7: A, ADR 0010 accepted); users pre-created in the realm while the console keeps form login. Built in T-046: client id from `azp` (question 2B, Keycloak's), scopes and audience as proposed (3, 4), clients pre-created (5A for the local stacks). Questions 1 (production IdP), 6 and 8 stay with T-039.
 
 ### [OPEN] Does retention apply to `exemplar.normalised_text`? (from T-030, 2026-09-26)
 **Context:** T-030's retention job replaces `decision.original_text` with a salted hash after the period, as answered on 2026-09-25 (option C: `normalised_text` stays). That answer covered `decision` only. Since T-013, resolving a queue item writes an `exemplar` row holding the decision's `normalised_text` for every reviewed item, ALLOW verdicts included, so exemplars keep reviewed group names, often personal names, with no end date. Section 14 says reviewed items are kept longer "only where needed; personal names masked where they add no signal". Phase 3 makes exemplars a matching signal, so hashing them would end their use. T-030 ships with exemplars excluded.

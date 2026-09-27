@@ -52,12 +52,12 @@ class SecurityConfiguration {
 
     @Bean
     @Order(1)
-    SecurityFilterChain api(HttpSecurity http, ApiAuthProperties auth) {
+    SecurityFilterChain api(HttpSecurity http, ApiAuthProperties auth, ApiKeys keys) {
         // /v3/api-docs.yaml is springdoc's YAML form of the same document.
         return http.securityMatcher("/v1/**", "/actuator/**", "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml")
                 .authorizeHttpRequests(requests -> requests.anyRequest().access(new ApiAccess()))
-                .oauth2ResourceServer(server -> server.jwt(jwt -> jwt.decoder(ApiTokens.decoder(auth))
-                                .jwtAuthenticationConverter(ApiTokens.converter(auth)))
+                .oauth2ResourceServer(server -> server.jwt(jwt ->
+                                jwt.decoder(keys.decoder()).jwtAuthenticationConverter(ApiTokens.converter(auth)))
                         .authenticationEntryPoint(ApiProblems.ENTRY_POINT)
                         .accessDeniedHandler(ApiProblems.ACCESS_DENIED))
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(ApiProblems.ENTRY_POINT)
@@ -66,6 +66,14 @@ class SecurityConfiguration {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(cache -> cache.disable())
                 .build();
+    }
+
+    /** Fetches the issuer's keys at start-up when they come from its JWKS endpoint; closed with the context. */
+    @Bean
+    ApiKeys apiKeys(ApiAuthProperties auth) {
+        ApiKeys keys = ApiKeys.from(auth, ApiKeys.Fetch.DEFAULT);
+        keys.warmUp();
+        return keys;
     }
 
     @Bean

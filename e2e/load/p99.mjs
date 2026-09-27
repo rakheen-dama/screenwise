@@ -5,12 +5,10 @@
 //   node e2e/load/p99.mjs --method GET --path /actuator/health/liveness
 //   node e2e/load/p99.mjs --requests 1000 --warmup 200 --base http://localhost:8081
 //
-// Defaults mint a client-a token with the run's test key (e2e/scripts/keygen.mjs) and use a
-// synthetic benign name. Exits 1 if any
+// Defaults ask the stack's Keycloak for a client-a token (T-046) and use a synthetic benign name. Exits 1 if any
 // measured request is not 2xx, so a broken endpoint cannot pass for a fast one.
 
 import { parseArgs } from "node:util";
-import { mintToken } from "../scripts/jwt.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -30,7 +28,27 @@ if (!Number.isInteger(requests) || requests < 1 || !Number.isInteger(warmup) || 
   console.error("--requests must be a positive integer and --warmup a non-negative one");
   process.exit(2);
 }
-const token = values.token ?? mintToken("client-a", ["screenwise.screen", "screenwise.read"]);
+// Same request as e2e/tests/keycloak.ts (the source of truth for the realm's local secrets); an
+// .mjs file cannot import the TypeScript one.
+async function keycloakToken() {
+  const keycloak = process.env.E2E_KEYCLOAK_URL ?? "http://localhost:8181";
+  const res = await fetch(`${keycloak}/realms/screenwise/protocol/openid-connect/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "client_credentials",
+      client_id: "client-a",
+      client_secret: "client-a-local-secret",
+      scope: "screenwise.screen screenwise.read",
+    }),
+  });
+  if (!res.ok) {
+    console.error(`Keycloak refused a token: ${res.status}`);
+    process.exit(2);
+  }
+  return (await res.json()).access_token;
+}
+const token = values.token ?? (await keycloakToken());
 const url = new URL(values.path, values.base).toString();
 const post = values.method.toUpperCase() === "POST";
 const init = {

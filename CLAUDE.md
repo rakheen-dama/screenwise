@@ -31,8 +31,8 @@ You are building this largely on your own. Humans steer, review, merge and own t
 ./scripts/doctor.sh                 # can this machine run the stacks?
 ./mvnw -pl screenwise-app -am test  # one module plus what it depends on
 ./mvnw -pl screenwise-core test -Dtest=ClassNameTest
-docker compose up --wait            # prof-dev: local Postgres with pg_trgm and vector created at start
-node e2e/scripts/keygen.mjs --keep && docker compose -f docker-compose.test.yml up --build --wait   # prof-test by hand (scripts/e2e.sh does this for you)
+docker compose up --wait            # prof-dev: local Postgres with pg_trgm and vector, and Keycloak (token issuer, :8180)
+docker compose -f docker-compose.test.yml up --build --wait   # prof-test by hand (scripts/e2e.sh does this for you)
 python3 scripts/tasks.py status | next | show T-020 | set T-020 in_progress | validate
 ```
 
@@ -52,7 +52,7 @@ python3 scripts/tasks.py status | next | show T-020 | set T-020 in_progress | va
 - Testing has two layers only: unit tests in Maven, Playwright against `prof-test`. No Testcontainers, no Spring integration tests, no `*IT` classes (ADR 0007).
 - Nothing is installed by hand: extensions, seed data and test users come from the Compose stacks and the `e2e` profile. Compose projects are `prof-dev` and `prof-test`; keep the names and the port offsets.
 - Signals are separate from verdicts. Engine code produces scores and evidence; only the policy layer turns them into ALLOW, BLOCK or REVIEW.
-- The screening hot path never waits on the database or the network.
+- The screening hot path never waits on the database or the network. One accepted exception: fetching the token issuer's keys for a key id not seen before, bounded and cached (ADR 0010).
 - Every decision records lexicon, model and policy versions. Anything that changes behaviour is versioned.
 - Restricted-name matching is deterministic and never goes to an LLM.
 - API responses carry reason codes, never matched terms or rules.

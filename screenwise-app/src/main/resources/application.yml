@@ -65,14 +65,16 @@ screenwise:
     # to true or imports data first (docs/runbook/import.md).
     allow-empty-lexicon: false
   api:
-    # Client API tokens: OAuth2 client-credentials JWTs validated locally (ADR 0010). Required: the
-    # service does not start without an issuer. The key is the issuer's RSA public key as a PEM
-    # file, rotated by configuration until ADR 0010's key fetching is approved. Claim names follow
-    # RFC 9068 and can be changed for providers that differ (docs/runbook/prerequisites.md).
+    # Client API tokens: OAuth2 client-credentials JWTs validated in the process (ADR 0010).
+    # Required: the service does not start without an issuer. Keys come from the issuer's JWKS
+    # endpoint (cached, refreshed ahead, 2 s timeouts) or, instead, a PEM public key. Claim names
+    # follow RFC 9068 and can be changed for providers that differ; Keycloak, used in prof-dev and
+    # prof-test, names the client in azp (docs/runbook/prerequisites.md).
     auth:
-      # issuer: https://<issuer>
+      # issuer: https://<issuer>                 # prof-dev: http://localhost:8180/realms/screenwise
       # audience: screenwise-api
-      # public-key-location: file:/run/secrets/issuer-public.pem
+      # jwk-set-uri: https://<issuer>/<jwks path>  # Keycloak: <issuer>/protocol/openid-connect/certs
+      # public-key-location: file:/run/secrets/issuer-public.pem   # instead of jwk-set-uri
       client-id-claim: client_id
       authorities-claim: scope
     # Largest /v1 request body; a larger one is 413.

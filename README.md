@@ -28,7 +28,7 @@ docker compose up --wait       # prof-dev: local Postgres, extensions created au
 python3 scripts/tasks.py status   # where the build stands
 ```
 
-Two Compose stacks, both named so `docker ps` groups them: `prof-dev` (Postgres on 5432, app from your IDE) and `prof-test` (Postgres on 5433, app image on 8081, fresh every run). Nothing is installed by hand.
+Two Compose stacks, both named so `docker ps` groups them: `prof-dev` (Postgres on 5432, Keycloak on 8180, app from your IDE) and `prof-test` (Postgres on 5433, Keycloak on 8181, app image on 8081, fresh every run). Keycloak issues the API tokens from a pre-created realm (`keycloak/`). Nothing is installed by hand.
 
 ## Layout
 

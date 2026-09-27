@@ -14,7 +14,7 @@ Check, at minimum:
 - **Input handling:** size caps, Unicode handled before validation decisions, no SQL built from strings, no SpEL or template injection in Thymeleaf, HTMX endpoints protected against CSRF.
 - **Data exposure:** screened text, matched terms and lexicon content never appear in API responses, logs at INFO or above, metric labels, exception messages or traces.
 - **LLM tier:** user text passed as delimited data, output validated against a schema, timeouts set, failure path returns ESCALATED, no secrets in prompts, provider retention settings respected.
-- **Secrets and config:** nothing sensitive in the repo, configuration via environment, safe defaults. The `e2e` profile's test token issuer (key made per run, never committed) and console users must be impossible to activate outside `prof-test` (no default, no fallback).
+- **Secrets and config:** nothing sensitive in the repo, configuration via environment, safe defaults. The `e2e` profile's test settings (Keycloak issuer with public local-only client secrets, console users) must be impossible to activate outside `prof-test` (no default, no fallback).
 - **Dependencies:** new ones justified, maintained, and with a compatible licence.
 - **POPIA:** retention and hashing rules followed for `decision.original_text`; new personal data fields flagged.
 - **Abuse:** rate limits, probing resistance, idempotency keys not guessable across clients.

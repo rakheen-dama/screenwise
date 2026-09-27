@@ -1,5 +1,6 @@
 # prof-test: the end-to-end test stack. Fresh database every run, app built from the working tree,
-# e2e profile (seed data from data/examples, fake deep-review provider, static test credentials).
+# e2e profile (seed data from data/examples, fake deep-review provider, test credentials), and
+# Keycloak issuing the API tokens (keycloak/screenwise-realm.json).
 # Run through scripts/e2e.sh; or by hand:  docker compose -f docker-compose.test.yml up --build --wait
 # The database lives in a named volume, not a tmpfs, so that a spec can restart postgres and find
 # its data still there (a tmpfs is emptied when the container stops). "Fresh every run" therefore
@@ -26,6 +27,34 @@ services:
       timeout: 3s
       retries: 20
 
+  # Local token issuer (T-046): Keycloak in dev mode with an in-memory store, so the realm is
+  # imported from keycloak/ on every start and always matches the file. Issuer: http://localhost:8181/realms/screenwise.
+  # Admin console: http://localhost:8181 (admin / admin, local only).
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.7.4
+    container_name: prof-test-keycloak
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      # Tokens name this issuer however they were fetched, so the host's and the app's URLs agree.
+      KC_HOSTNAME: http://localhost:8181
+      KC_HEALTH_ENABLED: "true"
+      # In-memory: the default dev-file store would survive a restart, and the import skips a realm
+      # that already exists, so an edited realm file would be ignored.
+      KC_DB: dev-mem
+    ports:
+      - "127.0.0.1:8181:8080"
+    volumes:
+      - ./keycloak/screenwise-realm.json:/opt/keycloak/data/import/screenwise-realm.json:ro
+    healthcheck:
+      # No curl in the image: ask the management port for readiness over bash's /dev/tcp.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+      start_period: 10s
+
   app:
     build:
       context: .
@@ -34,6 +63,8 @@ services:
     container_name: prof-test-app
     depends_on:
       postgres:
+        condition: service_healthy
+      keycloak:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: e2e
@@ -49,9 +80,6 @@ services:
       - ./data/examples:/seed/examples:ro
       # A second data root for the import spec, run as a one-off container (T-031).
       - ./e2e/fixtures/seed-v2:/seed-v2:ro
-      # The test issuer's public key, made fresh by e2e/scripts/keygen.mjs for each run (T-036).
-      # Without it the app does not start: scripts/e2e.sh makes it, or run that script by hand.
-      - ./e2e/.jwt/public.pem:/jwt/public.pem:ro
     ports:
       - "127.0.0.1:8081:8080"
     healthcheck:

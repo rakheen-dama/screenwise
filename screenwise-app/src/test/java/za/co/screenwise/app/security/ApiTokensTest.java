@@ -55,7 +55,7 @@ class ApiTokensTest {
     }
 
     static ApiAuthProperties properties(String clientIdClaim, String authoritiesClaim) {
-        return new ApiAuthProperties(ISSUER, AUDIENCE, pem(KEY), clientIdClaim, authoritiesClaim);
+        return new ApiAuthProperties(ISSUER, AUDIENCE, pem(KEY), null, clientIdClaim, authoritiesClaim);
     }
 
     private final JwtDecoder decoder = ApiTokens.decoder(properties("client_id", "scope"));

@@ -29,8 +29,6 @@ trap cleanup EXIT
 if [[ -z "${E2E_BASE_URL:-}" ]]; then
   # A previous interrupted run may have left the stack up.
   "${COMPOSE[@]}" down --volumes --remove-orphans >/dev/null 2>&1 || true
-  # A fresh signing key pair for the test issuer every run (T-036): no key lives in the repo.
-  node "$ROOT/e2e/scripts/keygen.mjs"
   echo "e2e: building image and starting prof-test"
   STARTED_STACK=1
   if ! "${COMPOSE[@]}" up --build --wait --wait-timeout 180; then

@@ -33,6 +33,7 @@ Last revised: 2026-09-26 (T-045 merged; five thickening tasks done).
 | 7 | **T-031** Data importer | opus | Needed before real data can be loaded outside the test stacks (today only `docker-compose.data.yml` seeds the T-045 drafts, on prof-test). Wait for the inbox answer on lexicon id allocation before running it against a database the console has written to. |
 | 8 | **T-037** Observability and log redaction | opus | Feeds T-039. |
 | 9 | **T-036** API security (OAuth2, rate limits, size cap) | fable | **Human gate:** needs your identity provider and claim names. Start early so the question is asked early. Feeds T-039. |
+| 9a | **T-046** Keycloak 26 in the Compose stacks | opus | Owner's request after T-036 (2026-09-27): Keycloak issues the tokens in prof-dev and prof-test, keys fetched by JWKS (ADR 0010 part 5 approved). |
 
 ### Wave 2
 
@@ -90,7 +91,7 @@ Last revised: 2026-09-26 (T-045 merged; five thickening tasks done).
 | **H-003** Restricted names (Claude drafts, you approve) | Before T-039 (wave 6) | Shadow mode on real traffic. 18 drafted rows exist since T-045; legal confirms each basis |
 | **H-006** Remaining: a real group-name corpus | Phase 3 (the model) | Nothing in Phase 1 |
 | Inbox: lexicon id allocation | Before T-031 runs against a console-written database | T-031's real use |
-| T-036: identity provider and claim names | When T-036 starts (wave 1) | T-036, then T-039 |
+| T-036: identity provider and claim names | Answered 2026-09-27: Keycloak in the Compose stacks (T-046); production IdP with T-039 | T-039 |
 | T-034: durability ADR | When T-034 proposes it (wave 2) | T-034, then T-038 and T-039 |
 | T-039: hosting target | When T-039 starts (wave 6) | T-039 |
 | T-040: Phase 1 gate report | Wave 7 | Phase 2 planning |

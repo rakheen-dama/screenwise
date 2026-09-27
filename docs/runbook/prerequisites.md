@@ -18,7 +18,7 @@ Nothing is installed by hand except the tools below. Postgres extensions, seed d
 | `python3 missing` | `scripts/tasks.py` cannot run | Install Python 3 |
 | `docker not installed` / `docker is not running` | The Docker CLI is missing or the daemon is not reachable. The Compose and extension checks are skipped, so this is the line to act on | Install Docker, or start Docker Desktop (or the daemon) |
 | `docker compose v2 missing` | `docker compose` (the v2 plugin) is not available | Update Docker; the legacy `docker-compose` v1 binary is not enough |
-| `port 5432/5433/8081 in use by something else` | Another process holds a port that `prof-dev` (5432) or `prof-test` (5433, 8081) needs. A port held by a `prof-` container passes | Stop the other process (`ss -ltnp 'sport = :<port>'` on Linux, `lsof -iTCP:<port> -sTCP:LISTEN` on macOS, shows it). Do not change the stacks' ports |
+| `port 5432/5433/8081/8180/8181 in use by something else` | Another process holds a port that `prof-dev` (5432, Keycloak 8180) or `prof-test` (5433, 8081, Keycloak 8181) needs. A port held by a `prof-` container passes | Stop the other process (`ss -ltnp 'sport = :<port>'` on Linux, `lsof -iTCP:<port> -sTCP:LISTEN` on macOS, shows it). Do not change the stacks' ports |
 | `port <n> in use (owner unknown: docker is not running)` | The port is taken and, with Docker down, the doctor cannot tell whether a `prof-` container holds it | Start Docker and run the doctor again |
 | `port <n> not checked` | Neither `lsof` nor `ss` is installed, so the doctor cannot tell whether the port is free | Install `iproute2` (Linux) or `lsof` (macOS ships it) |
 | `prof-dev postgres missing extensions` | The dev database lacks `pg_trgm` or `vector` | Reset the volume: `docker compose -p prof-dev -f docker-compose.yml down -v && docker compose -p prof-dev -f docker-compose.yml up --wait` (pinned, so an exported `COMPOSE_FILE` cannot aim `-v` at another stack). The init script runs only when a volume is first created |
@@ -38,27 +38,31 @@ The `db-extensions` health indicator queries `pg_extension` and belongs to the r
 
 ## Running the app on prof-dev
 
-The app has no default datasource and no default token issuer (ADR 0010), so without them it stops at start-up rather than guess. For prof-dev, make a local key pair and point the app at it; `e2e/scripts/jwt.mjs` signs tokens with the same pair and uses the prof-test issuer name, so set that. With `prof-dev` up:
+The app has no default datasource and no default token issuer (ADR 0010), so without them it stops at start-up rather than guess. `docker compose up --wait` starts Postgres and Keycloak (`http://localhost:8180`, admin console `admin` / `admin`) with the `screenwise` realm from `keycloak/screenwise-realm.json`: clients `client-a`, `client-b`, `client-limited` and `screenwise-ops` (secret `<client id>-local-secret`) and users `reviewer`, `editor` and `approver` (password = user name). With `prof-dev` up:
 
 ```bash
 export SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/screenwise
 export SPRING_DATASOURCE_USERNAME=screenwise
 export SPRING_DATASOURCE_PASSWORD=screenwise   # local prof-dev only, as in docker-compose.yml
-node e2e/scripts/keygen.mjs --keep             # e2e/.jwt/{public,private}.pem, git-ignored
-export SCREENWISE_API_AUTH_ISSUER=https://issuer.prof-test.invalid
+export SCREENWISE_API_AUTH_ISSUER=http://localhost:8180/realms/screenwise
 export SCREENWISE_API_AUTH_AUDIENCE=screenwise-api
-export SCREENWISE_API_AUTH_PUBLIC_KEY_LOCATION="file:$PWD/e2e/.jwt/public.pem"   # absolute: spring-boot:run starts in screenwise-app/
+export SCREENWISE_API_AUTH_JWK_SET_URI=http://localhost:8180/realms/screenwise/protocol/openid-connect/certs
+export SCREENWISE_API_AUTH_CLIENT_ID_CLAIM=azp   # Keycloak names the client in azp
 ./mvnw -pl screenwise-app spring-boot:run
 ```
 
-Then, from another shell in the repository root:
+Then, from another shell:
 
 ```bash
 curl -s localhost:8080/actuator/health/readiness
-TOKEN=$(node -e 'import("./e2e/scripts/jwt.mjs").then(m => console.log(m.mintToken("client-a", ["screenwise.screen", "screenwise.read"])))')
+TOKEN=$(curl -s -d grant_type=client_credentials -d client_id=client-a -d client_secret=client-a-local-secret \
+  -d 'scope=screenwise.screen screenwise.read' \
+  http://localhost:8180/realms/screenwise/protocol/openid-connect/token | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')
 curl -s -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"text":"Riverbank Runners Club","textType":"GROUP_NAME"}' localhost:8080/v1/screen
 ```
+
+A token carries only the scopes it asks for (`screenwise.screen`, `.read`, `.appeal`; `screenwise-ops` asks for `screenwise.ops`).
 
 A fresh prof-dev database has an empty lexicon, and readiness stays DOWN until data is imported. Either import the synthetic examples (`docs/runbook/import.md`), or allow it for development:
 

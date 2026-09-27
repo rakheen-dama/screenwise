@@ -5,6 +5,8 @@ const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:8081";
 
 export default defineConfig({
   testDir: "./tests",
+  // Keycloak tokens for the test clients, fetched once (T-046).
+  globalSetup: "./tests/global-setup.ts",
   outputDir: "./output/test-results",
   fullyParallel: false, // the stack is one shared database; specs that mutate state are ordered
   forbidOnly: !!process.env.CI,
