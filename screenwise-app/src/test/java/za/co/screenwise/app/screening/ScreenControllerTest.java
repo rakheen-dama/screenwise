@@ -78,6 +78,7 @@ class ScreenControllerTest {
             .build());
     private final MockMvc mvc = StandaloneMvc.of(new ScreenController(new ScreeningService(
             engine,
+            ResultCaches.small(),
             writer,
             Clock.fixed(NOW, ZoneOffset.UTC),
             new ScreeningMetrics(new SimpleMeterRegistry()),
@@ -262,6 +263,7 @@ class ScreenControllerTest {
         var broken =
                 new ScreeningService(
                         engine,
+                        ResultCaches.small(),
                         writer,
                         Clock.fixed(NOW, ZoneOffset.UTC),
                         new ScreeningMetrics(new SimpleMeterRegistry()),

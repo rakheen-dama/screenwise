@@ -45,6 +45,14 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
     </dependency>
+    <!--
+      Result cache for the first call (T-034, ADR 0011, design section 5.5). Version from the Boot BOM;
+      Micrometer's Caffeine binder reports its hit rate.
+    -->
+    <dependency>
+      <groupId>com.github.ben-manes.caffeine</groupId>
+      <artifactId>caffeine</artifactId>
+    </dependency>
     <!-- /actuator/prometheus (T-037). Exposed only where a profile lists it; T-036 locks it down. -->
     <dependency>
       <groupId>io.micrometer</groupId>

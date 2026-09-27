@@ -33,8 +33,10 @@ class JdbcRetentionStore implements RetentionStore {
             for update skip locked
             """;
 
+    // The client's reference goes with the text: clients may put identifiers in it (ADR 0011, owner
+    // 2026-09-27). A replay after this is a new decision, which is harmless so long after.
     private static final String HASH = """
-            update decision set original_text = :hash, original_text_hashed_at = now()
+            update decision set original_text = :hash, original_text_hashed_at = now(), client_ref = null
             where id = :id and created_at = :createdAt
             """;
 

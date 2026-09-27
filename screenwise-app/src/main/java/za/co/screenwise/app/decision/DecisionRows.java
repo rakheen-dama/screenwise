@@ -47,6 +47,7 @@ final class DecisionRows {
         row.put("modelVersion", result.versions().model());
         row.put("policyVersion", result.versions().policy());
         row.put("createdAt", createdAt(decision));
+        row.put("clientRef", decision.clientRef().orElse(null));
         return row;
     }
 

@@ -94,4 +94,10 @@ Every human-reviewed decision becomes an exemplar. New input is compared with ex
 
 ## 5.5 Decision cache
 
-Group names repeat heavily. A Caffeine cache keyed on normalised text, policy profile and versions returns prior decisions in microseconds. Any lexicon, model or policy version change invalidates the affected entries.
+Group names repeat heavily. A Caffeine cache returns the engine's earlier result in microseconds (T-034, ADR 0011). Its key is:
+
+- the original text, not the normalised text, because signals carry spans into the original, and a result cached for one spelling would store wrong evidence for another;
+- the text type, policy profile, locale hint and owner claims;
+- the lexicon, model and policy versions.
+
+Any version change leaves older entries unreachable; they age out, because entries expire after minutes. A hit still records a new decision: one call, one decision. Returning an earlier decision is idempotency's job (`clientRef`, section 3).

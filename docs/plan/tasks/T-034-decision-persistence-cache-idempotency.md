@@ -2,7 +2,7 @@
 id: T-034
 title: Decision writer durability decision, result cache and idempotency
 phase: 1
-status: todo
+status: done
 owner: agent
 model: fable
 depends_on: [T-032]
@@ -35,13 +35,50 @@ The skeleton writer (T-011) is an in-memory queue that drops on overflow and on 
 
 ## Acceptance criteria
 
-- [ ] Unit tests: cache entries are unreachable after a version change; an idempotent replay returns the same decision id and a different text with the same `clientRef` does not; defined behaviour at queue capacity; a failed batch is retried with backoff; the orphan case from T-012 follow-up 7 cannot happen.
-- [ ] `e2e/tests/api/writer.spec.ts` (skipped outside prof-test): the spec pauses the database (`docker compose -f docker-compose.test.yml pause postgres`); `/v1/screen` p99 stays within budget over a run of `e2e/load/p99.mjs` and no request fails; `GET /v1/decisions/{id}` of an already stored decision is 503; after unpause, the decisions land (polled with `sql`).
-- [ ] `e2e/tests/api/screen.spec.ts`: the same `clientRef` and text twice returns the same `decisionId`; a repeated text without `clientRef` returns a new one with the same verdict and versions.
-- [ ] The ADR is accepted by a human (the gate); `docs/design/14-stack-deployment.md`, `03-api.md` and section 5.5 are updated.
-- [ ] The request-path ArchUnit rule has a fixture that proves it fails.
-- [ ] Every `SKELETON` marker naming T-034 is removed; `./scripts/verify.sh` and `./scripts/e2e.sh` pass.
+- [x] Unit tests: cache entries are unreachable after a version change; an idempotent replay returns the same decision id and a different text with the same `clientRef` does not; defined behaviour at queue capacity; a failed batch is retried with backoff; the orphan case from T-012 follow-up 7 cannot happen. (`ResultCacheTest` lexicon, model and policy versions; `ScreeningServiceTest` replay, other text, 503 at capacity; `DecisionIdsTest`; `DecisionWriterTest` capacity, retry with backoff, bad-row split, stop deadline; `DeepReviewServiceTest.aDecisionNotYetStoredIs503AndNothingIsRecorded...`, `DecisionLookupTest.findStored*`)
+- [x] `e2e/tests/api/writer.spec.ts` (skipped outside prof-test): the spec pauses the database (`docker compose -f docker-compose.test.yml pause postgres`); `/v1/screen` p99 stays within budget over a run of `e2e/load/p99.mjs` and no request fails; `GET /v1/decisions/{id}` of an already stored decision is 503; after unpause, the decisions land (polled with `sql`).
+- [x] `e2e/tests/api/screen.spec.ts`: the same `clientRef` and text twice returns the same `decisionId`; a repeated text without `clientRef` returns a new one with the same verdict and versions.
+- [x] The ADR is accepted by a human (the gate); `docs/design/14-stack-deployment.md`, `03-api.md` and section 5.5 are updated. (Owner accepted ADR 0011 on 2026-09-27 in the inbox: 1A, 2A, 3A, 4B; 4B built here.)
+- [x] The request-path ArchUnit rule has a fixture that proves it fails. (`ArchitectureRulesTest.requestPathRuleRejectsJdbcTwoHopsAwayAndTheSnapshotSource`)
+- [x] Every `SKELETON` marker naming T-034 is removed; `./scripts/verify.sh` and `./scripts/e2e.sh` pass.
 
 ## Plan
 
+Human gate: ADR 0011 goes in as **Proposed** with the implementation, an inbox item asks for acceptance, and the PR is titled `[HUMAN GATE]` (T-036's pattern). The recommended option keeps every architecture rule as it is, so no rule changes before approval.
+
+**ADR 0011, recommended: in-memory queue with back-pressure** (not a local spill, not an external queue).
+- At launch volume (about 1,000 a day) and capacity target (10/s sustained), a 10,000 queue holds about 17 minutes of a database outage at full load and days at launch load. A disk spill in a container is lost with the container anyway; an external queue is new infrastructure for 10 writes a second.
+- **Retries:** a batch that fails with a transient data-access error (connection, timeout, resource failure) stays at the head and is retried with capped exponential backoff for as long as the writer runs. A non-transient failure is retried one decision at a time, and only the decisions that fail on their own are dropped (`reason=write_failed`), so one bad row cannot block the queue. Retries are counted.
+- **At capacity:** `/v1/screen` answers 503 with `Retry-After`, rather than answering without a record. While the process lives, no decision is answered and then lost. Loss remains possible only on process death (the queued decisions) or a stop that outlasts the drain wait (`reason=stopped`). This is the call for the human: availability during a long outage versus completeness of the audit trail.
+- **Orphans (T-012 FU7):** deep review waits for the pending decision's row to commit (`DecisionWriter.awaitWritten`, bounded; 503 if the database does not take it in time) before it records anything. A pending decision is never dropped any more except on process death, and no review row can precede its decision row.
+- **Timeouts:** a paused or partitioned database must fail, not hang: Hikari `connection-timeout` and `validation-timeout` in seconds, and a pgjdbc `socketTimeout` on the pool only (the version listener connects outside it).
+
+**Result cache (Caffeine, Boot BOM).** Keyed on the **original** text, text type, locale hint, profile, owner claims and the three versions; the value is the engine's `ScreeningResult`. The original text rather than the normalised one: signals carry spans into the original text, so a result cached for `ZZ Club` would store wrong evidence for `zz club`. Section 5.5 is updated to say so. A hit still makes a new decision id and row. The cache is bounded by size and by a short expire-after-write, so screened text does not linger in memory. Hit-rate metric through Micrometer's Caffeine binder.
+
+**Idempotency without a database read.** With a `clientRef`, the decision id is derived rather than random: a SHA-256 over the client, `clientRef`, normalised text, text type, profile, locale and the three versions, stamped as a version 8 UUID. Every instance, before or after a restart, gives a replay the same id and, the engine being deterministic, the same answer. The writer inserts such a decision only if no decision has that id: `pg_advisory_xact_lock` on the id, then `insert ... where not exists`, with ids sorted in the batch against deadlock. The first stored row wins. A new migration adds `decision.client_ref`; a unique index cannot do the job on a table partitioned by month (a unique index must include `created_at`), which is why the lock takes its place. The ADR says so. On the same instance, a replay whose first decision is still pending is not queued twice. Semantics: the same `clientRef` and normalised text under the same versions give the same id; after a version change, or with other text, a new decision.
+
+**Other:**
+- `GET /v1/decisions/{id}` maps a data-access failure to 503 problem details.
+- An ArchUnit rule: `ScreenController` and `ScreeningService`, transitively, never depend on `java.sql`, `javax.sql`, `org.springframework.jdbc` or `SnapshotSource`. The rule is scoped to those classes; the reloader stays where it is. A fixture proves the rule fails.
+- Metrics listed in `docs/runbook/metrics.md`.
+- Docs: `03-api.md` (idempotency, cache, 503), 5.5, 14 (the "durable queue" sentence), and a pointer on ADR 0003's queue sentence.
+
+**Tests.**
+- Unit, writer: retry with backoff on a transient failure; a non-transient batch split so only the bad decision drops; behaviour at capacity; `awaitWritten`; dedup of a pending id.
+- Unit, idempotency and cache: derived-id stability and sensitivity; cache unreachable after a version change; a hit still gives a new id.
+- Unit: lookup 503; deep review waits and returns 503 on timeout.
+- e2e: `writer.spec.ts` (pause Postgres, p99 run, GET 503, rows land after unpause) and the idempotency cases in `screen.spec.ts`.
+
+**Risks.**
+- The advisory lock is new SQL on the write path (a unit test covers the SQL shape; e2e proves it).
+- A socket timeout must outlast the longest legitimate pool query; the retention job batches.
+- Pausing the database in e2e affects other specs, so `writer.spec.ts` runs serially and unpauses in `finally`.
+
 ## Follow-ups
+
+1. **Inbox answers** (ADR 0011 item, 2026-09-27): 1A, 2A and 3A as built; 4B built in this task (retention clears `decision.client_ref`; unit test and `schema.spec.ts`).
+2. **T-038:** `e2e/load/p99.mjs` repeats one text, so after the first call it measures the result cache, not the engine. Give it a set of varied synthetic names, or a flag for them.
+3. **Outage logging:** every API read that meets an unreachable database logs one WARN line. Count it in a metric and rate-limit the line.
+4. **Migrations and the socket timeout:** Flyway runs through the pool, so a migration statement longer than 15 s fails. The first such migration needs its own data source or a raised timeout (`application.yml` says so).
+5. **Known limitation, recorded in ADR 0011:** a decision still pending on one instance is 404 on another until its row lands. Revisit if clients poll a load-balanced endpoint immediately after screening.
+6. **Derived ids and wider log access:** if trace or log readers ever see more than database readers, key `DecisionIds` with a secret (HMAC; ADR 0011 consequences).

@@ -3,6 +3,7 @@ package za.co.screenwise.app;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -12,6 +13,7 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.library.GeneralCodingRules;
+import java.util.List;
 import java.util.Optional;
 import org.jspecify.annotations.NullMarked;
 
@@ -85,6 +87,31 @@ final class ArchitectureRules {
         public boolean includes(Location location) {
             return !location.contains("/za/co/screenwise/app/archfixture/");
         }
+    }
+
+    /** The classes a first call runs through, and everything they use (ADR 0003, ADR 0011). */
+    static final List<String> REQUEST_PATH =
+            List.of(APP_ROOT + ".screening.ScreenController", APP_ROOT + ".screening.ScreeningService");
+
+    static final ArchRule REQUEST_PATH_NEVER_WAITS_ON_THE_DATABASE = requestPathNeverWaitsOnTheDatabase(REQUEST_PATH);
+
+    /**
+     * The request path never reaches JDBC or the snapshot's source, directly or through anything it
+     * uses: persistence is the decision writer's, behind an interface. Scoped to the entry points
+     * rather than the screening package, because {@code SnapshotReloader} lives there and reads the
+     * source by design. Import only app classes, so framework internals are not followed.
+     */
+    static ArchRule requestPathNeverWaitsOnTheDatabase(List<String> entryPoints) {
+        return noClasses()
+                .that(DescribedPredicate.describe(
+                        "are the request path's entry points", javaClass -> entryPoints.contains(javaClass.getName())))
+                .should()
+                .transitivelyDependOnClassesThat()
+                .resideInAnyPackage("java.sql..", "javax.sql..", "org.springframework.jdbc..")
+                .orShould()
+                .transitivelyDependOnClassesThat()
+                .haveFullyQualifiedName(APP_ROOT + ".lexicon.SnapshotSource")
+                .because("the screening hot path never waits on the database (ADR 0003, ADR 0011)");
     }
 
     private ArchitectureRules() {}

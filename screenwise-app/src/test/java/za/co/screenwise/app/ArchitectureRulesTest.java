@@ -7,6 +7,7 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.EvaluationResult;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
@@ -45,6 +46,23 @@ class ArchitectureRulesTest {
                 .contains("BootContextFixture")
                 .contains("JsonSliceFixture")
                 .contains("SpringExtensionFixture");
+    }
+
+    @Test
+    void requestPathRuleRejectsJdbcTwoHopsAwayAndTheSnapshotSource() {
+        String fixtures = FIXTURE_ROOT + ".requestpath";
+        String details = details(ArchitectureRules.requestPathNeverWaitsOnTheDatabase(List.of(
+                        fixtures + ".LeakyController",
+                        fixtures + ".ReloadingController",
+                        fixtures + ".CleanController"))
+                .evaluate(new ClassFileImporter().importPackages(fixtures, ArchitectureRules.APP_ROOT + ".lexicon")));
+
+        assertThat(details)
+                .contains("LeakyController")
+                .contains("org.springframework.jdbc.core.simple.JdbcClient")
+                .contains("ReloadingController")
+                .contains("lexicon.SnapshotSource")
+                .doesNotContain("CleanController");
     }
 
     @Test

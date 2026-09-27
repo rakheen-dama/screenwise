@@ -24,6 +24,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.postgresql.PGConnection;
 import org.postgresql.PGNotification;
+import za.co.screenwise.app.platform.Backoff;
 
 /** The JDBC boundary is mocked; the real LISTEN/NOTIFY path is proven against prof-test. */
 class VersionListenerTest {
@@ -178,14 +179,14 @@ class VersionListenerTest {
         }
 
         @Override
-        Duration nextDelay() {
+        public Duration nextDelay() {
             Duration delay = super.nextDelay();
             delaysAsked.incrementAndGet();
             return delay;
         }
 
         @Override
-        void reset() {
+        public void reset() {
             super.reset();
             resets.incrementAndGet();
         }

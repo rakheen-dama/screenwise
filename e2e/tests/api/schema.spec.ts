@@ -35,7 +35,7 @@ test.describe("schema hardening", () => {
     expect(sql(`select max(version) from lexicon_version`)).toBe(before);
   });
 
-  test("retention hashes original_text of an old decision, keeps normalised_text, and stops its deep review", async ({
+  test("retention hashes original_text of an old decision, clears its clientRef, keeps normalised_text, and stops its deep review", async ({
     request,
     screenText,
   }) => {
@@ -48,9 +48,10 @@ test.describe("schema hardening", () => {
     sqlWrite(`select ensure_decision_partitions((now() - interval '2 days')::date)`);
     sqlWrite(
       `insert into decision (id, client_id, text_type, policy_profile, original_text, normalised_text, verdict,
-                             confidence, reason_codes, lexicon_version, model_version, policy_version, created_at)
+                             confidence, reason_codes, lexicon_version, model_version, policy_version, created_at,
+                             client_ref)
          values ('${old}', '${CLIENTS.a.id}', 'GROUP_NAME', 'default', '${FIXTURE.benign}', 'riverbank runners club',
-                 'REVIEW', 0, '{UNCERTAIN}', 1, 'none', 1, now() - interval '2 days')`,
+                 'REVIEW', 0, '{UNCERTAIN}', 1, 'none', 1, now() - interval '2 days', 'grp-retention')`,
     );
 
     await expect
@@ -59,6 +60,8 @@ test.describe("schema hardening", () => {
     expect(
       sql(`select normalised_text || '/' || (original_text_hashed_at is not null) from decision where id = '${old}'`),
     ).toBe("riverbank runners club/true");
+    // The client's reference goes with the text (ADR 0011).
+    expect(sql(`select client_ref is null from decision where id = '${old}'`)).toBe("t");
     // Inside the period nothing changes.
     expect(sql(`select original_text from decision where id = '${recent}'`)).toBe(FIXTURE.benign);
 

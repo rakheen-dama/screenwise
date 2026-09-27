@@ -60,6 +60,41 @@ test.describe("POST /v1/screen", () => {
     expect((await screenText("zzbrandy club")).reasonCodes).not.toContain("RESTRICTED_NAME");
   });
 
+  test("the same clientRef and text return the same decision, stored once (T-034)", async ({ request }) => {
+    const ref = `grp-${Date.now()}`;
+    const first = await (await screen(request, FIXTURE.benign, "a", { clientRef: ref })).json();
+    const replay = await (await screen(request, FIXTURE.benign.toUpperCase(), "a", { clientRef: ref })).json();
+    expect(replay).toEqual(first);
+
+    const otherText = await (await screen(request, "Riverbank Rowers Club", "a", { clientRef: ref })).json();
+    expect(otherText.decisionId).not.toBe(first.decisionId);
+    const otherClient = await (await screen(request, FIXTURE.benign, "b", { clientRef: ref })).json();
+    expect(otherClient.decisionId).not.toBe(first.decisionId);
+
+    await onProfTestDb(async () => {
+      const id = uuid(first.decisionId);
+      await expect.poll(() => sql(`select count(*) from decision where id = '${id}'`), { timeout: 30_000 }).toBe("1");
+      // A replay after the row landed is skipped by the writer, not stored twice. The writer is FIFO,
+      // so once a decision screened after the replay has landed, the replay has been handled.
+      const late = await (await screen(request, FIXTURE.benign, "a", { clientRef: ref })).json();
+      expect(late.decisionId).toBe(first.decisionId);
+      const marker = uuid((await (await screen(request, FIXTURE.benign)).json()).decisionId);
+      await expect.poll(() => sql(`select count(*) from decision where id = '${marker}'`), { timeout: 30_000 }).toBe("1");
+      expect(sql(`select count(*) || ' ' || max(client_ref) from decision where id = '${id}'`)).toBe(`1 ${ref}`);
+    });
+  });
+
+  test("a repeated text without clientRef is a new decision with the same verdict and versions (T-034)", async ({
+    screenText,
+  }) => {
+    const first = await screenText(FIXTURE.benign);
+    const second = await screenText(FIXTURE.benign);
+
+    expect(second.decisionId).not.toBe(first.decisionId);
+    expect(second.verdict).toBe(first.verdict);
+    expect(second.versions).toEqual(first.versions);
+  });
+
   test("unknown tokens go to REVIEW under the uncertainty rule", async ({ screenText }) => {
     const r = await screenText(FIXTURE.unknown);
     expect(r.verdict).toBe("REVIEW");

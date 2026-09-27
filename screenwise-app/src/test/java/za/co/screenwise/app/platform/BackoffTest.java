@@ -1,4 +1,4 @@
-package za.co.screenwise.app.screening;
+package za.co.screenwise.app.platform;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

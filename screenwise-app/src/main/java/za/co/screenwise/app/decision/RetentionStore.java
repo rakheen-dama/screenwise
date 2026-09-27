@@ -9,7 +9,8 @@ interface RetentionStore {
     /**
      * In one transaction, takes up to {@code limit} decisions of any client created before
      * {@code cutoff} whose original text is not yet hashed, replaces each text with
-     * {@code hash.apply(text)} and marks it hashed. Rows another instance is working on are skipped.
+     * {@code hash.apply(text)}, clears its client reference and marks it hashed. Rows another
+     * instance is working on are skipped.
      * Nothing else in the row changes; {@code normalised_text} is kept (inbox, 2026-09-25).
      *
      * @return how many decisions were hashed; fewer than {@code limit} means none are left

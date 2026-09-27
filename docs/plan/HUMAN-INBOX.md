@@ -15,6 +15,17 @@ Template:
 
 ---
 
+### [ANSWERED] Accept ADR 0011: decision durability, back-pressure, idempotency and the result cache (from T-034, 2026-09-27)
+**Context:** T-034 is `human_gate: true`; its gate is accepting [ADR 0011](../adr/0011-decision-writer-durability.md), built as proposed. Decisions are written after the response by an in-memory queue. Failed writes are now retried rather than dropped. Deep review waits until its decision is written, so no orphan rows. A `clientRef` replay gets the same decision id on any instance, derived from a hash, with no database read on the request path.
+**Questions:**
+1. Durability: A) in-memory queue, loses what is queued if the process dies (built); B) local disk spill; C) external queue (Kafka, Redis, SQS).
+2. When the queue is full (the database has been down about 17 minutes at 10 requests a second, far longer at launch volume): A) answer 503 with `Retry-After`, so no answer lacks a record (built); B) answer anyway and drop the record, counted (the skeleton's behaviour; a one-line change).
+3. Result cache: A) keep it (built; the task asked for it); B) remove it until model inference makes the engine expensive (Phase 3). It saves tens of microseconds per repeat today and holds screened text in memory for up to ten minutes. The architect recommended B.
+4. `decision.client_ref` is new client-supplied text stored with each decision. Clients may put identifiers in it, and the retention job does not touch it. A) keep it as long as the decision (built); B) clear it with `original_text` when retention hashes the text (this ends idempotency for old decisions, which is harmless).
+**Recommendation:** 1A, 2A, 3A as built (3B is a small follow-up if you prefer less screened text in memory), 4B as a follow-up once the retention period is confirmed.
+**Blocks:** T-034's merge (the gate).
+**Answer:** 1-A , 2-A, 3-A, 4-B ADR 0011 accepted as built; 4B done in T-034 (retention clears `client_ref`).
+
 ### [ANSWERED] Identity provider, token claims and first client credentials for the API (from T-036, 2026-09-26)
 **Context:** T-036 replaces the static API tokens with OAuth2 client-credentials JWTs validated by the service (Spring Security resource server). It is being built against a test issuer whose key only the `e2e` profile knows, with every name configurable, so the answers below are configuration, not code. The task is `human_gate: true`, and this answer is part of the gate.
 **Options:**
@@ -31,47 +42,47 @@ Note on 1D: with several issuers, `client_id` is unique only per issuer, so the 
 **Blocks:** T-036's human gate (the code merges configurable either way); T-039 (shadow mode needs a real issuer).
 **Answer:** (owner, 2026-09-27) "Im not interested in security at this point. If we have to have something then add a keycloak 26.* to the docker-compose. Pre-create client and users." Then chose: Keycloak in prof-dev and prof-test; keys fetched by JWKS (question 7: A, ADR 0010 accepted); users pre-created in the realm while the console keeps form login. Built in T-046: client id from `azp` (question 2B, Keycloak's), scopes and audience as proposed (3, 4), clients pre-created (5A for the local stacks). Questions 1 (production IdP), 6 and 8 stay with T-039.
 
-### [OPEN] Does retention apply to `exemplar.normalised_text`? (from T-030, 2026-09-26)
+### [ANSWERED] Does retention apply to `exemplar.normalised_text`? (from T-030, 2026-09-26)
 **Context:** T-030's retention job replaces `decision.original_text` with a salted hash after the period, as answered on 2026-09-25 (option C: `normalised_text` stays). That answer covered `decision` only. Since T-013, resolving a queue item writes an `exemplar` row holding the decision's `normalised_text` for every reviewed item, ALLOW verdicts included, so exemplars keep reviewed group names, often personal names, with no end date. Section 14 says reviewed items are kept longer "only where needed; personal names masked where they add no signal". Phase 3 makes exemplars a matching signal, so hashing them would end their use. T-030 ships with exemplars excluded.
 **Options:** A) Keep exemplars as they are until Phase 3 designs how they age; record the gap in the privacy notes. B) Delete exemplars older than the retention period in the same job. C) Keep BLOCK exemplars (they are the signal) and delete ALLOW ones after the period. D) Stop writing ALLOW exemplars until Phase 3.
 **Recommendation:** C: a blocked name is what later matching needs; an allowed personal name adds little and carries the privacy weight. A one-line change to the job once answered.
 **Blocks:** nothing (T-030 shipped without it); a follow-up task implements the answer.
-**Answer:**
+**Answer:** A Exemplars stay as they are until Phase 3; follow-up: record the gap in the privacy notes.
 
-### [OPEN] Confirm the retention period for `decision.original_text` (from T-030, 2026-09-26)
+### [ANSWERED] Confirm the retention period for `decision.original_text` (from T-030, 2026-09-26)
 **Context:** the retention job is built and off by default. Turning it on needs `screenwise.retention.period`, which has no default because section 14 only proposes 12 months and says the information officer should confirm it, and a salt from the secret store (`docs/runbook/operations.md`, Retention).
 **Options:** A) 12 months as proposed. B) Another period the information officer sets. C) Keep it off until the first client contract states one.
 **Recommendation:** A, turned on before the first production traffic, so the job never has to catch up on a long history.
 **Blocks:** nothing in code; turning retention on in production.
-**Answer:**
+**Answer:** 24 months Follow-up: `screenwise.retention.period: 730d` where retention is turned on, and section 14 updated from the proposed 12 months.
 
-### [OPEN] May an approver also draft lexicon terms, and does `created_by` need a privacy note? (from T-042, 2026-09-26)
+### [ANSWERED] May an approver also draft lexicon terms, and does `created_by` need a privacy note? (from T-042, 2026-09-26)
 **Context:** two-person activation is in: an entry is added as a DRAFT with `lexicon_entry.created_by` set to the console username, and the store refuses activation by that same user whatever roles they hold. Two things are product policy rather than code. First, the `e2e` profile's `approver` user also holds `lexicon_editor`, so the Playwright spec can prove the store rule; nothing stops a production approver being given both roles, since the rule that matters (a different person activates) holds either way. Second, `created_by` is a new column holding an operator's login name; the security standard asks for an inbox question before a new personal-data column. The same name already sits in `audit_log.actor`, `lexicon_version.created_by` and `lexicon_entry.provenance` (`console:<user>`), so this is the same class of data, not a new one. Third (security review): a DRAFT row that arrived by seed import has no creator, and today any single approver may activate it. Once T-031's importer runs outside `e2e`, one person could merge a data PR holding an `LLM draft ..., unreviewed` row and then activate it alone.
 **Options:** A) Approvers may hold `lexicon_editor` too (the store rule is the guarantee). B) The two roles are exclusive in production, checked when users are configured (`ConsoleUserProperties`) and again when OIDC arrives. Either way: C) `created_by` is fine as operator data; D) it needs a retention or pseudonymisation rule with the other operator names. For imported drafts: E) the importer records a creator (for example the PR author) and the store rule applies to it; F) imported DRAFT rows stay activatable by any approver, the PR review counting as the first person.
 **Recommendation:** A, C and E. Small teams need a senior curator who does both; the audit log already names operators for good; and an unreviewed LLM row should not go live on one person's say-so. (T-030 note: `audit_log` is now append-only by trigger, so if D is chosen, removing or pseudonymising names in it means working round the trigger as the table owner, in a migration.)
 **Blocks:** nothing.
-**Answer:**
+**Answer:** yes Read as the recommendation, A, C and E; correct this if "yes" meant something else. Follow-up: the importer records a creator for imported drafts (E).
 
-### [OPEN] Reclaimed and contested terms in the starter lexicon (from T-045, 2026-09-26)
+### [ANSWERED] Reclaimed and contested terms in the starter lexicon (from T-045, 2026-09-26)
 **Context:** the drafted lexicon holds several terms that communities use for themselves and that others use as slurs: LEX-zu-0008 (HATE_SPEECH, sexual orientation, drafted HIGH with a SEVERE note), LEX-en-0031 (HATE_SPEECH, sexual orientation, HIGH), LEX-en-0023 (HATE_SPEECH, race, HIGH), LEX-af-0021 (HATE_SPEECH, ethnicity, MEDIUM) and LEX-zu-0017 (HATE_SPEECH, ethnicity, MEDIUM). The design says such terms sit at MEDIUM or lower and lean on context. The golden set labels the self-identifying cases REVIEW (GS-ZU-0013, GS-AF-0011, GS-ZU-0011) as the human truth, which the current severities and the default profile's grouping do not give.
 **Options:** A) Keep the drafted severities; accept that self-chosen names with these words go to a human or are blocked. B) Lower them to MEDIUM under the profanity-like grouping, so they review under `default` and pass under `lenient`. C) Per-term: a consultant sets each one.
 **Recommendation:** C, with B as the interim. A native speaker knows which of these are reclaimed where; the model does not.
 **Blocks:** nothing; H-002's review.
-**Answer:**
+**Answer:** C Per-term severities from a consultant, part of H-002's review.
 
 ### [OPEN] How broad may an impersonation qualifier be? (from T-045, 2026-09-26)
 **Context:** the drafted restricted names use qualifier lists such as `official|grants|support|helpdesk`. GS-RN-0003 shows the cost: a genuine beneficiaries' support group named after the grants agency is blocked by `support`. Narrow lists let impersonators through; broad ones block real groups, and a restricted-name block never reaches a human.
 **Options:** A) Keep broad lists and rely on the verified-owner mechanism (T-025's inbox item) for genuine groups. B) Drop `support`, `helpdesk` and `register` from the lists and keep the money words (`grants`, `payments`, `refund`, `loans`, `otp`, `prizes`). C) Route CONTAINS_WITH_QUALIFIER hits to REVIEW instead of BLOCK when the qualifier is one of a soft set.
 **Recommendation:** B for the seed; C is a design change that needs an ADR.
 **Blocks:** nothing; H-003's review.
-**Answer:**
+**Answer:** 
 
-### [OPEN] Built-in profiles: which column do the unnamed categories follow? (from T-025, 2026-09-26)
+### [ANSWERED] Built-in profiles: which column do the unnamed categories follow? (from T-025, 2026-09-26)
 **Context:** Section 10's example table names PROFANITY and HATE_SPEECH only. T-025 needs thresholds for all eleven non-restricted categories in `default`, `strict` and `lenient`, and T-043 seeds those as live version 1. The built-ins now put INSULT, SEXUAL and GRAPHIC on the PROFANITY column and HARASSMENT_OR_ABUSE, VIOLENCE_OR_THREAT, INCITEMENT_POLITICAL, HARMFUL_ACCUSATION, CRIMINAL_AFFILIATION and SCAM_OR_IMPERSONATION on the HATE_SPEECH column, so under `default` a MEDIUM accusation or scam blocks and a MEDIUM insult reviews. The full table is in `docs/design/09-policy-profiles.md`; every number is a placeholder to tune in Phase 3.
 **Options:** A) Confirm the two groups as the version 1 seed. B) Name a different column for any category. C) Everything unnamed reviews at MEDIUM and blocks at HIGH until real data says otherwise.
 **Recommendation:** A: a threat, an accusation or a scam is closer to hate speech than to swearing, and Phase 3 retunes on measured error rates.
 **Blocks:** nothing; T-043 seeds whatever the answer is.
-**Answer:**
+**Answer:** A The two groups are the version 1 seed (T-043).
 
 ### [OPEN] What is a verified-owner claim, and who verifies it? (from T-025, 2026-09-26; T-003 follow-up 3, never raised)
 **Context:** Section 8 says a policy profile "can carry an allow-list of verified owners, passed by the client as a claim". T-025 fixed the model: `PolicyProfile.verifiedOwners` holds restricted-name ids, the request carries claimed ids, and rule 1 skips a hit only when the id is in both, recording the skip. Nothing yet says how a client earns a place on that list (a contract? an operator adding the id to the client's profile in the console?) or how the API carries the claim (T-033 owns the field). T-023 refers to this question as open in the inbox, but it was never filed.

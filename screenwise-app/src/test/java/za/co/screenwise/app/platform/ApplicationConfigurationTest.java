@@ -32,4 +32,17 @@ class ApplicationConfigurationTest {
         assertThat(defaults().getProperty("management.endpoints.web.exposure.include"))
                 .isEqualTo("health,info");
     }
+
+    @Test
+    void aSilentDatabaseFailsPooledCallsInsteadOfHangingThem() {
+        // writer.spec.ts pauses Postgres and expects 503, not a hang (ADR 0011).
+        Properties properties = defaults();
+
+        assertThat(properties.getProperty("spring.datasource.hikari.connection-timeout"))
+                .isEqualTo("3000");
+        assertThat(properties.getProperty("spring.datasource.hikari.validation-timeout"))
+                .isEqualTo("2000");
+        assertThat(properties.getProperty("spring.datasource.hikari.data-source-properties.socketTimeout"))
+                .isEqualTo("15");
+    }
 }

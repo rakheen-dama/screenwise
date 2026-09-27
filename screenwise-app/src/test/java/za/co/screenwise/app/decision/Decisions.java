@@ -1,5 +1,6 @@
 package za.co.screenwise.app.decision;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -21,6 +22,12 @@ final class Decisions {
     static final Instant AT = Instant.parse("2026-09-25T10:15:30Z");
 
     private Decisions() {}
+
+    /** Writer sizing with retries in milliseconds, so a test that retries stays fast. */
+    static DecisionWriterProperties writerProperties(int queueCapacity, int batchSize) {
+        return new DecisionWriterProperties(
+                queueCapacity, batchSize, Duration.ofMillis(1), Duration.ofMillis(4), Duration.ofSeconds(2));
+    }
 
     /** A REVIEW decision on unknown tokens, with no signals. */
     static DecisionRecord review(String clientId) {
