@@ -131,14 +131,19 @@ public final class DecisionWriter implements SmartLifecycle {
             // completes within that submit's non-blocking offer, so this never waits long.
             return earlier.accepted().join();
         }
-        boolean accepted = queue.offer(new Queued(entry, meterClock.monotonicTime()));
-        if (!accepted) {
-            pending.remove(decision.id(), entry);
-            entry.done().complete(WriteState.DROPPED);
-            // Counted, not logged: under overload a log line per refusal would flood the log.
-            droppedFull.increment();
+        boolean accepted = false;
+        try {
+            accepted = queue.offer(new Queued(entry, meterClock.monotonicTime()));
+        } finally {
+            if (!accepted) {
+                pending.remove(decision.id(), entry);
+                entry.done().complete(WriteState.DROPPED);
+                // Counted, not logged: under overload a log line per refusal would flood the log.
+                droppedFull.increment();
+            }
+            // Always answered, so a replay waiting on it can never wait forever.
+            entry.accepted().complete(accepted);
         }
-        entry.accepted().complete(accepted);
         return accepted;
     }
 

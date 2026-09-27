@@ -292,7 +292,7 @@ class DecisionWriterTest {
     }
 
     @Test
-    void aReplayOfADecisionRefusedAtCapacityIsRefusedToo() {
+    void aReplayAfterADecisionWasRefusedAtCapacityIsRefusedToo() {
         for (int i = 0; i < 3; i++) {
             writer.submit(Decisions.blocked("client-a"));
         }
