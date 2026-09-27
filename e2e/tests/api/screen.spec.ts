@@ -57,12 +57,16 @@ test.describe("POST /v1/screen", () => {
     });
   });
 
-  test("the HIGH term one edit away is not blocked: its entry allows no edits (T-022)", async ({ screenText }) => {
+  test("the HIGH term one or two edits away is not blocked: its entry allows no edits (T-022)", async ({
+    screenText,
+  }) => {
     // LEX-zz-0001 is seeded with fuzzy tolerance 0; one substitution would block if it allowed one.
-    const r = await screenText("zzbadwxrd society");
-    expect(r.verdict).not.toBe("BLOCK");
-    expect(r.reasonCodes).not.toContain("LEXICON_SEVERE");
-    expect(r.reasonCodes).not.toContain("CATEGORY_THRESHOLD");
+    for (const text of ["zzbadwxrd society", "zzbxdwxrd society"]) {
+      const r = await screenText(text);
+      expect(r.verdict).not.toBe("BLOCK");
+      expect(r.reasonCodes).not.toContain("LEXICON_SEVERE");
+      expect(r.reasonCodes).not.toContain("CATEGORY_THRESHOLD");
+    }
   });
 
   test("the seeded allow-phrase cancels its term", async ({ screenText }) => {

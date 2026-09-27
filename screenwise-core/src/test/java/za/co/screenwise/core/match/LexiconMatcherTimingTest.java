@@ -47,9 +47,9 @@ class LexiconMatcherTimingTest {
     private static final double BUILD_BOUND_SECONDS = 30;
 
     /**
-     * How much slower than the ordinary name a pathological input may be. Measured up to 9 times (the
-     * Arabic expansion against the anywhere lexicon: confusable folding turns several of its letters
-     * into ASCII, so the alphabet filter lets it through); set well above that.
+     * How much slower than the ordinary name a pathological input may be. Measured up to about 20
+     * times (the most-expanding input against the anywhere lexicon: Greek folds to Latin, so the
+     * alphabet filter lets it through, and it fans out to 16 candidates); set above that.
      */
     private static final double PATHOLOGICAL_FACTOR = 40;
 
@@ -141,10 +141,12 @@ class LexiconMatcherTimingTest {
      * NormalisationTimingTest bounds its pathological input: wall-clock numbers for them vary
      * several-fold between machines, and the bound guards against a super-linear regression, not
      * against machine speed. Two lexicons: the mixed one above, and 2,000 anywhere entries at
-     * tolerance 2, the most the loader allows and the costliest walk. Three inputs: one word of 100
-     * near misses of the anywhere lexicon, and 100 code points that NFKD expands, either into Latin
+     * tolerance 2, the most the loader allows and the costliest walk. Four inputs: one word of 100
+     * near misses of the anywhere lexicon; the 100 code points with the longest NFKD forms; and 100
+     * code points that NFKD expands, either into Latin
      * letters (about 300 in one word, so the floating tries walk a long row) or into Arabic letters
-     * (1,800, which no spelling holds, so the alphabet filter skips them).
+     * (1,800; confusable folding turns several into ASCII, so the alphabet filter lets them through).
+     * The first input is still 100 code points, so it must also fit the budget itself.
      */
     @Test
     void pathologicalInputsStayWithinALinearBound(TestReporter reporter) {
@@ -161,7 +163,8 @@ class LexiconMatcherTimingTest {
         Map<String, String> inputs = Map.of(
                 "anywhereWord", word.substring(0, 100),
                 "expandingLatin", latin.toString(),
-                "expandingArabic", "\ufdfa".repeat(100));
+                "expandingArabic", "\ufdfa".repeat(100),
+                "mostExpanding", new String(MOST_EXPANDING, 0, MOST_EXPANDING.length));
         for (boolean anywhere : new boolean[] {false, true}) {
             LexiconMatcher matcher = fuzzyMatcher(anywhere);
             String lexicon = anywhere ? "anywhere2" : "mixed";
@@ -177,6 +180,9 @@ class LexiconMatcherTimingTest {
                 assertThat(mean(micros))
                         .as("%s relative to the ordinary name (%.1f µs)", label, baseline)
                         .isLessThan(PATHOLOGICAL_FACTOR * baseline);
+                if (named.getKey().equals("anywhereWord")) {
+                    assertThat(p99(micros)).as("p99 microseconds for %s", label).isLessThan(MATCH_BUDGET_MICROS);
+                }
             }
         }
     }
@@ -257,6 +263,22 @@ class LexiconMatcherTimingTest {
     /** Compatibility letters and units NFKD writes as two to four Latin letters: ligatures, units, Roman numerals. */
     private static final int[] EXPANDING_LATIN = {
         0xFB00, 0xFB01, 0xFB02, 0xFB03, 0xFB04, 0xFB06, 0x3389, 0x3391, 0x3396, 0x338F, 0x339E, 0x33C8, 0x2177, 0x2176
+    };
+
+    /**
+     * The 100 code points (outside controls and separators) whose NFKD forms are longest and hold no
+     * whitespace, 4 to 7 each: Greek Extended, CJK squares and parenthesised forms. Greek folds to
+     * Latin, and the input fans out to the full 16 candidates, so it is the costliest one found.
+     */
+    private static final int[] MOST_EXPANDING = {
+        0x321D, 0x321E, 0x3307, 0x3313, 0x3315, 0x3316, 0x3319, 0x331A, 0x332B, 0x332E, 0x3332, 0x3334, 0x334A, 0x3356,
+        0x33AF, 0x327C, 0x3300, 0x3302, 0x3304, 0x3317, 0x3320, 0x3321, 0x332D, 0x3336, 0x333B, 0x333D, 0x3340, 0x3347,
+        0x334C, 0x3354, 0x33AE, 0x1F82, 0x1F83, 0x1F84, 0x1F85, 0x1F86, 0x1F87, 0x1F8A, 0x1F8B, 0x1F8C, 0x1F8D, 0x1F8E,
+        0x1F8F, 0x1F92, 0x1F93, 0x1F94, 0x1F95, 0x1F96, 0x1F97, 0x1F9A, 0x1F9B, 0x1F9C, 0x1F9D, 0x1F9E, 0x1F9F, 0x1FA2,
+        0x1FA3, 0x1FA4, 0x1FA5, 0x1FA6, 0x1FA7, 0x1FAA, 0x1FAB, 0x1FAC, 0x1FAD, 0x1FAE, 0x1FAF, 0x2057, 0x2152, 0x2167,
+        0x2177, 0x247D, 0x247E, 0x247F, 0x2480, 0x2481, 0x2482, 0x2483, 0x2484, 0x2485, 0x2486, 0x2487, 0x2A0C, 0x320E,
+        0x320F, 0x3210, 0x3211, 0x3212, 0x3213, 0x3214, 0x3215, 0x3216, 0x3217, 0x3218, 0x3219, 0x321A, 0x321B, 0x321C,
+        0x327D, 0x3301
     };
 
     private static List<String> randomTerms(long seed, int shortest) {

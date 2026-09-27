@@ -57,7 +57,7 @@ final class FuzzyIndex {
     }
 
     /** The loader's largest tolerance; rows keep one bit set per distance up to it. */
-    private static final int MAX_TOLERANCE = 2;
+    private static final int MAX_TOLERANCE = LexiconLoader.MAX_FUZZY_TOLERANCE;
 
     /** A found hit is packed as entry, start and end within the word, distance, and 1 if it must cover the candidate. */
     private static final int FIELDS = 5;

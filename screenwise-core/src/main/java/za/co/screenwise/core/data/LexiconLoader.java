@@ -43,6 +43,9 @@ public final class LexiconLoader {
     /** Shortest spelling, in code points, that may carry fuzzy tolerance 2. */
     public static final int MIN_LENGTH_FOR_TOLERANCE_2 = 10;
 
+    /** The largest fuzzy tolerance an entry may carry. */
+    public static final int MAX_FUZZY_TOLERANCE = 2;
+
     /**
      * Shortest spelling, in code points, that may carry {@code tolerance}: the one rule the loader
      * and the fuzzy matcher share.

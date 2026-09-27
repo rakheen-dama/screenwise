@@ -11,6 +11,7 @@ import java.util.OptionalInt;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import za.co.screenwise.app.platform.Redacted;
+import za.co.screenwise.core.data.LexiconLoader;
 import za.co.screenwise.core.engine.EvidenceRef;
 import za.co.screenwise.core.engine.ReasonCode;
 import za.co.screenwise.core.engine.ScreeningResult;
@@ -109,7 +110,10 @@ final class DecisionRows {
         String target = row.targetGroup();
         SignalSource source = constant(SignalSource.class, row.source(), where, "decision_signal.source");
         Integer distance = row.evidenceDistance();
-        if (distance != null && (source != SignalSource.LEXICON_FUZZY || distance < 1 || distance > 2)) {
+        if (distance != null
+                && (source != SignalSource.LEXICON_FUZZY
+                        || distance < 1
+                        || distance > LexiconLoader.MAX_FUZZY_TOLERANCE)) {
             throw new IllegalStateException(
                     where + ": decision_signal.evidence has a distance that no fuzzy match gives");
         }
