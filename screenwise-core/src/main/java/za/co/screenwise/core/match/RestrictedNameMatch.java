@@ -16,13 +16,16 @@ import za.co.screenwise.core.taxonomy.Severity;
  */
 public record RestrictedNameMatch(RestrictedName entry, int start, int end) {
 
-    /** The hit as evidence: always SEVERE with score 1.0, because the list is deterministic and legal. */
+    /**
+     * The hit as evidence, with its span: always SEVERE with score 1.0, because the list is
+     * deterministic and legal.
+     */
     public Signal toSignal() {
         return new Signal(
                 SignalSource.RESTRICTED_NAME,
                 Category.RESTRICTED_NAME,
                 Severity.SEVERE,
                 1.0,
-                new EvidenceRef(entry.id()));
+                new EvidenceRef(entry.id(), start, end));
     }
 }

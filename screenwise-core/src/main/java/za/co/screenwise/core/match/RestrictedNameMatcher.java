@@ -5,39 +5,52 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import za.co.screenwise.core.data.EntryStatus;
+import za.co.screenwise.core.data.RestrictedMatchRule;
 import za.co.screenwise.core.data.RestrictedName;
 import za.co.screenwise.core.normalise.NormalisedText;
 import za.co.screenwise.core.normalise.Normaliser;
+import za.co.screenwise.core.normalise.Step;
 import za.co.screenwise.core.normalise.Words;
 
 /**
- * Finds restricted names (docs/design/08-restricted-names.md) by their rule: EXACT when the name or
- * an alias is all the words there are, CONTAINS_WORD when it appears as whole words, and
- * CONTAINS_WITH_QUALIFIER when one of the entry's qualifiers appears as a word too. Deterministic;
+ * Finds restricted names (docs/design/08-restricted-names.md) in the normalised candidates of one
+ * input, by their rule: EXACT when the name or an alias is all the words there are, CONTAINS_WORD
+ * when it appears as whole words, and CONTAINS_WITH_QUALIFIER when one of the entry's qualifiers
+ * appears as a word too. An entry's exception phrases cancel the hits they cover. Deterministic;
  * never fuzzy, never scored. Built once per snapshot; immutable and thread-safe.
  */
-// SKELETON: completed by T-023 (exception phrases, verified-owner claims, every normalised candidate)
 public final class RestrictedNameMatcher {
+
+    /** What an automaton pattern spells for its entry. */
+    private enum Kind {
+        NAME,
+        QUALIFIER,
+        EXCEPTION
+    }
 
     private final AhoCorasick automaton;
     private final RestrictedName[] entries;
     private final int[] entryOfPattern;
-    private final boolean[] isQualifier;
+    private final Kind[] kindOfPattern;
 
     private RestrictedNameMatcher(
-            AhoCorasick automaton, RestrictedName[] entries, int[] entryOfPattern, boolean[] isQualifier) {
+            AhoCorasick automaton, RestrictedName[] entries, int[] entryOfPattern, Kind[] kindOfPattern) {
         this.automaton = automaton;
         this.entries = entries;
         this.entryOfPattern = entryOfPattern;
-        this.isQualifier = isQualifier;
+        this.kindOfPattern = kindOfPattern;
     }
 
-    /** Indexes the {@link EntryStatus#ACTIVE} entries; others are left out. */
+    /**
+     * Indexes the {@link EntryStatus#ACTIVE} entries; others are left out. Each exception phrase is
+     * indexed in its primary form and with its separators removed, as the lexicon's allow-phrases are,
+     * so a phrase run together is still recognised.
+     */
     public static RestrictedNameMatcher build(List<RestrictedName> names, Normaliser normaliser) {
         List<RestrictedName> active = new ArrayList<>();
         List<int[]> patterns = new ArrayList<>();
         List<Integer> owners = new ArrayList<>();
-        List<Boolean> qualifiers = new ArrayList<>();
+        List<Kind> kinds = new ArrayList<>();
         for (RestrictedName name : names) {
             if (name.status() != EntryStatus.ACTIVE) {
                 continue;
@@ -49,58 +62,110 @@ public final class RestrictedNameMatcher {
             for (String spelling : spellings) {
                 patterns.add(Patterns.of(spelling, normaliser));
                 owners.add(index);
-                qualifiers.add(false);
+                kinds.add(Kind.NAME);
             }
             for (String qualifier : name.qualifiers()) {
                 patterns.add(Patterns.of(qualifier, normaliser));
                 owners.add(index);
-                qualifiers.add(true);
+                kinds.add(Kind.QUALIFIER);
             }
-        }
-        boolean[] isQualifier = new boolean[qualifiers.size()];
-        for (int i = 0; i < isQualifier.length; i++) {
-            isQualifier[i] = qualifiers.get(i);
+            for (String exception : name.exceptions()) {
+                int[] primary = Patterns.of(exception, normaliser);
+                int[] flat = Patterns.flat(exception, normaliser);
+                patterns.add(primary);
+                owners.add(index);
+                kinds.add(Kind.EXCEPTION);
+                if (flat.length > 0 && flat.length != primary.length) {
+                    patterns.add(flat);
+                    owners.add(index);
+                    kinds.add(Kind.EXCEPTION);
+                }
+            }
         }
         return new RestrictedNameMatcher(
                 AhoCorasick.build(patterns),
                 active.toArray(RestrictedName[]::new),
                 owners.stream().mapToInt(Integer::intValue).toArray(),
-                isQualifier);
+                kinds.toArray(Kind[]::new));
     }
 
-    /** The entries whose rule {@code text} satisfies, at most once each, at the first qualifying name. */
-    public List<RestrictedNameMatch> match(NormalisedText text) {
+    /**
+     * The entries whose rule some candidate satisfies, at most once each. The rule is judged within
+     * one candidate: a name, its qualifier and EXACT's "no other words" must all hold in the same
+     * reading of the text. Names, qualifiers and exceptions bind as whole words; in the flat
+     * candidate ({@link Step#FLAT}) a name or exception must be the whole candidate. A hit inside an
+     * occurrence of one of its own entry's exceptions, found in any candidate, is cancelled. Each
+     * entry is reported at its first remaining hit, primary candidate first.
+     *
+     * @param candidates the normaliser's candidates for one input, primary first
+     * @throws IllegalArgumentException if there is no candidate or the first is not the primary
+     */
+    public List<RestrictedNameMatch> match(List<NormalisedText> candidates) {
+        if (candidates.isEmpty() || !candidates.getFirst().isPrimary()) {
+            throw new IllegalArgumentException("the first candidate must be the primary one");
+        }
         // Work is proportional to the hits in this text, not to the size of the list.
         List<RestrictedNameMatch> names = new ArrayList<>();
+        List<RestrictedNameMatch> exceptions = new ArrayList<>();
+        List<RestrictedNameMatch> inCandidate = new ArrayList<>();
         Set<String> qualified = new HashSet<>();
-        automaton.search(text, (pattern, start, end) -> {
-            int entry = entryOfPattern[pattern];
-            if (!Words.isWholeWord(text, start, end)) {
-                return;
+        for (NormalisedText candidate : candidates) {
+            boolean flat = candidate.derivedBy(Step.FLAT);
+            inCandidate.clear();
+            qualified.clear();
+            automaton.search(candidate, (pattern, start, end) -> {
+                RestrictedName entry = entries[entryOfPattern[pattern]];
+                Kind kind = kindOfPattern[pattern];
+                if (!binds(kind, entry, flat, candidate, start, end)) {
+                    return;
+                }
+                RestrictedNameMatch hit =
+                        new RestrictedNameMatch(entry, candidate.originalStart(start), candidate.originalEnd(end - 1));
+                switch (kind) {
+                    case NAME -> inCandidate.add(hit);
+                    case QUALIFIER -> qualified.add(entry.id());
+                    case EXCEPTION -> exceptions.add(hit);
+                }
+            });
+            for (RestrictedNameMatch name : inCandidate) {
+                if (!name.entry().matchRule().needsQualifiers()
+                        || qualified.contains(name.entry().id())) {
+                    names.add(name);
+                }
             }
-            if (isQualifier[pattern]) {
-                qualified.add(entries[entry].id());
-            } else if (satisfiesPosition(entries[entry], text, start, end)) {
-                names.add(
-                        new RestrictedNameMatch(entries[entry], text.originalStart(start), text.originalEnd(end - 1)));
-            }
-        });
+        }
         List<RestrictedNameMatch> matches = new ArrayList<>();
         Set<String> reported = new HashSet<>();
         for (RestrictedNameMatch name : names) {
-            RestrictedName entry = name.entry();
-            boolean qualifies = !entry.matchRule().needsQualifiers() || qualified.contains(entry.id());
-            if (qualifies && reported.add(entry.id())) {
+            if (!coveredByException(name, exceptions)
+                    && reported.add(name.entry().id())) {
                 matches.add(name);
             }
         }
         return matches;
     }
 
-    private static boolean satisfiesPosition(RestrictedName entry, NormalisedText text, int start, int end) {
-        return switch (entry.matchRule()) {
-            case EXACT -> Words.noWordsOutside(text, start, end);
-            case CONTAINS_WORD, CONTAINS_WITH_QUALIFIER -> true;
-        };
+    private static boolean binds(
+            Kind kind, RestrictedName entry, boolean flat, NormalisedText text, int start, int end) {
+        if (!Words.isWholeWord(text, start, end)) {
+            return false;
+        }
+        if (kind == Kind.QUALIFIER) {
+            return true;
+        }
+        boolean wholeInput = flat || (kind == Kind.NAME && entry.matchRule() == RestrictedMatchRule.EXACT);
+        // O(length) per hit; hits are rare.
+        return !wholeInput || Words.noWordsOutside(text, start, end);
+    }
+
+    private static boolean coveredByException(RestrictedNameMatch name, List<RestrictedNameMatch> exceptions) {
+        for (RestrictedNameMatch exception : exceptions) {
+            if (exception.entry().id().equals(name.entry().id())
+                    && exception.start() <= name.start()
+                    && name.end() <= exception.end()) {
+                return true;
+            }
+        }
+        return false;
     }
 }

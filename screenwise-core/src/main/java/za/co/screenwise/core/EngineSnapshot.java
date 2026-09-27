@@ -89,7 +89,7 @@ public record EngineSnapshot(
 
         // SKELETON: completed by T-026 (aggregation across candidates and sources; identical signals collapse)
         Set<Signal> signals = new LinkedHashSet<>();
-        for (RestrictedNameMatch match : restrictedNames.match(primary)) {
+        for (RestrictedNameMatch match : restrictedNames.match(candidates)) {
             signals.add(match.toSignal());
         }
         for (LexiconMatch match : lexicon.match(candidates)) {
