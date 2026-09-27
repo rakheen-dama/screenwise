@@ -45,4 +45,10 @@ Raised by the T-021 code review. The first gap predates T-021 (T-010).
 
 ## Plan
 
+- `Normaliser.withoutMarks(NormalisedText)`: the text with its marks dropped as the diacritics step drops them, in canonical form; the same instance when there are none. `DefaultNormaliser` answers with `Diacritics.strip` then `CaseFold.canonical`, the two calls its candidates go through. `match` and `data` ask for it and never strip marks themselves.
+- `Patterns.readings(spelling, normaliser)`: the primary form (exact), then run together, without marks, and both (each derived), skipping empty and duplicate readings. The lexicon matcher indexes every reading of a term, variant and allow-phrase, and keeps a `derived` flag per pattern. A hit scores 1.0 only when the candidate is primary and the pattern is not derived; else `DERIVED_SCORE`. Merging by span is unchanged, so several readings still give one occurrence. `RestrictedNameMatcher` keeps `Patterns.of` and `flat` (T-023 decides marks there).
+- Risk (a stripped reading merges a term with an innocent word): `DataSetValidator.findings()` also reports a benign token that equals a term or variant with its marks dropped, by vocabulary file, line and entry id, never the token. It compares the reading with the token's primary form. A curator answers a finding with an allow-phrase or a changed entry. Run-together readings get no finding here: a benign token that equals a multi-word term run together is proposed as a follow-up.
+- Tests first: `LexiconMatcherTest` for every acceptance criterion; `DefaultNormaliserTest` for `withoutMarks`; `DataSetValidatorTest` for the new finding. `LexiconMatcherTimingTest`: give a share of the synthetic entries a mark or a space so the extra patterns are measured.
+- Docs: design 5.2 (the allow-phrase paragraph, a new paragraph on readings of a spelling, the derived score, the validator in 5.3), `data/lexicon/README.md` (term column, allow-phrases), `screenwise-core/CLAUDE.md` (lexicon matching line).
+
 ## Follow-ups
