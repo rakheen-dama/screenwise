@@ -13,7 +13,13 @@ public enum Step {
     /** A run of three or more of the same letter collapsed to one. */
     REPEATS(4),
     /** Digits and symbols read as the letters they stand in for. */
-    LEET(8);
+    LEET(8),
+    /**
+     * Every separator removed, so the whole input reads as one word. Not a step of its own but the
+     * kind of {@link #SEPARATORS} candidate: always set with it, never alone. The lexicon matcher
+     * needs it, because in a flat candidate a term can straddle two innocent words.
+     */
+    FLAT(16);
 
     private final int bit;
 

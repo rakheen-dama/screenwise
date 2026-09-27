@@ -35,7 +35,7 @@ final class Separators {
                 dropped++;
             }
         }
-        return dropped == 0 || dropped == text.length() ? text : without(text, drop);
+        return dropped == 0 || dropped == text.length() ? text : without(text, drop, Step.FLAT.bit());
     }
 
     /** Deletes every run of non-word, non-space code points that has a word code point on both sides. */
@@ -63,7 +63,7 @@ final class Separators {
             }
             i = end;
         }
-        return changed ? without(text, drop) : text;
+        return changed ? without(text, drop, 0) : text;
     }
 
     /** Deletes the spaces between consecutive short words; punctuation between them breaks the run. */
@@ -95,17 +95,17 @@ final class Separators {
                 i = end;
             }
         }
-        return changed ? without(text, drop) : text;
+        return changed ? without(text, drop, 0) : text;
     }
 
-    private static NormalisedText without(NormalisedText text, boolean[] drop) {
+    private static NormalisedText without(NormalisedText text, boolean[] drop, int kind) {
         TextBuilder out = new TextBuilder(text.length());
         for (int i = 0; i < text.length(); i++) {
             if (!drop[i]) {
                 out.add(text, i);
             }
         }
-        return out.toText(text.steps() | Step.SEPARATORS.bit());
+        return out.toText(text.steps() | Step.SEPARATORS.bit() | kind);
     }
 
     static boolean isWordCodePoint(int codePoint) {

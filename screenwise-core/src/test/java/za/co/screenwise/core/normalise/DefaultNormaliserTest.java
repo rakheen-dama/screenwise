@@ -188,6 +188,22 @@ class DefaultNormaliserTest {
         assertThat(folded.derivedBy(Step.DIACRITICS)).isFalse();
     }
 
+    @Test
+    void aFlatCandidateThatEqualsAJoinedOneKeepsTheJoinedIdentity() {
+        // The lexicon matcher lets only ANYWHERE entries match inside a flat candidate; spaced-out
+        // letters are a deliberate evasion, so their joined reading must not be taken for a flat one.
+        List<NormalisedText> result = normaliser.normalise("z z b a d w o r d");
+
+        assertThat(result.stream().filter(candidate -> candidate.text().equals("zzbadword")))
+                .singleElement()
+                .satisfies(joined -> {
+                    assertThat(joined.derivedBy(Step.SEPARATORS)).isTrue();
+                    assertThat(joined.derivedBy(Step.FLAT)).isFalse();
+                });
+        assertThat(normaliser.normalise("zz brand").getLast().derivedBy(Step.FLAT))
+                .isTrue();
+    }
+
     // --- offsets
 
     @Test
