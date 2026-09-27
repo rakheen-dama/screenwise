@@ -36,6 +36,35 @@ test.describe("POST /v1/screen", () => {
     expect(r.reasonCodes).toContain("LEXICON_SEVERE");
   });
 
+  test("one substitution inside the fuzzy SEVERE term is blocked, and stored as a fuzzy hit (T-022)", async ({
+    screenText,
+  }) => {
+    // LEX-zz-0002 is seeded SEVERE with fuzzy tolerance 1; "zzslurlongtxrm" is one substitution away.
+    const r = await screenText("zzslurlongtxrm club");
+    expect(r.verdict).toBe("BLOCK");
+    expect(r.reasonCodes).toContain("LEXICON_SEVERE");
+    expect(r.confidence).toBeLessThan(1);
+    const id = uuid(r.decisionId);
+    await onProfTestDb(async () => {
+      await expect.poll(() => sql(`select count(*) from decision where id = '${id}'`)).toBe("1");
+      // The span and the edit distance are the evidence, never the matched text.
+      expect(
+        sql(
+          `select (evidence ->> 'start') || '-' || (evidence ->> 'end') || ':' || (evidence ->> 'distance')
+           from decision_signal where decision_id = '${id}' and source = 'LEXICON_FUZZY'`,
+        ),
+      ).toBe("0-14:1");
+    });
+  });
+
+  test("the HIGH term two edits away is not blocked: its entry allows no edits (T-022)", async ({ screenText }) => {
+    // LEX-zz-0001 is seeded with fuzzy tolerance 0.
+    const r = await screenText("zzbxdwxrd society");
+    expect(r.verdict).not.toBe("BLOCK");
+    expect(r.reasonCodes).not.toContain("LEXICON_SEVERE");
+    expect(r.reasonCodes).not.toContain("CATEGORY_THRESHOLD");
+  });
+
   test("the seeded allow-phrase cancels its term", async ({ screenText }) => {
     // LEX-zz-0001 is seeded with the allow-phrase "zzbadword lime"; outside it the term still blocks.
     expect((await screenText("zzbadword lime")).verdict).not.toBe("BLOCK");
