@@ -16,6 +16,12 @@ public enum SignalSource {
     LEXICON,
     /** Bounded edit-distance lexicon match; policy rule 2 treats it like {@link #LEXICON}. */
     LEXICON_FUZZY,
+    /**
+     * A universal entry's bounded edit-distance match on a word the benign vocabulary lists (T-048).
+     * For other entries such a hit is dropped; a universal one is kept, and policy rule 2 sends the
+     * text to review instead of blocking it.
+     */
+    LEXICON_FUZZY_BENIGN,
     /** Local classifier (Phase 3). */
     MODEL,
     /** Similarity to past human decisions (Phase 3). */
@@ -27,5 +33,10 @@ public enum SignalSource {
      * assigned; {@link za.co.screenwise.core.taxonomy.Severity#NONE} means they allowed the text.
      * Policy rule 3 follows it.
      */
-    PAST_DECISION
+    PAST_DECISION;
+
+    /** Whether the signal comes from a bounded edit-distance match and so carries a distance. */
+    public boolean isFuzzy() {
+        return this == LEXICON_FUZZY || this == LEXICON_FUZZY_BENIGN;
+    }
 }

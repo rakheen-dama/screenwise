@@ -69,6 +69,32 @@ class ScreeningEngineTest {
     }
 
     @Test
+    void theExampleUniversalTermBlocksAndItsNearMissOnABenignWordReviewsUnderEveryBuiltInProfile() {
+        // The example vocabulary lists the universal term and a word one edit from it (T-048).
+        EngineSnapshot snapshot =
+                ExampleData.snapshotBuilder(1).profiles(PolicyProfile.builtIn()).build();
+        ScreeningEngine engine = new ScreeningEngine(snapshot);
+        for (PolicyProfile profile : PolicyProfile.builtIn()) {
+            ScreeningResult exact = engine.screen(
+                    new ScreeningRequest(SyntheticTokens.EVERYWHERE + " club", TextType.GROUP_NAME, profile.name()));
+            ScreeningResult nearMiss = engine.screen(new ScreeningRequest(
+                    SyntheticTokens.EVERYWHERE_NEAR_MISS + " club", TextType.GROUP_NAME, profile.name()));
+            ScreeningResult unlisted =
+                    engine.screen(new ScreeningRequest("zzeverywhera club", TextType.GROUP_NAME, profile.name()));
+
+            assertThat(exact.verdict()).as(profile.name()).isEqualTo(Verdict.BLOCK);
+            assertThat(exact.reasonCodes()).as(profile.name()).containsExactly(ReasonCode.LEXICON_SEVERE);
+            assertThat(nearMiss.verdict()).as(profile.name()).isEqualTo(Verdict.REVIEW);
+            assertThat(nearMiss.reasonCodes()).as(profile.name()).containsExactly(ReasonCode.LEXICON_NEAR_MISS);
+            assertThat(nearMiss.signals())
+                    .extracting(Signal::source)
+                    .containsExactly(SignalSource.LEXICON_FUZZY_BENIGN);
+            assertThat(unlisted.verdict()).as(profile.name()).isEqualTo(Verdict.BLOCK);
+            assertThat(unlisted.reasonCodes()).as(profile.name()).containsExactly(ReasonCode.LEXICON_SEVERE);
+        }
+    }
+
+    @Test
     void resultsCarryTheVersionsAndPrimaryTextOfTheSnapshotThatAnswered() {
         ScreeningResult result = new ScreeningEngine(blocking(7)).screen(request("ZZBADWORD Society"));
 

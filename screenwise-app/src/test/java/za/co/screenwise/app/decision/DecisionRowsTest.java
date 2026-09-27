@@ -156,6 +156,20 @@ class DecisionRowsTest {
     }
 
     @Test
+    void aNearMissOnABenignWordReadsBackItsDistance() {
+        var signal = new DecisionRows.SignalRow(
+                "LEXICON_FUZZY_BENIGN", "PROFANITY", null, "SEVERE", 0.75, "LEX-all-0001", 0, 12, 1);
+
+        assertThat(DecisionRows.stored(row(UUID.randomUUID()), List.of(signal)).signals())
+                .containsExactly(new Signal(
+                        SignalSource.LEXICON_FUZZY_BENIGN,
+                        Category.PROFANITY,
+                        Severity.SEVERE,
+                        0.75,
+                        new EvidenceRef("LEX-all-0001", 0, 12, 1)));
+    }
+
+    @Test
     void anExactSignalStoresNoDistance() {
         assertThat(DecisionRows.signals(Decisions.blocked("client-a")))
                 .singleElement()
@@ -174,7 +188,13 @@ class DecisionRowsTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"LEXICON_FUZZY, 0", "LEXICON_FUZZY, 3", "LEXICON, 1"})
+    @CsvSource({
+        "LEXICON_FUZZY, 0",
+        "LEXICON_FUZZY, 3",
+        "LEXICON_FUZZY_BENIGN, 0",
+        "LEXICON_FUZZY_BENIGN, 3",
+        "LEXICON, 1"
+    })
     void aStoredDistanceOutOfRangeOrOnAnExactSignalFailsNamingTheDecision(String source, int distance) {
         UUID id = UUID.randomUUID();
         var signal = new DecisionRows.SignalRow(

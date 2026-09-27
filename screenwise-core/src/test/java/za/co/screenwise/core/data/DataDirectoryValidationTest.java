@@ -101,7 +101,7 @@ class DataDirectoryValidationTest {
         try (Reader in = open("examples/lexicon-synthetic.csv")) {
             assertThat(LexiconLoader.load("examples/lexicon-synthetic.csv", in))
                     .extracting(LexiconEntry::id)
-                    .containsExactly("LEX-zz-0001", "LEX-zz-0002", "LEX-zz-0003", "LEX-zz-0004");
+                    .containsExactly("LEX-zz-0001", "LEX-zz-0002", "LEX-zz-0003", "LEX-zz-0004", "LEX-all-0001");
         }
         try (Reader in = open("examples/restricted-names-synthetic.csv")) {
             assertThat(RestrictedNameLoader.load("examples/restricted-names-synthetic.csv", in))

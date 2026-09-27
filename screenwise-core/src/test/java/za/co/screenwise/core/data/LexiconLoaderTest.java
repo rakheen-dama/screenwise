@@ -276,6 +276,107 @@ class LexiconLoaderTest {
         assertThat(result.entries()).hasSize(1);
     }
 
+    // --- the universal file (T-048)
+
+    private static final String UNIVERSAL_SOURCE = "lexicon/all.csv";
+
+    static final CsvFixture UNIVERSAL =
+            VALID.with("id", "LEX-all-0001").with("languages", "all").with("allow_phrases", "");
+
+    private static ParseResult<LexiconEntry> parseAt(String source, CsvFixture fixture) throws Exception {
+        return LexiconLoader.parse(source, fixture.reader());
+    }
+
+    @Test
+    void readsAUniversalRowInTheUniversalFile() throws Exception {
+        ParseResult<LexiconEntry> result = parseAt(UNIVERSAL_SOURCE, UNIVERSAL);
+
+        assertThat(result.problems()).isEmpty();
+        assertThat(result.entries()).singleElement().satisfies(entry -> {
+            assertThat(entry.languages()).containsExactly(LanguageTag.ALL);
+            assertThat(entry.isUniversal()).isTrue();
+        });
+    }
+
+    @Test
+    void readsAUniversalRowInAnExampleFile() throws Exception {
+        // Example files pin every row shape in one file, and data/examples is the prof-test seed.
+        assertThat(parseAt("examples/lexicon-synthetic.csv", UNIVERSAL).problems())
+                .isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"all|en", "en|all", "all|all"})
+    void allMustStandAlone(String languages) throws Exception {
+        ParseResult<LexiconEntry> result = parseAt(UNIVERSAL_SOURCE, UNIVERSAL.with("languages", languages));
+
+        assertThat(messages(result)).contains("languages all must stand alone");
+        assertThat(result.problems().getFirst().line()).isEqualTo(2);
+        assertThat(result.entries()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"LEX-all-ZA-0001, all-ZA", "LEX-zz-0001, all-ZA", "LEX-all-ZA-0001, en"})
+    void allTakesNoRegion(String id, String languages) throws Exception {
+        // Shaped like a language with a region, it would pass as an ordinary row that only looks universal.
+        ParseResult<LexiconEntry> result = parse(VALID.with("id", id).with("languages", languages));
+
+        assertThat(messages(result)).containsExactly("language all takes no region, in the id or in languages");
+        assertThat(result.problems().getFirst().line()).isEqualTo(2);
+    }
+
+    @Test
+    void everyRowOfTheUniversalFileIsUniversal() throws Exception {
+        ParseResult<LexiconEntry> result =
+                parseAt(UNIVERSAL_SOURCE, UNIVERSAL.with("id", "LEX-zz-0001").with("languages", "en"));
+
+        assertThat(messages(result)).containsExactly("every row in all.csv must have languages all");
+        assertThat(result.problems().getFirst().source()).isEqualTo(UNIVERSAL_SOURCE);
+        assertThat(result.problems().getFirst().line()).isEqualTo(2);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"lexicon/zz.csv", "lexicon/en.csv", "lexicon/all.csv.bak.csv"})
+    void aUniversalRowIsRefusedInALanguageFile(String source) throws Exception {
+        ParseResult<LexiconEntry> result = parseAt(source, UNIVERSAL);
+
+        assertThat(messages(result)).containsExactly("languages all belongs in all.csv");
+        assertThat(result.problems().getFirst().source()).isEqualTo(source);
+        assertThat(result.problems().getFirst().line()).isEqualTo(2);
+        assertThat(result.entries()).isEmpty();
+    }
+
+    @Test
+    void aUniversalRowIsRefusedInACandidateFile() throws Exception {
+        ParseResult<LexiconEntry> result =
+                parseCandidate(UNIVERSAL.with("id", "PB-all-0001").with("status", "DRAFT"));
+
+        assertThat(messages(result)).containsExactly("languages all belongs in all.csv");
+    }
+
+    @Test
+    void aUniversalRowNeedsAnAllId() throws Exception {
+        ParseResult<LexiconEntry> result = parseAt(UNIVERSAL_SOURCE, UNIVERSAL.with("id", "LEX-en-0001"));
+
+        assertThat(messages(result)).containsExactly("a universal entry's id must look like LEX-all-<number>");
+    }
+
+    @Test
+    void anAllIdNeedsAUniversalRow() throws Exception {
+        ParseResult<LexiconEntry> result = parse(VALID.with("id", "LEX-all-0001"));
+
+        assertThat(messages(result)).containsExactly("an id with language all needs languages all");
+    }
+
+    @Test
+    void aUniversalRowTakesNoAllowPhrases() throws Exception {
+        ParseResult<LexiconEntry> result = parseAt(UNIVERSAL_SOURCE, UNIVERSAL.with("allow_phrases", "zzbadword lime"));
+
+        assertThat(messages(result)).containsExactly("a universal entry takes no allow_phrases");
+        assertThat(result.problems().getFirst().line()).isEqualTo(2);
+        assertThat(result.entries()).isEmpty();
+    }
+
     // --- enums and values
 
     @ParameterizedTest

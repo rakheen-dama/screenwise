@@ -16,6 +16,7 @@ import za.co.screenwise.app.lexicon.SnapshotRows.VocabularyRow;
 import za.co.screenwise.app.policy.PolicyProfileJsonFixture;
 import za.co.screenwise.core.data.BenignVocabulary;
 import za.co.screenwise.core.data.EntryStatus;
+import za.co.screenwise.core.data.LanguageTag;
 import za.co.screenwise.core.data.LexiconEntry;
 import za.co.screenwise.core.data.MatchMode;
 import za.co.screenwise.core.data.RestrictedListType;
@@ -63,6 +64,28 @@ class SnapshotRowsTest {
         assertThat(entry.status()).isEqualTo(EntryStatus.ACTIVE);
         assertThat(entry.provenance()).isEqualTo("synthetic fixture");
         assertThat(entry.notes()).isEqualTo("notes");
+    }
+
+    @Test
+    void aUniversalRowReadsBackUniversal() {
+        LexiconRow row = lexiconRow("PROFANITY", null);
+        LexiconEntry entry = SnapshotRows.lexiconEntry(new LexiconRow(
+                "LEX-all-0001",
+                row.term(),
+                row.variants(),
+                List.of(LanguageTag.ALL),
+                row.category(),
+                row.targetGroup(),
+                row.severity(),
+                row.matchMode(),
+                row.fuzzyTolerance(),
+                row.allowPhrases(),
+                row.status(),
+                row.provenance(),
+                row.notes()));
+
+        assertThat(entry.languages()).containsExactly(LanguageTag.ALL);
+        assertThat(entry.isUniversal()).isTrue();
     }
 
     @Test

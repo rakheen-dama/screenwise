@@ -47,7 +47,7 @@ class SeedImportTest {
     void underTheE2eProfileItImportsTheDataRootAsTheSeedActor() {
         seed(root.toString(), "e2e").runIfConfigured();
 
-        assertThat(store.lexicon).hasSize(4);
+        assertThat(store.lexicon).hasSize(5);
         assertThat(store.versions)
                 .singleElement()
                 .extracting(FakeImportStore.Version::actor)

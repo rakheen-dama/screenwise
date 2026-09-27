@@ -125,6 +125,8 @@ final class ArchitectureRules {
                 .callMethod(Math.class, "random")
                 .orShould()
                 .accessField(SignalSource.class, "LEXICON_FUZZY")
+                .orShould()
+                .accessField(SignalSource.class, "LEXICON_FUZZY_BENIGN")
                 .because("design section 9: restricted names are deterministic and never fuzzy or scored");
     }
 

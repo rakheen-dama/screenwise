@@ -2,6 +2,7 @@ package za.co.screenwise.core.data;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -17,5 +18,11 @@ class LanguageTagTest {
     @ValueSource(strings = {"", "e", "english", "EN", "en-za", "en_ZA", "zzbadword", "en-ZA-x", "zu "})
     void refusesEverythingElse(String tag) {
         assertThat(LanguageTag.isPrintable(tag)).isFalse();
+    }
+
+    @Test
+    void namesTheUniversalValue() {
+        assertThat(LanguageTag.ALL).isEqualTo("all");
+        assertThat(LanguageTag.isPrintable(LanguageTag.ALL)).isTrue();
     }
 }

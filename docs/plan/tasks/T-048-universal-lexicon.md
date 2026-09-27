@@ -2,7 +2,7 @@
 id: T-048
 title: "Universal lexicon: one file for terms blocked in every language"
 phase: 1
-status: todo
+status: done
 owner: agent
 model: opus
 depends_on: [T-021, T-022]
@@ -49,22 +49,47 @@ Raised by the owner on 2026-09-27, after T-022.
 
 ## Acceptance criteria
 
-- [ ] `all.csv` loads through the normal loader, importer and snapshot path.
-- [ ] `languages` must read exactly `all` there, and `all` is refused anywhere else. Each refusal is reported by file and line.
-- [ ] A spelling ACTIVE in `all.csv` and in a language file is refused, naming both ids.
-- [ ] A universal entry blocks, or scores as its severity says, when its spelling is also a benign-vocabulary token. The vocabulary finding for it is marked as expected.
-- [ ] `allow_phrases` in `all.csv` is refused by the loader. A universal entry built with phrases (the database path) is not cancelled by them.
-- [ ] A near miss of a universal SEVERE term on a word the vocabulary lists is REVIEW, with the new reason code, under every built-in profile. The same near miss on an unlisted word is BLOCK. For entries in the language files, T-022's behaviour is unchanged.
-- [ ] `LexiconEntry` has one method that says an entry is universal. T-026's scope names it for the locale hint.
-- [ ] `e2e/tests/api/screen.spec.ts`, through `/v1/screen`:
+- [x] `all.csv` loads through the normal loader, importer and snapshot path.
+- [x] `languages` must read exactly `all` there, and `all` is refused anywhere else. Each refusal is reported by file and line.
+- [x] A spelling ACTIVE in `all.csv` and in a language file is refused, naming both ids.
+- [x] A universal entry blocks, or scores as its severity says, when its spelling is also a benign-vocabulary token. The vocabulary finding for it is marked as expected.
+- [x] `allow_phrases` in `all.csv` is refused by the loader. A universal entry built with phrases (the database path) is not cancelled by them.
+- [x] A near miss of a universal SEVERE term on a word the vocabulary lists is REVIEW, with the new reason code, under every built-in profile. The same near miss on an unlisted word is BLOCK. For entries in the language files, T-022's behaviour is unchanged.
+- [x] `LexiconEntry` has one method that says an entry is universal. T-026's scope names it for the locale hint.
+- [x] `e2e/tests/api/screen.spec.ts`, through `/v1/screen`:
   - the seeded synthetic universal term, which the seeded vocabulary also lists, is blocked;
   - a seeded benign word one edit from a universal term is REVIEW with the new reason code.
-- [ ] README, design 5.2 and the examples are updated; `./scripts/verify.sh` passes.
+- [x] README, design 5.2 and the examples are updated; `./scripts/verify.sh` passes.
 
 ## Plan
 
-(The implementing agent writes this before coding.)
+**Names settled.** `LanguageTag.ALL = "all"`; `LexiconEntry.isUniversal()` (languages is exactly `[all]`); `SignalSource.LEXICON_FUZZY_BENIGN` (a universal entry's fuzzy occurrence on a word the vocabulary lists); `ReasonCode.LEXICON_NEAR_MISS`, declared after `LEXICON_SEVERE` as rule 2's second code; `SignalSource.isFuzzy()` so the app's distance check covers both fuzzy sources.
+
+**Loader (`LexiconLoader`).** The universal file is a curated file named `all.csv`. Row rules, each reported by file and line:
+- `all` in `languages` must stand alone.
+- a universal row's id has `all` as its language part, and an `all` id belongs to a universal row;
+- a universal row may not carry `allow_phrases`;
+- in `all.csv` every row is universal; in any other file a universal row is refused, except under `examples/`, whose files pin every row shape in one place (the seed for `prof-test` is `data/examples`).
+
+**Validator (`DataSetValidator`).** `problems()` adds a cross-file problem for each spelling (term or variant, NFC as written) that is ACTIVE in a universal entry and in another entry, at the other entry's file and line, naming both ids (lines from `IdRegistry`, which now keeps locations). `findings()` words the finding for a universal spelling as expected ("blocked by design").
+
+**Matcher (`LexiconMatcher`, `LexiconMatch`).** Universal entries index no allow-phrases, so no phrase from any source cancels them. The benign guard keeps a universal entry's guarded fuzzy hit, marked `nearBenign`; an occurrence is near-benign only when every hit in it is (an exact hit, or an unguarded fuzzy hit, wins). `LexiconMatch` gains `nearBenign` (only with a distance) and maps it to `LEXICON_FUZZY_BENIGN`. Language-file entries keep T-022's drop.
+
+**Policy (`PolicyProfile.decide`).** `LEXICON_FUZZY_BENIGN` is decided by rule 2: it never blocks and never reaches rule 4; unless something blocks, the verdict is REVIEW with `LEXICON_NEAR_MISS`. It yields to rule 3 (changed after review): Tier 1 never allows it on its own, but a human's past decision on the exact text is the review it asks for, and deep review can already settle any REVIEW, so refusing rule 3 alone would be inconsistent.
+
+**App.** Migration re-creating `decision_signal_source` with the new value; `DecisionRows` accepts a distance on either fuzzy source; ArchUnit's restricted-name rule also forbids the new constant. Snapshot and import paths already copy `languages`; tests prove `all` round-trips.
+
+**Data and docs.** `data/lexicon/all.csv` (header only); synthetic `LEX-all-0001` (`zzeverywhere`, SEVERE PROFANITY, tolerance 1) in the examples; `zzeverywhere` and the near miss `zzeverywhery` in the synthetic vocabulary. README, design 5.2/5.3/9 and 10's rule list, `data/CLAUDE.md` if it lists files, core `CLAUDE.md`, T-026 scope line.
+
+**Tests.** `LanguageTagTest`, `LexiconLoaderTest` (each refusal, by line), `DataSetValidatorTest` (precedence, expected finding), `LexiconMatcherTest` (exact beats vocab, phrases ignored, near-benign kept and marked, unlisted near miss stays `LEXICON_FUZZY`, merge rule, language entries unchanged), `LexiconMatchTest`, `PolicyProfileTest` (REVIEW under every built-in profile, block wins, past allow), `ScreeningEngineTest` end to end, `EnumNamesTest`, app `DecisionRowsTest`, `SnapshotRowsTest`; e2e cases in `screen.spec.ts`.
+
+**Risks.** Adding `zzeverywhere` to the seeded vocabulary and lexicon must not shift existing e2e or golden-set expectations; checked by running both. Reason codes reach the API: the new code, with its SEVERE category score, tells a client its benign word is near a universal term of that category (design 5.2, known limitation; accepted, the owner requires the REVIEW). The console refuses `all`, so universal terms come only from `all.csv`.
 
 ## Follow-ups
 
-(Proposed new tasks discovered while working.)
+Proposed, not started:
+
+- **Deduplicate review-queue items per client by normalised text** (security review). A benign near miss resubmitted many times adds one queue item per decision until the Phase 3 similarity stage settles repeats through rule 3. Today that holds for any REVIEW; universal near misses make it slightly easier to trigger on purpose.
+- **Extend T-022's fixed rule-2 score to `LEXICON_FUZZY_BENIGN`.** The near-miss REVIEW carries a SEVERE category score of 0.75, which with `LEXICON_NEAR_MISS` tells a prober that a listed word sits near a universal term (design 5.2, known limitation).
+- **Owner decision, if wanted: near misses on benign words for entries in the language files.** They keep T-022's drop; sending them to REVIEW like universal entries would be a separate product decision (out of scope here).
+- **Curators (H-002): fill `data/lexicon/all.csv`.** If LEX-en-0024 moves there, GS-AF-0012 becomes REVIEW and GS-TR-0010 loses its allow-phrase (H-005 relabelling).

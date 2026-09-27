@@ -41,4 +41,20 @@ class LexiconMatchTest {
         assertThat(match.toSignal().source()).isEqualTo(SignalSource.LEXICON_FUZZY);
         assertThat(match.toSignal().evidence()).isEqualTo(new EvidenceRef("LEX-zz-0001", 0, 9, 2));
     }
+
+    @Test
+    void aNearMissOnABenignWordIsItsOwnFuzzySource() {
+        LexiconMatch match = new LexiconMatch(SyntheticTokens.everywhere(), 0, 12, 0.75, 1, true);
+
+        assertThat(match.toSignal().source()).isEqualTo(SignalSource.LEXICON_FUZZY_BENIGN);
+        assertThat(match.toSignal().evidence()).isEqualTo(new EvidenceRef("LEX-all-0001", 0, 12, 1));
+        assertThat(new LexiconMatch(SyntheticTokens.everywhere(), 0, 12, 0.75, 1).nearBenign())
+                .isFalse();
+    }
+
+    @Test
+    void onlyAFuzzyMatchCanBeNearABenignWord() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new LexiconMatch(SyntheticTokens.everywhere(), 0, 12, 1.0, 0, true));
+    }
 }

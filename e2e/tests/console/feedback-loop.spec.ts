@@ -123,6 +123,23 @@ test.describe("admin console", () => {
     });
   });
 
+  test("the editor cannot add a universal term: those come from data/lexicon/all.csv (T-048)", async ({ page }) => {
+    await login(page, "editor");
+    await page.goto("/admin/lexicon/new");
+    await page.getByLabel("Term").fill("zzconsoleuniversal");
+    await page.getByLabel("Category").selectOption("PROFANITY");
+    await page.getByLabel("Severity").selectOption("HIGH");
+    await page.getByLabel("Languages").fill("all");
+    await page.getByRole("button", { name: "Save as draft" }).click();
+    await expect(page.getByTestId("form-error")).toHaveText(
+      "Terms blocked in every language are added through data/lexicon/all.csv, not the console.",
+    );
+    await expect(page.getByTestId("lexicon-added")).toHaveCount(0);
+    await onProfTestDb(() => {
+      expect(sql(`select count(*) from lexicon_entry where id like 'LEX-all-%' and created_by = 'editor'`)).toBe("0");
+    });
+  });
+
   test("an approver is refused their own draft, and a rejected draft is retired without a version", async ({ page, request }) => {
     const before = await (await screen(request, FIXTURE.benign)).json();
     await login(page, "approver");

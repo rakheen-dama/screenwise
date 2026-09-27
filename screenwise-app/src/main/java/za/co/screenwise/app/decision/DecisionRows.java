@@ -110,10 +110,7 @@ final class DecisionRows {
         String target = row.targetGroup();
         SignalSource source = constant(SignalSource.class, row.source(), where, "decision_signal.source");
         Integer distance = row.evidenceDistance();
-        if (distance != null
-                && (source != SignalSource.LEXICON_FUZZY
-                        || distance < 1
-                        || distance > LexiconLoader.MAX_FUZZY_TOLERANCE)) {
+        if (distance != null && (!source.isFuzzy() || distance < 1 || distance > LexiconLoader.MAX_FUZZY_TOLERANCE)) {
             throw new IllegalStateException(
                     where + ": decision_signal.evidence has a distance that no fuzzy match gives");
         }

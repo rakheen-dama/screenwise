@@ -216,6 +216,55 @@ class PolicyProfileTest {
             assertThat(decide(FULL, model(Severity.SEVERE, 0.7)))
                     .isEqualTo(new PolicyDecision(Verdict.REVIEW, 1.0, List.of(ReasonCode.CATEGORY_THRESHOLD)));
         }
+
+        // T-048: a universal entry's near miss on a benign word.
+        private static Signal nearMiss(Severity severity, double score) {
+            return signal(SignalSource.LEXICON_FUZZY_BENIGN, Category.PROFANITY, severity, score);
+        }
+
+        @Test
+        void aNearMissOnABenignWordReviewsUnderEveryBuiltInProfileWhateverItsScore() {
+            for (PolicyProfile profile : PolicyProfile.builtIn()) {
+                for (Signal nearMiss : List.of(
+                        nearMiss(Severity.SEVERE, 0.75),
+                        nearMiss(Severity.SEVERE, 1.0),
+                        nearMiss(Severity.HIGH, 0.75),
+                        nearMiss(Severity.SEVERE, 0.0))) {
+                    assertThat(profile.decide(new PolicyInput(List.of(nearMiss), FULL)))
+                            .as("%s %s", profile.name(), nearMiss)
+                            .isEqualTo(new PolicyDecision(Verdict.REVIEW, 1.0, List.of(ReasonCode.LEXICON_NEAR_MISS)));
+                }
+            }
+        }
+
+        @Test
+        void aBlockElsewhereStillBlocksAndCarriesOnlyTheBlockingCodes() {
+            assertThat(decide(FULL, nearMiss(Severity.SEVERE, 0.75), SEVERE))
+                    .isEqualTo(new PolicyDecision(Verdict.BLOCK, 1.0, List.of(ReasonCode.LEXICON_SEVERE)));
+            assertThat(decide(FULL, lexicon(Severity.HIGH), nearMiss(Severity.SEVERE, 0.75)))
+                    .isEqualTo(new PolicyDecision(Verdict.BLOCK, 1.0, List.of(ReasonCode.CATEGORY_THRESHOLD)));
+        }
+
+        @Test
+        void otherReviewingRulesAddTheirCodesAfterIt() {
+            assertThat(decide(coverage(3, 1), lexicon(Severity.MEDIUM), nearMiss(Severity.SEVERE, 0.75)))
+                    .isEqualTo(new PolicyDecision(
+                            Verdict.REVIEW,
+                            1.0 / 3,
+                            List.of(
+                                    ReasonCode.LEXICON_NEAR_MISS,
+                                    ReasonCode.CATEGORY_THRESHOLD,
+                                    ReasonCode.UNCERTAIN)));
+        }
+
+        @Test
+        void aHumansPastDecisionOnTheSameTextSettlesIt() {
+            // The review a near miss asks for is a human's; once one has decided the exact text, rule 3 follows it.
+            assertThat(decide(NONE, pastDecision(Severity.NONE), nearMiss(Severity.SEVERE, 0.75)))
+                    .isEqualTo(new PolicyDecision(Verdict.ALLOW, 1.0, List.of(ReasonCode.PAST_DECISION)));
+            assertThat(decide(FULL, pastDecision(Severity.HIGH), nearMiss(Severity.SEVERE, 0.75)))
+                    .isEqualTo(new PolicyDecision(Verdict.BLOCK, 1.0, List.of(ReasonCode.PAST_DECISION)));
+        }
     }
 
     @Nested

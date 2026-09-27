@@ -444,6 +444,134 @@ class LexiconMatcherTest {
         }
     }
 
+    @Nested
+    class Universal {
+
+        private static final LexiconEntry EVERYWHERE = SyntheticTokens.everywhere();
+
+        private static LexiconEntry withSpellings(List<String> variants, List<String> phrases) {
+            LexiconEntry e = SyntheticTokens.everywhere();
+            return new LexiconEntry(
+                    e.id(),
+                    e.term(),
+                    variants,
+                    e.languages(),
+                    e.category(),
+                    e.targetGroup(),
+                    e.severity(),
+                    e.matchMode(),
+                    e.fuzzyTolerance(),
+                    phrases,
+                    e.status(),
+                    e.provenance(),
+                    e.notes());
+        }
+
+        @Test
+        void anExactHitStandsWhenTheVocabularyListsTheTerm() {
+            assertThat(match(List.of(EVERYWHERE), vocabulary(SyntheticTokens.EVERYWHERE), "zzeverywhere club"))
+                    .singleElement()
+                    .satisfies(match -> {
+                        assertThat(match.toSignal().source()).isEqualTo(SignalSource.LEXICON);
+                        assertThat(match.score()).isEqualTo(1.0);
+                    });
+        }
+
+        @Test
+        void aNearMissOnABenignWordIsKeptAndMarked() {
+            VocabularyIndex vocabulary = vocabulary(SyntheticTokens.EVERYWHERE_NEAR_MISS, "club");
+
+            assertThat(match(List.of(EVERYWHERE), vocabulary, "zzeverywhery club"))
+                    .singleElement()
+                    .satisfies(match -> {
+                        assertThat(match.nearBenign()).isTrue();
+                        assertThat(match.toSignal())
+                                .isEqualTo(new Signal(
+                                        SignalSource.LEXICON_FUZZY_BENIGN,
+                                        Category.PROFANITY,
+                                        Severity.SEVERE,
+                                        LexiconMatcher.FUZZY_SCORE,
+                                        new EvidenceRef("LEX-all-0001", 0, 12, 1)));
+                    });
+        }
+
+        @Test
+        void aNearMissInsideABenignWordAsWrittenIsKeptAndMarked() {
+            // Stripping the mark reads "zzeverywhery", one edit away; the vocabulary lists the word as written.
+            VocabularyIndex vocabulary = vocabulary("zzeverywh\u00e9ry");
+
+            assertThat(match(List.of(EVERYWHERE), vocabulary, "zzeverywh\u00e9ry"))
+                    .singleElement()
+                    .extracting(LexiconMatch::nearBenign)
+                    .isEqualTo(true);
+        }
+
+        @Test
+        void aNearMissOnAnUnlistedWordIsAnOrdinaryFuzzyHit() {
+            assertThat(match(List.of(EVERYWHERE), vocabulary("club"), "zzeverywhera club"))
+                    .singleElement()
+                    .satisfies(match -> {
+                        assertThat(match.nearBenign()).isFalse();
+                        assertThat(match.toSignal().source()).isEqualTo(SignalSource.LEXICON_FUZZY);
+                    });
+        }
+
+        @Test
+        void anUnguardedFuzzyHitOutweighsAGuardedOneInTheSameOccurrence() {
+            // The word as written is one edit away and unlisted; its leet reading is one edit away and listed.
+            assertThat(match(List.of(EVERYWHERE), vocabulary("zzeverywhera"), "zzeverywher4"))
+                    .singleElement()
+                    .satisfies(match -> {
+                        assertThat(match.distance()).isEqualTo(1);
+                        assertThat(match.nearBenign()).isFalse();
+                    });
+        }
+
+        @Test
+        void anExactHitOutweighsAGuardedFuzzyOneInTheSameOccurrence() {
+            // The variant is exact and listed; the term is one edit from it.
+            LexiconEntry entry = withSpellings(List.of("zzeverywheres"), List.of());
+
+            assertThat(match(List.of(entry), vocabulary("zzeverywheres"), "zzeverywheres"))
+                    .singleElement()
+                    .satisfies(match -> {
+                        assertThat(match.distance()).isZero();
+                        assertThat(match.nearBenign()).isFalse();
+                        assertThat(match.toSignal().source()).isEqualTo(SignalSource.LEXICON);
+                    });
+        }
+
+        @Test
+        void allowPhrasesNeverCancelIt() {
+            // The loader refuses them; an entry from the database may still carry some.
+            LexiconEntry entry = withSpellings(List.of(), List.of("zzeverywhere lime", "zzeverywhera lime"));
+
+            assertThat(found(match(List.of(entry), "zzeverywhere lime"))).containsExactly("LEX-all-0001@0-12");
+            assertThat(found(match(List.of(entry), "zzeverywhera lime"))).containsExactly("LEX-all-0001@0-12");
+        }
+
+        @Test
+        void entriesOfALanguageFileStillDropANearMissOnABenignWord() {
+            LexiconEntry english = new LexiconEntry(
+                    "LEX-zz-0009",
+                    SyntheticTokens.EVERYWHERE,
+                    List.of(),
+                    List.of("en"),
+                    Category.PROFANITY,
+                    Optional.empty(),
+                    Severity.SEVERE,
+                    MatchMode.WHOLE_WORD,
+                    1,
+                    List.of(),
+                    EntryStatus.ACTIVE,
+                    "synthetic fixture",
+                    "");
+
+            assertThat(match(List.of(english), vocabulary(SyntheticTokens.EVERYWHERE_NEAR_MISS), "zzeverywhery"))
+                    .isEmpty();
+        }
+    }
+
     @Test
     void aMatchBecomesALexiconSignalWithItsSpanButNotItsText() {
         LexiconMatch match = match(SyntheticTokens.slur(), "the zzs1ur club").getFirst();

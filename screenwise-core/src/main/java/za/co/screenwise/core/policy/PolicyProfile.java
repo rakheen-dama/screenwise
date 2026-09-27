@@ -29,11 +29,16 @@ import za.co.screenwise.core.taxonomy.Severity;
  *   <li>A restricted-name signal blocks ({@link ReasonCode#RESTRICTED_NAME}), unless the request
  *       claims verified ownership of that entry and {@link #verifiedOwners()} permits the claim; a
  *       skipped hit is recorded in {@link PolicyDecision#claimedRestrictedNames()}.
- *   <li>A SEVERE lexicon signal, exact or fuzzy, blocks ({@link ReasonCode#LEXICON_SEVERE}).
+ *   <li>A SEVERE lexicon signal, exact or fuzzy, blocks ({@link ReasonCode#LEXICON_SEVERE}). A
+ *       universal entry's near miss on a benign word ({@link
+ *       za.co.screenwise.core.engine.SignalSource#LEXICON_FUZZY_BENIGN}) never blocks and never
+ *       reaches rule 4: unless another rule blocks, the verdict is REVIEW ({@link
+ *       ReasonCode#LEXICON_NEAR_MISS}). Unlike the rest of rule 2 this review yields to rule 3: it asks
+ *       for a human's judgement, and a human's past decision on the exact text is one.
  *   <li>An exact match to a past human decision ({@link
  *       za.co.screenwise.core.engine.SignalSource#PAST_DECISION}) follows that decision ({@link
  *       ReasonCode#PAST_DECISION}): severity NONE allows, anything else blocks. It outranks rules 4
- *       and 5, not rules 1 and 2; when two exact matches disagree, the block wins.
+ *       and 5, not rules 1 and 2 apart from rule 2's near-miss review; when two exact matches disagree, the block wins.
  *   <li>Every other signal's score is held against the profile's {@link Thresholds} for its category
  *       and severity ({@link ReasonCode#CATEGORY_THRESHOLD}). The combined score per category and
  *       severity is the maximum over its signals, which crosses a threshold exactly when one signal
@@ -167,6 +172,7 @@ public record PolicyProfile(
     public PolicyDecision decide(PolicyInput input) {
         boolean restricted = false;
         boolean severe = false;
+        boolean nearMiss = false;
         boolean pastAllow = false;
         boolean pastBlock = false;
         boolean thresholdBlock = false;
@@ -205,6 +211,10 @@ public record PolicyProfile(
                     }
                     severe = true;
                     ruleBlockScore = Math.max(ruleBlockScore, score);
+                    yield true;
+                }
+                case LEXICON_FUZZY_BENIGN -> {
+                    nearMiss = true;
                     yield true;
                 }
                 case PAST_DECISION -> {
@@ -261,6 +271,9 @@ public record PolicyProfile(
         }
         if (followsPastAllow) {
             return new PolicyDecision(Verdict.ALLOW, pastAllowScore, List.of(ReasonCode.PAST_DECISION), claimed);
+        }
+        if (nearMiss) {
+            codes.add(ReasonCode.LEXICON_NEAR_MISS);
         }
         if (thresholdReview) {
             codes.add(ReasonCode.CATEGORY_THRESHOLD);

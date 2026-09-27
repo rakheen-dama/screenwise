@@ -79,6 +79,9 @@ public final class LexiconMatcher {
      * <p>Spellings of entries with a fuzzy tolerance are also indexed for bounded edit-distance
      * matching, under the loader's severity and length rule whatever the entries' source. {@code
      * vocabulary} guards those fuzzy hits: a benign word is not a near miss.
+     *
+     * <p>{@linkplain LexiconEntry#isUniversal() Universal} entries index no allow-phrases, so none
+     * cancels them, whatever their source.
      */
     public static LexiconMatcher build(List<LexiconEntry> entries, Normaliser normaliser, VocabularyIndex vocabulary) {
         // Build-time structures may box; matching never touches them.
@@ -99,7 +102,7 @@ public final class LexiconMatcher {
                 owners.add(index);
                 phrases.add(false);
             }
-            for (String phrase : entry.allowPhrases()) {
+            for (String phrase : entry.isUniversal() ? List.<String>of() : entry.allowPhrases()) {
                 int[] primary = Patterns.of(phrase, normaliser);
                 int[] flat = Patterns.flat(phrase, normaliser);
                 patterns.add(primary);
@@ -135,8 +138,10 @@ public final class LexiconMatcher {
      * <p>An entry with a fuzzy tolerance also hits where a word of a candidate is 1 to that many
      * edits from a spelling. A fuzzy hit is dropped when the vocabulary lists its aligned text, the
      * word holding it, or a word or token of the primary candidate whose original span contains it;
-     * a hit straddling several benign words of the flat candidate stays. An occurrence with any exact
-     * hit is exact; one found only fuzzily scores {@link #FUZZY_SCORE} and carries the fewest edits.
+     * a hit straddling several benign words of the flat candidate stays. A universal entry's hit is
+     * kept instead and marked {@linkplain LexiconMatch#nearBenign() near-benign}. An occurrence with
+     * any exact hit is exact; one found only fuzzily scores {@link #FUZZY_SCORE} and carries the
+     * fewest edits, and is near-benign only when every hit in it is.
      *
      * <p>Match modes bind on the candidate: {@code WHOLE_WORD} is a whole word, {@code PREFIX} starts
      * a word, {@code STEM} and {@code ANYWHERE} may sit inside one. The flat candidate ({@link
@@ -160,24 +165,33 @@ public final class LexiconMatcher {
             automaton.search(candidate, (pattern, start, end) -> {
                 int entry = entryOfPattern[pattern];
                 if (binds(entries[entry].matchMode(), flat, candidate, start, end)) {
-                    Hit hit = new Hit(entry, candidate.originalStart(start), candidate.originalEnd(end - 1), score, 0);
+                    Hit hit = new Hit(
+                            entry, candidate.originalStart(start), candidate.originalEnd(end - 1), score, 0, false);
                     (isPhrase[pattern] ? phrases : hits).add(hit);
                 }
             });
         }
         fuzzy.search(candidates, (candidate, entry, start, end, distance, wordStart, wordEnd) -> {
             // kinds() allocates, so the guard runs only on the rare fuzzy hit.
-            if (vocabulary.kinds(candidate, start, end).isEmpty()
-                    && vocabulary.kinds(candidate, wordStart, wordEnd).isEmpty()) {
+            boolean benign = !vocabulary.kinds(candidate, start, end).isEmpty()
+                    || !vocabulary.kinds(candidate, wordStart, wordEnd).isEmpty();
+            if (!benign || entries[entry].isUniversal()) {
                 fuzzyHits.add(new Hit(
-                        entry, candidate.originalStart(start), candidate.originalEnd(end - 1), FUZZY_SCORE, distance));
+                        entry,
+                        candidate.originalStart(start),
+                        candidate.originalEnd(end - 1),
+                        FUZZY_SCORE,
+                        distance,
+                        benign));
             }
         });
         if (!fuzzyHits.isEmpty()) {
-            List<int[]> benign = benignSpans(candidates.getFirst());
+            List<int[]> benignSpans = benignSpans(candidates.getFirst());
             for (Hit hit : fuzzyHits) {
-                if (!inside(hit, benign)) {
+                if (hit.nearBenign() || !inside(hit, benignSpans)) {
                     hits.add(hit);
+                } else if (entries[hit.entry()].isUniversal()) {
+                    hits.add(hit.markedNearBenign());
                 }
             }
         }
@@ -238,7 +252,8 @@ public final class LexiconMatcher {
                         current.start(),
                         Math.max(current.end(), hit.end()),
                         Math.max(current.score(), hit.score()),
-                        Math.min(current.distance(), hit.distance()));
+                        Math.min(current.distance(), hit.distance()),
+                        current.nearBenign() && hit.nearBenign());
             } else {
                 if (current != null) {
                     matches.add(toMatch(current));
@@ -263,12 +278,19 @@ public final class LexiconMatcher {
     }
 
     private LexiconMatch toMatch(Hit hit) {
-        return new LexiconMatch(entries[hit.entry()], hit.start(), hit.end(), hit.score(), hit.distance());
+        return new LexiconMatch(
+                entries[hit.entry()], hit.start(), hit.end(), hit.score(), hit.distance(), hit.nearBenign());
     }
 
     /**
      * One hit of a term or phrase in original code points, before phrases and overlaps are resolved;
-     * {@code distance} is 0 for an exact hit.
+     * {@code distance} is 0 for an exact hit, and {@code nearBenign} marks a universal entry's fuzzy
+     * hit on a benign word.
      */
-    private record Hit(int entry, int start, int end, double score, int distance) {}
+    private record Hit(int entry, int start, int end, double score, int distance, boolean nearBenign) {
+
+        Hit markedNearBenign() {
+            return new Hit(entry, start, end, score, distance, true);
+        }
+    }
 }

@@ -63,6 +63,9 @@ class LexiconEditorTest {
         assertThat(store.added.getFirst().targetGroup()).contains(TargetGroup.RACE);
     }
 
+    private static final String UNIVERSAL_REFUSED =
+            "Terms blocked in every language are added through data/lexicon/all.csv, not the console.";
+
     static Stream<Arguments> invalid() {
         return Stream.of(
                 Arguments.of(form(null, "en", "PROFANITY", null, "HIGH"), "Term is required."),
@@ -86,6 +89,10 @@ class LexiconEditorTest {
                 Arguments.of(
                         form("zzbad", "en-za", "PROFANITY", null, "HIGH"),
                         "Languages must be codes such as en, zu, nso or en-ZA."),
+                Arguments.of(form("zzbad", "all", "PROFANITY", null, "HIGH"), UNIVERSAL_REFUSED),
+                Arguments.of(form("zzbad", "en all", "PROFANITY", null, "HIGH"), UNIVERSAL_REFUSED),
+                Arguments.of(form("zzbad", "all|en", "PROFANITY", null, "HIGH"), UNIVERSAL_REFUSED),
+                Arguments.of(form("zzbad", "all-ZA", "PROFANITY", null, "HIGH"), UNIVERSAL_REFUSED),
                 Arguments.of(form("zzbad", "en", null, null, "HIGH"), "Category is required."),
                 Arguments.of(form("zzbad", "en", "zzbadword", null, "HIGH"), "Category is not a known value."),
                 Arguments.of(form("zzbad", "en", "PROFANITY", null, ""), "Severity is required."),

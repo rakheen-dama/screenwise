@@ -75,6 +75,36 @@ test.describe("POST /v1/screen", () => {
     expect((await screenText("zzbadword limerick")).verdict).toBe("BLOCK");
   });
 
+  test("the seeded universal term is blocked though the seeded vocabulary lists it (T-048)", async ({ screenText }) => {
+    // LEX-all-0001 is seeded universal and SEVERE, and the seeded vocabulary lists its term.
+    const r = await screenText("zzeverywhere club");
+    expect(r.verdict).toBe("BLOCK");
+    expect(r.reasonCodes).toEqual(["LEXICON_SEVERE"]);
+  });
+
+  test("a seeded benign word one edit from the universal term is REVIEW, stored as a near miss (T-048)", async ({
+    screenText,
+  }) => {
+    // The seeded vocabulary lists "zzeverywhery", one substitution from LEX-all-0001 (fuzzy tolerance 1).
+    const r = await screenText("zzeverywhery club");
+    expect(r.verdict).toBe("REVIEW");
+    expect(r.reasonCodes).toEqual(["LEXICON_NEAR_MISS"]);
+    const id = uuid(r.decisionId);
+    await onProfTestDb(async () => {
+      await expect.poll(() => sql(`select count(*) from decision where id = '${id}'`)).toBe("1");
+      expect(
+        sql(
+          `select (evidence ->> 'start') || '-' || (evidence ->> 'end') || ':' || (evidence ->> 'distance')
+           from decision_signal where decision_id = '${id}' and source = 'LEXICON_FUZZY_BENIGN'`,
+        ),
+      ).toBe("0-12:1");
+    });
+    // The same near miss on a word the vocabulary does not list blocks, as for any SEVERE entry.
+    const unlisted = await screenText("zzeverywhera club");
+    expect(unlisted.verdict).toBe("BLOCK");
+    expect(unlisted.reasonCodes).toEqual(["LEXICON_SEVERE"]);
+  });
+
   test("restricted name with qualifier is blocked deterministically", async ({ screenText }) => {
     const r = await screenText(FIXTURE.restricted);
     expect(r.verdict).toBe("BLOCK");
@@ -166,7 +196,8 @@ test.describe("POST /v1/screen", () => {
   test("coverage reads joined tokens and clitics, and unlisted emoji neither help nor hurt (T-024)", async ({
     screenText,
   }) => {
-    // The seeded vocabulary (data/examples) lists riverbank, runners, club, stokvel and society, and no emoji.
+    // The seeded vocabulary (data/examples) lists riverbank, runners, club, stokvel and society (and two synthetic
+    // tokens for T-048), and no emoji.
     // A hyphenated token is known through its parts; an apostrophe at its edge does not join.
     expect((await screenText("Riverbank-Runners' Club")).verdict).toBe("ALLOW");
     // A one-letter clitic is skipped: counted on its own, "s" would halve the coverage.

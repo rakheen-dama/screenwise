@@ -28,8 +28,8 @@ Every field is required and unknown fields are refused, so a typo fails the load
 **Rules evaluated in order**
 
 1. A restricted-name hit blocks, unless the client passed a verified-owner claim for that entry and the profile's allow-list permits it. A skipped hit stays in the evidence, with the skip recorded.
-2. A SEVERE lexicon hit blocks, including fuzzy hits.
-3. An exact match to a past human decision follows that decision. The similarity stage reports an exact match as its own signal source, `PAST_DECISION`, carrying the category and severity the reviewer assigned; severity NONE means they allowed the text. It outranks rules 4 and 5 but not rules 1 and 2; when two exact matches disagree, the block wins. A past ALLOW that rule 1 or 2 then overrides still keeps rule 4 out of the decision: the block carries only the code of the rule that made it. Near matches are ordinary `SIMILARITY` signals for rule 4.
+2. A SEVERE lexicon hit blocks, including fuzzy hits. A universal entry's near miss on a benign word (`LEXICON_FUZZY_BENIGN`, section 5.2) never blocks and never reaches rule 4, whatever its severity and score: unless another rule blocks, the text goes to REVIEW. Tier 1 never allows it on its own (the owner: never ALLOW, never BLOCK), but the review it asks for may: unlike the rest of rule 2 it yields to rule 3, since a human's past decision on the exact text is that review, and deep review may settle it as it settles any REVIEW.
+3. An exact match to a past human decision follows that decision. The similarity stage reports an exact match as its own signal source, `PAST_DECISION`, carrying the category and severity the reviewer assigned; severity NONE means they allowed the text. It outranks rules 4 and 5 but not rules 1 and 2, apart from rule 2's near-miss review; when two exact matches disagree, the block wins. A past ALLOW that rule 1 or 2 then overrides still keeps rule 4 out of the decision: the block carries only the code of the rule that made it. Near matches are ordinary `SIMILARITY` signals for rule 4.
 4. Per-category thresholds apply to the combined score from lexicon, model and similarity signals, at the signal's severity. Until T-026 defines the combination, the combined score per category and severity is the maximum over its signals, which crosses a threshold exactly when some signal does. A signal in the RESTRICTED_NAME category from any source but the restricted-name list is ignored.
 5. An uncertainty rule sends the input to REVIEW when benign coverage is below the profile's minimum and no model is confident, even if no category scored high. A model is confident when its certainty, `max(score, 1 - score)`, reaches the profile's model-confidence threshold: a model sure the text is clean counts as much as one sure it is not.
 
@@ -43,6 +43,7 @@ Each rule that shapes a verdict adds its reason code to the response, listed onc
 | --- | --- |
 | 1 | RESTRICTED_NAME |
 | 2 | LEXICON_SEVERE |
+| 2 | LEXICON_NEAR_MISS (REVIEW only) |
 | 3 | PAST_DECISION |
 | 4 | CATEGORY_THRESHOLD |
 | 5 | UNCERTAIN |

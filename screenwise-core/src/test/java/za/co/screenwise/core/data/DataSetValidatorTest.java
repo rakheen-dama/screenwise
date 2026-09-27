@@ -231,4 +231,94 @@ class DataSetValidatorTest {
 
         assertThat(validator.problems()).isEmpty();
     }
+
+    // --- universal entries (T-048)
+
+    private static final CsvFixture UNIVERSAL =
+            LexiconLoaderTest.UNIVERSAL.with("term", "zzeverywhere").with("variants", "zzeverywear");
+
+    @Test
+    void aSpellingActiveInAllCsvAndInALanguageFileIsRefusedNamingBothIds() throws Exception {
+        DataSetValidator validator = new DataSetValidator();
+
+        // The language file first, as a sorted walk of data/ reads it, so the check waits for every file.
+        String languageFile =
+                LexiconLoaderTest.VALID.with("variants", "zzeverywhere").text()
+                        + LexiconLoaderTest.VALID
+                                .with("id", "LEX-zz-0002")
+                                .with("term", "zzeverywear")
+                                .with("variants", "")
+                                .with("allow_phrases", "")
+                                .row()
+                        + "\n";
+        validator.check("lexicon/en.csv", new StringReader(languageFile));
+        validator.check("lexicon/all.csv", UNIVERSAL.reader());
+
+        assertThat(validator.problems())
+                .extracting(DataProblem::toString)
+                .containsExactly(
+                        "lexicon/en.csv:2: [LEX-zz-0001] a spelling is also ACTIVE in universal entry LEX-all-0001;"
+                                + " keep it in all.csv or in one language file, not both",
+                        "lexicon/en.csv:3: [LEX-zz-0002] a spelling is also ACTIVE in universal entry LEX-all-0001;"
+                                + " keep it in all.csv or in one language file, not both");
+    }
+
+    @Test
+    void aSpellingThatIsNotActiveOnBothSidesIsNotAClash() throws Exception {
+        for (String status : new String[] {"DRAFT", "RETIRED"}) {
+            DataSetValidator languageSide = new DataSetValidator();
+            languageSide.check("lexicon/all.csv", UNIVERSAL.reader());
+            languageSide.check(
+                    "lexicon/en.csv",
+                    LexiconLoaderTest.VALID
+                            .with("variants", "zzeverywhere")
+                            .with("status", status)
+                            .reader());
+            DataSetValidator universalSide = new DataSetValidator();
+            universalSide.check(
+                    "lexicon/all.csv", UNIVERSAL.with("status", status).reader());
+            universalSide.check(
+                    "lexicon/en.csv",
+                    LexiconLoaderTest.VALID.with("variants", "zzeverywhere").reader());
+
+            assertThat(languageSide.problems()).as(status).isEmpty();
+            assertThat(universalSide.problems()).as(status).isEmpty();
+        }
+    }
+
+    @Test
+    void languageFilesMayShareASpelling() throws Exception {
+        DataSetValidator validator = new DataSetValidator();
+
+        validator.check("lexicon/en.csv", LexiconLoaderTest.VALID.reader());
+        validator.check(
+                "lexicon/af.csv",
+                LexiconLoaderTest.VALID.with("id", "LEX-af-0001").reader());
+
+        assertThat(validator.problems()).isEmpty();
+    }
+
+    @Test
+    void aVocabularyTokenThatIsAUniversalSpellingIsAnExpectedFinding() throws Exception {
+        DataSetValidator validator = new DataSetValidator();
+
+        validator.check("benign-vocab/words.txt", new StringReader(VOCAB + "zzeverywhere\nzzeverywear\n"));
+        validator.check("lexicon/all.csv", UNIVERSAL.reader());
+
+        assertThat(validator.problems()).isEmpty();
+        assertThat(validator.findings())
+                .containsExactly(
+                        new DataProblem(
+                                "benign-vocab/words.txt",
+                                6,
+                                Optional.of("LEX-all-0001"),
+                                "token is also the term of this universal lexicon entry;"
+                                        + " expected, the term is blocked in every language"),
+                        new DataProblem(
+                                "benign-vocab/words.txt",
+                                7,
+                                Optional.of("LEX-all-0001"),
+                                "token is also a variant of this universal lexicon entry;"
+                                        + " expected, the term is blocked in every language"));
+    }
 }

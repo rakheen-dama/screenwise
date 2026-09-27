@@ -73,7 +73,7 @@ test.describe("data import command", () => {
     const seedAgain = runImport("/seed", `--revision=${REVISION}`);
     expect(seedAgain).toContain("nothing changed");
     expect(seedAgain).toContain("restricted names: 2 (0 new, 0 changed, 2 unchanged)");
-    expect(seedAgain).toContain("vocabulary tokens: 5 (0 new, 0 changed, 5 unchanged)");
+    expect(seedAgain).toContain("vocabulary tokens: 7 (0 new, 0 changed, 7 unchanged)");
     expect(sql(`select max(version) from lexicon_version`)).toBe(String(version));
   });
 });
