@@ -148,7 +148,8 @@ public final class Words {
         return codePoint >= REGIONAL_INDICATOR_A && codePoint <= REGIONAL_INDICATOR_Z;
     }
 
-    static boolean isWordCodePoint(int codePoint) {
+    /** True for the code points words are made of: letters, digits and combining marks. */
+    public static boolean isWordCodePoint(int codePoint) {
         return Character.isLetterOrDigit(codePoint) || isMark(codePoint);
     }
 

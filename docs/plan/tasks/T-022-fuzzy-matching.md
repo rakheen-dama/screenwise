@@ -57,7 +57,7 @@ So two tries: *anchored* (every fuzzy spelling; the DP starts at the word start 
 
 **Why 0.75:** below `DERIVED_SCORE` (0.9) as the order requires, and between the built-in HIGH review (0.5) and block (0.8) thresholds, so a fuzzy HIGH hit goes to REVIEW while a fuzzy SEVERE hit blocks by rule 2. A placeholder for H-005, like 0.9.
 
-**Benign vocabulary guard.** A fuzzy hit is dropped when the word holding it, in the candidate where it was found, is listed in the vocabulary (`VocabularyIndex.kinds(candidate, start, end)` non-empty; public API only). Exact hits are unaffected (the lexicon wins, section 5.3). `LexiconMatcher.build` takes the `VocabularyIndex`; `SnapshotBuilder` builds the index first. `match` then depends on `vocab`; `vocab` does not depend on `match`, so no cycle.
+**Benign vocabulary guard** (superseded by item 5 below). A fuzzy hit is dropped when the word holding it, in the candidate where it was found, is listed in the vocabulary (`VocabularyIndex.kinds(candidate, start, end)` non-empty; public API only). Exact hits are unaffected (the lexicon wins, section 5.3). `LexiconMatcher.build` takes the `VocabularyIndex`; `SnapshotBuilder` builds the index first. `match` then depends on `vocab`; `vocab` does not depend on `match`, so no cycle.
 
 **Evidence.** `EvidenceRef` gains an `OptionalInt distance` component (the record exception of the coding standard) with the existing constructors keeping it empty. `decision_signal.evidence` is jsonb built with `jsonb_strip_nulls`, so the app writes and reads a `distance` key with no migration; existing rows are unchanged.
 

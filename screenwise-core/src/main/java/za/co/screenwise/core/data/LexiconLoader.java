@@ -8,6 +8,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
+import za.co.screenwise.core.normalise.Words;
 import za.co.screenwise.core.taxonomy.Category;
 import za.co.screenwise.core.taxonomy.Severity;
 import za.co.screenwise.core.taxonomy.TargetGroup;
@@ -229,16 +230,9 @@ public final class LexiconLoader {
         }
     }
 
-    /** Letters, digits and marks only: what the matchers' word boundaries keep together. */
+    /** Word code points only, by the matchers' own rule, so the loader and the matchers cannot disagree. */
     private static boolean isOneWord(String spelling) {
-        return spelling.codePoints()
-                .allMatch(codePoint -> Character.isLetterOrDigit(codePoint)
-                        || switch (Character.getType(codePoint)) {
-                            case Character.NON_SPACING_MARK,
-                                    Character.COMBINING_SPACING_MARK,
-                                    Character.ENCLOSING_MARK -> true;
-                            default -> false;
-                        });
+        return !spelling.isEmpty() && spelling.codePoints().allMatch(Words::isWordCodePoint);
     }
 
     private static void checkAllowPhrases(RowFields f, String term, List<String> variants, List<String> phrases) {

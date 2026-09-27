@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import za.co.screenwise.core.data.LexiconEntry;
 import za.co.screenwise.core.data.LexiconLoader;
 import za.co.screenwise.core.normalise.NormalisedText;
@@ -46,6 +47,8 @@ final class FuzzyIndex {
          *
          * @param candidate the candidate it was found in
          * @param entry the entry's position in the list the index was built from
+         * @param start first code point of the aligned text
+         * @param end code point just past the aligned text
          * @param distance edits from the spelling, 1 up to the entry's tolerance
          * @param wordStart start of the word holding the hit
          * @param wordEnd end of the word holding the hit
@@ -165,11 +168,7 @@ final class FuzzyIndex {
         if (wordTries.length == 0 && flatTries.length == 0) {
             return;
         }
-        int width = 0;
-        for (NormalisedText candidate : candidates) {
-            width = Math.max(width, candidate.length());
-        }
-        Scratch scratch = new Scratch(maxDepth, width);
+        Scratch scratch = new Scratch(maxDepth);
         Map<String, int[]> searched = new HashMap<>();
         for (NormalisedText candidate : candidates) {
             boolean flat = candidate.derivedBy(Step.FLAT);
@@ -223,15 +222,20 @@ final class FuzzyIndex {
      * Scratch space for one search. For the loaded word: its code points, and for each distinct code
      * point a mask with bit {@code j} set where column {@code j} holds it. For the walk: the bit rows
      * (row {@code i}, distance {@code d} at offset {@code d * words}), the path's code points and
-     * masks, and a plain table with alignment starts for floating hits. Then the hits found.
+     * masks, and a plain table with alignment starts for floating hits. Then the hits found. Every
+     * array grows to the widest word loaded, never to the widest candidate, and the plain table only
+     * once a floating spelling hits, so a long input that matches nothing allocates little.
      */
     private static final class Scratch {
-        final int[] word;
+        private static final int[][] NO_TABLE = new int[0][];
+
+        int[] word = new int[16];
         int width;
         int words;
         long lastWord;
-        final int[] keys;
-        final long[] masks;
+        private int[] keys = new int[16];
+        private int[] maskOfColumn = new int[16];
+        private long[] masks = new long[16];
         int distinct;
         /** Mask index of each ASCII code point in the loaded word, -1 when absent; the common case skips a scan. */
         private final int[] ascii = new int[128];
@@ -239,21 +243,15 @@ final class FuzzyIndex {
         final long[][] bits;
         final int[] path;
         final int[] pathMask;
-        final int[][] distance;
-        final int[][] start;
+        int[][] distance = NO_TABLE;
+        int[][] start = NO_TABLE;
         private int[] found = new int[FIELDS * 4];
         private int size;
 
-        Scratch(int maxDepth, int maxWidth) {
-            int maxWords = wordsFor(maxWidth);
-            word = new int[maxWidth];
-            keys = new int[maxWidth];
-            masks = new long[maxWidth * maxWords];
-            bits = new long[maxDepth + 1][(MAX_TOLERANCE + 1) * maxWords];
+        Scratch(int maxDepth) {
+            bits = new long[maxDepth + 1][MAX_TOLERANCE + 1];
             path = new int[maxDepth + 1];
             pathMask = new int[maxDepth + 1];
-            distance = new int[maxDepth + 1][maxWidth + 1];
-            start = new int[maxDepth + 1][maxWidth + 1];
             Arrays.fill(ascii, -1);
         }
 
@@ -273,10 +271,14 @@ final class FuzzyIndex {
                 }
             }
             distinct = 0;
-            Arrays.fill(masks, 0, width * words, 0L);
-            for (int j = 1; j <= width; j++) {
-                int codePoint = text.codePointAt(from + j - 1);
-                word[j - 1] = codePoint;
+            if (word.length < width) {
+                word = new int[width];
+                keys = new int[width];
+                maskOfColumn = new int[width];
+            }
+            for (int j = 0; j < width; j++) {
+                int codePoint = text.codePointAt(from + j);
+                word[j] = codePoint;
                 int mask = maskOf(codePoint);
                 if (mask < 0) {
                     mask = distinct++;
@@ -285,9 +287,30 @@ final class FuzzyIndex {
                         ascii[codePoint] = mask;
                     }
                 }
-                masks[mask * words + (j >>> 6)] |= 1L << (j & 63);
+                maskOfColumn[j] = mask;
+            }
+            if (masks.length < distinct * words) {
+                masks = new long[distinct * words];
+            }
+            Arrays.fill(masks, 0, distinct * words, 0L);
+            for (int j = 1; j <= width; j++) {
+                masks[maskOfColumn[j - 1] * words + (j >>> 6)] |= 1L << (j & 63);
+            }
+            int row = (MAX_TOLERANCE + 1) * words;
+            if (bits[0].length < row) {
+                for (int i = 0; i < bits.length; i++) {
+                    bits[i] = new long[row];
+                }
             }
             size = 0;
+        }
+
+        /** Makes the plain table wide enough for the loaded word. */
+        void plainTable() {
+            if (distance.length == 0 || distance[0].length < width + 1) {
+                distance = new int[path.length][width + 1];
+                start = new int[path.length][width + 1];
+            }
         }
 
         /** The index of the mask of {@code codePoint}, or -1 when the word does not hold it. */
@@ -347,6 +370,10 @@ final class FuzzyIndex {
 
         private final Terminal[][] terminals;
         final int maxDepth;
+        /** The code points of every spelling: ASCII ones flagged, others sorted for a binary search. */
+        private final boolean[] asciiAlphabet;
+
+        private final int[] otherAlphabet;
 
         private Trie(
                 boolean floating,
@@ -357,7 +384,9 @@ final class FuzzyIndex {
                 int[] shortest,
                 int[] longest,
                 Terminal[][] terminals,
-                int maxDepth) {
+                int maxDepth,
+                boolean[] asciiAlphabet,
+                int[] otherAlphabet) {
             this.floating = floating;
             this.label = label;
             this.childStart = childStart;
@@ -367,6 +396,8 @@ final class FuzzyIndex {
             this.longest = longest;
             this.terminals = terminals;
             this.maxDepth = maxDepth;
+            this.asciiAlphabet = asciiAlphabet;
+            this.otherAlphabet = otherAlphabet;
         }
 
         boolean isEmpty() {
@@ -375,7 +406,7 @@ final class FuzzyIndex {
 
         /** Adds this trie's hits in the loaded word to the scratch. */
         void walk(Scratch s) {
-            if (isEmpty() || !fits(ROOT, s.width)) {
+            if (isEmpty() || !fits(ROOT, s.width) || !enoughLetters(s)) {
                 return;
             }
             // Row 0 is the empty spelling: free anywhere when floating, j edits at column j when anchored.
@@ -412,6 +443,26 @@ final class FuzzyIndex {
                 }
                 descend(child, i, s);
             }
+        }
+
+        /**
+         * An alignment within {@code t} edits of {@code m} code points matches at least {@code m - t}
+         * of them (a swapped pair matches both), each a code point of some spelling; a word holding
+         * fewer such code points than the shortest spelling needs cannot hit.
+         */
+        private boolean enoughLetters(Scratch s) {
+            int needed = shortest[ROOT];
+            int held = 0;
+            for (int j = 0; j < s.width && held < needed; j++) {
+                int codePoint = s.word[j];
+                boolean known = codePoint < asciiAlphabet.length
+                        ? asciiAlphabet[codePoint]
+                        : Arrays.binarySearch(otherAlphabet, codePoint) >= 0;
+                if (known) {
+                    held++;
+                }
+            }
+            return held >= needed;
         }
 
         private boolean fits(int node, int width) {
@@ -579,6 +630,7 @@ final class FuzzyIndex {
          * and reports the best alignment of each group of overlapping ones. Only reached on a hit.
          */
         private static void reportFloating(Terminal terminal, int i, Scratch s) {
+            s.plainTable();
             for (int j = 0; j <= s.width; j++) {
                 s.distance[0][j] = 0;
                 s.start[0][j] = j;
@@ -665,6 +717,8 @@ final class FuzzyIndex {
         // Build-time structures may box; matching never touches them.
         private final List<Map<Integer, Integer>> children = new ArrayList<>();
         private final List<List<Terminal>> terminals = new ArrayList<>();
+        private final boolean[] asciiAlphabet = new boolean[128];
+        private final TreeSet<Integer> otherAlphabet = new TreeSet<>();
 
         TrieBuilder(boolean floating) {
             this.floating = floating;
@@ -680,6 +734,11 @@ final class FuzzyIndex {
         void add(int[] pattern, Terminal terminal) {
             int node = 0;
             for (int codePoint : pattern) {
+                if (codePoint < asciiAlphabet.length) {
+                    asciiAlphabet[codePoint] = true;
+                } else {
+                    otherAlphabet.add(codePoint);
+                }
                 Integer next = children.get(node).get(codePoint);
                 if (next == null) {
                     next = node();
@@ -742,7 +801,18 @@ final class FuzzyIndex {
                 }
                 maxDepth = Math.max(maxDepth, depth[id]);
             }
-            return new Trie(floating, label, childStart, childEnd, reach, shortest, longest, ends, maxDepth);
+            return new Trie(
+                    floating,
+                    label,
+                    childStart,
+                    childEnd,
+                    reach,
+                    shortest,
+                    longest,
+                    ends,
+                    maxDepth,
+                    asciiAlphabet.clone(),
+                    otherAlphabet.stream().mapToInt(Integer::intValue).toArray());
         }
     }
 }

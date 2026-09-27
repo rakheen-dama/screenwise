@@ -255,6 +255,81 @@ class FuzzyIndexTest {
     }
 
     /**
+     * Many spellings in one index, sharing prefixes, in every mode and at both tolerances, over an
+     * alphabet with non-ASCII and supplementary letters: the index finds exactly what one index per
+     * entry finds, in every candidate. This guards what only a shared trie has, the bounds merged over
+     * a subtree and terminals of different kinds on one node.
+     */
+    @Test
+    void aSharedIndexFindsWhatOneIndexPerEntryFinds() {
+        String[] letters = {"a", "b", "z", "\u014b", "\u0253", "\u0283", "\u1e71", "\u00e1", "\ud801\udc28"};
+        String[] prefixes = {"zab", "za\u014b", "\u0253az", "zzz"};
+        MatchMode[] modes = MatchMode.values();
+        Random random = new Random(2022);
+        int found = 0;
+        for (int round = 0; round < 150; round++) {
+            List<LexiconEntry> entries = new ArrayList<>();
+            int count = 5 + random.nextInt(25);
+            for (int e = 0; e < count; e++) {
+                StringBuilder term = new StringBuilder(prefixes[random.nextInt(prefixes.length)]);
+                int length = 6 + random.nextInt(7);
+                while (term.codePointCount(0, term.length()) < length) {
+                    term.append(letters[random.nextInt(letters.length)]);
+                }
+                int tolerance = length >= 10 && random.nextBoolean() ? 2 : 1;
+                entries.add(new LexiconEntry(
+                        "LEX-zz-" + e,
+                        term.toString(),
+                        List.of(),
+                        List.of("en"),
+                        Category.HATE_SPEECH,
+                        Optional.of(TargetGroup.RACE),
+                        Severity.SEVERE,
+                        modes[random.nextInt(modes.length)],
+                        tolerance,
+                        List.of(),
+                        EntryStatus.ACTIVE,
+                        "synthetic fixture",
+                        ""));
+            }
+            StringBuilder input = new StringBuilder();
+            for (int w = 0; w < 3; w++) {
+                String source = entries.get(random.nextInt(count)).term();
+                StringBuilder word = new StringBuilder(source);
+                int at = random.nextInt(word.length());
+                if (!Character.isSurrogate(word.charAt(at))) {
+                    word.setCharAt(at, 'b');
+                }
+                input.append(random.nextBoolean() ? "x" : "").append(word).append(' ');
+            }
+            List<NormalisedText> candidates =
+                    NORMALISER.normalise(input.toString().strip());
+
+            List<String> shared = new ArrayList<>();
+            FuzzyIndex.build(entries, NORMALISER)
+                    .search(
+                            candidates,
+                            (candidate, entry, start, end, distance, ws, we) -> shared.add(candidates.indexOf(candidate)
+                                    + "#" + entry + "@" + start + "-" + end + ":" + distance));
+            List<String> separate = new ArrayList<>();
+            for (int e = 0; e < count; e++) {
+                int id = e;
+                FuzzyIndex.build(List.of(entries.get(e)), NORMALISER)
+                        .search(
+                                candidates,
+                                (candidate, entry, start, end, distance, ws, we) ->
+                                        separate.add(candidates.indexOf(candidate) + "#" + id + "@" + start + "-" + end
+                                                + ":" + distance));
+            }
+            assertThat(shared).as("round %d", round).containsExactlyInAnyOrderElementsOf(separate);
+            found += shared.size();
+        }
+        assertThat(found)
+                .as("hits over all rounds, so the comparison is not of empty lists")
+                .isGreaterThan(150);
+    }
+
+    /**
      * The trie walk gives the same distance as a plain optimal-string-alignment computation, for
      * random words near random terms over a small alphabet, where edits collide most.
      */

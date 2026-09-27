@@ -107,8 +107,14 @@ final class DecisionRows {
 
     private static Signal signal(SignalRow row, String where) {
         String target = row.targetGroup();
+        SignalSource source = constant(SignalSource.class, row.source(), where, "decision_signal.source");
+        Integer distance = row.evidenceDistance();
+        if (distance != null && (source != SignalSource.LEXICON_FUZZY || distance < 1 || distance > 2)) {
+            throw new IllegalStateException(
+                    where + ": decision_signal.evidence has a distance that no fuzzy match gives");
+        }
         return new Signal(
-                constant(SignalSource.class, row.source(), where, "decision_signal.source"),
+                source,
                 constant(Category.class, row.category(), where, "decision_signal.category"),
                 target == null
                         ? Optional.empty()

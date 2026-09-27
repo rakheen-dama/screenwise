@@ -11,6 +11,8 @@ import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import za.co.screenwise.core.engine.EvidenceRef;
 import za.co.screenwise.core.engine.ReasonCode;
 import za.co.screenwise.core.engine.ScreeningResult;
@@ -169,6 +171,18 @@ class DecisionRowsTest {
         assertThatIllegalStateException()
                 .isThrownBy(() -> DecisionRows.stored(row(id), List.of(signal)))
                 .withMessage("decision " + id + ": decision_signal.evidence has a distance without a span");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"LEXICON_FUZZY, 0", "LEXICON_FUZZY, 3", "LEXICON, 1"})
+    void aStoredDistanceOutOfRangeOrOnAnExactSignalFailsNamingTheDecision(String source, int distance) {
+        UUID id = UUID.randomUUID();
+        var signal = new DecisionRows.SignalRow(
+                source, "HATE_SPEECH", "RACE", "SEVERE", 0.75, "LEX-zz-0002", 0, 14, distance);
+
+        assertThatIllegalStateException()
+                .isThrownBy(() -> DecisionRows.stored(row(id), List.of(signal)))
+                .withMessage("decision " + id + ": decision_signal.evidence has a distance that no fuzzy match gives");
     }
 
     private static DecisionRows.DecisionRow row(UUID id) {

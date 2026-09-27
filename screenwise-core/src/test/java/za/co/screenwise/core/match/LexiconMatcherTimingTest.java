@@ -46,6 +46,13 @@ class LexiconMatcherTimingTest {
 
     private static final double BUILD_BOUND_SECONDS = 30;
 
+    /**
+     * How much slower than the ordinary name a pathological input may be. Measured up to 9 times (the
+     * Arabic expansion against the anywhere lexicon: confusable folding turns several of its letters
+     * into ASCII, so the alphabet filter lets it through); set well above that.
+     */
+    private static final double PATHOLOGICAL_FACTOR = 40;
+
     private static final MatchMode[] MODES = {
         MatchMode.WHOLE_WORD,
         MatchMode.WHOLE_WORD,
@@ -95,16 +102,8 @@ class LexiconMatcherTimingTest {
      */
     @Test
     void twoThousandFuzzyEntriesMatchWithinBudget(TestReporter reporter) {
-        List<LexiconEntry> entries = new ArrayList<>(ENTRIES);
-        for (int i = 0; i < ENTRIES - FUZZY_ENTRIES; i++) {
-            entries.add(entry(i));
-        }
-        for (int i = 0; i < FUZZY_ENTRIES; i++) {
-            entries.add(fuzzyEntry(i));
-        }
         long started = System.nanoTime();
-        LexiconMatcher matcher =
-                LexiconMatcher.build(entries, normaliser, VocabularyIndex.build(List.of(), normaliser));
+        LexiconMatcher matcher = fuzzyMatcher(false);
         double buildSeconds = (System.nanoTime() - started) / 1e9;
 
         String ordinary = "Riverbank Runners Club Soweto Burial Society Stokvel Masakhane Group";
@@ -135,6 +134,80 @@ class LexiconMatcherTimingTest {
                     .as("p99 microseconds to match %s, %d candidates", label, candidates.size())
                     .isLessThan(MATCH_BUDGET_MICROS);
         }
+    }
+
+    /**
+     * The inputs the budget does not promise, bounded instead relative to the ordinary name, as
+     * NormalisationTimingTest bounds its pathological input: wall-clock numbers for them vary
+     * several-fold between machines, and the bound guards against a super-linear regression, not
+     * against machine speed. Two lexicons: the mixed one above, and 2,000 anywhere entries at
+     * tolerance 2, the most the loader allows and the costliest walk. Three inputs: one word of 100
+     * near misses of the anywhere lexicon, and 100 code points that NFKD expands, either into Latin
+     * letters (about 300 in one word, so the floating tries walk a long row) or into Arabic letters
+     * (1,800, which no spelling holds, so the alphabet filter skips them).
+     */
+    @Test
+    void pathologicalInputsStayWithinALinearBound(TestReporter reporter) {
+        String ordinary = "Riverbank Runners Club Soweto Burial Society Stokvel Masakhane Group";
+        StringBuilder word = new StringBuilder();
+        for (int k = 0; word.length() < 100; k++) {
+            String term = ANYWHERE_TERMS.get(k * 37 % FUZZY_ENTRIES);
+            word.append(term, 0, term.length() - 1).append('x');
+        }
+        StringBuilder latin = new StringBuilder();
+        for (int k = 0; k < 100; k++) {
+            latin.appendCodePoint(EXPANDING_LATIN[k % EXPANDING_LATIN.length]);
+        }
+        Map<String, String> inputs = Map.of(
+                "anywhereWord", word.substring(0, 100),
+                "expandingLatin", latin.toString(),
+                "expandingArabic", "\ufdfa".repeat(100));
+        for (boolean anywhere : new boolean[] {false, true}) {
+            LexiconMatcher matcher = fuzzyMatcher(anywhere);
+            String lexicon = anywhere ? "anywhere2" : "mixed";
+            double baseline = mean(timesMicros(matcher, normaliser.normalise(ordinary), 5_000));
+            reporter.publishEntry("lexicon.fuzzy." + lexicon + ".ordinary.meanMicros", String.format("%.1f", baseline));
+            for (Map.Entry<String, String> named : inputs.entrySet()) {
+                List<NormalisedText> candidates = normaliser.normalise(named.getValue());
+                double[] micros = timesMicros(matcher, candidates, 1_000);
+                String label = "lexicon.fuzzy." + lexicon + "." + named.getKey();
+                reporter.publishEntry(label + ".candidates", String.valueOf(candidates.size()));
+                reporter.publishEntry(label + ".meanMicros", String.format("%.1f", mean(micros)));
+                reporter.publishEntry(label + ".p99Micros", String.format("%.1f", p99(micros)));
+                assertThat(mean(micros))
+                        .as("%s relative to the ordinary name (%.1f µs)", label, baseline)
+                        .isLessThan(PATHOLOGICAL_FACTOR * baseline);
+            }
+        }
+    }
+
+    /** 48,000 exact entries and 2,000 fuzzy ones: the mixed lexicon, or anywhere entries at tolerance 2. */
+    private LexiconMatcher fuzzyMatcher(boolean anywhere) {
+        List<LexiconEntry> entries = new ArrayList<>(ENTRIES);
+        for (int i = 0; i < ENTRIES - FUZZY_ENTRIES; i++) {
+            entries.add(entry(i));
+        }
+        for (int i = 0; i < FUZZY_ENTRIES; i++) {
+            entries.add(anywhere ? anywhereEntry(i) : fuzzyEntry(i));
+        }
+        return LexiconMatcher.build(entries, normaliser, VocabularyIndex.build(List.of(), normaliser));
+    }
+
+    private static LexiconEntry anywhereEntry(int i) {
+        return new LexiconEntry(
+                "LEX-zf-" + i,
+                ANYWHERE_TERMS.get(i),
+                List.of(),
+                List.of("zu"),
+                Category.HATE_SPEECH,
+                Optional.of(TargetGroup.RACE),
+                Severity.SEVERE,
+                MatchMode.ANYWHERE,
+                2,
+                List.of(),
+                EntryStatus.ACTIVE,
+                "synthetic fixture",
+                "");
     }
 
     /** One substitution in the middle of fuzzy term {@code i}. */
@@ -176,14 +249,22 @@ class LexiconMatcherTimingTest {
     }
 
     /** Random spellings of 6 to 12 letters, fixed by the seed. */
-    private static final List<String> FUZZY_TERMS = fuzzyTerms();
+    private static final List<String> FUZZY_TERMS = randomTerms(22, 6);
 
-    private static List<String> fuzzyTerms() {
-        Random random = new Random(22);
+    /** Random spellings of 10 to 12 letters, long enough for tolerance 2. */
+    private static final List<String> ANYWHERE_TERMS = randomTerms(23, 10);
+
+    /** Compatibility letters and units NFKD writes as two to four Latin letters: ligatures, units, Roman numerals. */
+    private static final int[] EXPANDING_LATIN = {
+        0xFB00, 0xFB01, 0xFB02, 0xFB03, 0xFB04, 0xFB06, 0x3389, 0x3391, 0x3396, 0x338F, 0x339E, 0x33C8, 0x2177, 0x2176
+    };
+
+    private static List<String> randomTerms(long seed, int shortest) {
+        Random random = new Random(seed);
         List<String> terms = new ArrayList<>(FUZZY_ENTRIES);
         for (int i = 0; i < FUZZY_ENTRIES; i++) {
             StringBuilder letters = new StringBuilder();
-            int length = 6 + random.nextInt(7);
+            int length = shortest + random.nextInt(13 - shortest);
             for (int k = 0; k < length; k++) {
                 letters.append((char) ('a' + random.nextInt(26)));
             }
