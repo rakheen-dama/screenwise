@@ -54,6 +54,7 @@ public final class LexiconMatcher {
     private final LexiconEntry[] entries;
     private final int[] entryOfPattern;
     private final boolean[] isPhrase;
+    private final boolean[] isDerived;
 
     private LexiconMatcher(
             AhoCorasick automaton,
@@ -61,13 +62,15 @@ public final class LexiconMatcher {
             VocabularyIndex vocabulary,
             LexiconEntry[] entries,
             int[] entryOfPattern,
-            boolean[] isPhrase) {
+            boolean[] isPhrase,
+            boolean[] isDerived) {
         this.automaton = automaton;
         this.fuzzy = fuzzy;
         this.vocabulary = vocabulary;
         this.entries = entries;
         this.entryOfPattern = entryOfPattern;
         this.isPhrase = isPhrase;
+        this.isDerived = isDerived;
     }
 
     /**
@@ -89,6 +92,7 @@ public final class LexiconMatcher {
         List<int[]> patterns = new ArrayList<>();
         List<Integer> owners = new ArrayList<>();
         List<Boolean> phrases = new ArrayList<>();
+        List<Boolean> derived = new ArrayList<>();
         for (LexiconEntry entry : entries) {
             if (entry.status() != EntryStatus.ACTIVE) {
                 continue;
@@ -98,26 +102,29 @@ public final class LexiconMatcher {
             List<String> spellings = new ArrayList<>(entry.variants());
             spellings.addFirst(entry.term());
             for (String spelling : spellings) {
-                patterns.add(Patterns.of(spelling, normaliser));
-                owners.add(index);
-                phrases.add(false);
+                List<int[]> readings = Patterns.readings(spelling, normaliser);
+                for (int r = 0; r < readings.size(); r++) {
+                    patterns.add(readings.get(r));
+                    owners.add(index);
+                    phrases.add(false);
+                    derived.add(r > 0);
+                }
             }
             for (String phrase : entry.isUniversal() ? List.<String>of() : entry.allowPhrases()) {
-                int[] primary = Patterns.of(phrase, normaliser);
-                int[] flat = Patterns.flat(phrase, normaliser);
-                patterns.add(primary);
-                owners.add(index);
-                phrases.add(true);
-                if (flat.length > 0 && flat.length != primary.length) {
-                    patterns.add(flat);
+                List<int[]> readings = Patterns.readings(phrase, normaliser);
+                for (int r = 0; r < readings.size(); r++) {
+                    patterns.add(readings.get(r));
                     owners.add(index);
                     phrases.add(true);
+                    derived.add(r > 0);
                 }
             }
         }
         boolean[] isPhrase = new boolean[phrases.size()];
+        boolean[] isDerived = new boolean[derived.size()];
         for (int i = 0; i < isPhrase.length; i++) {
             isPhrase[i] = phrases.get(i);
+            isDerived[i] = derived.get(i);
         }
         return new LexiconMatcher(
                 AhoCorasick.build(patterns),
@@ -125,7 +132,8 @@ public final class LexiconMatcher {
                 vocabulary,
                 active.toArray(LexiconEntry[]::new),
                 owners.stream().mapToInt(Integer::intValue).toArray(),
-                isPhrase);
+                isPhrase,
+                isDerived);
     }
 
     /**
@@ -160,11 +168,14 @@ public final class LexiconMatcher {
         List<Hit> phrases = new ArrayList<>();
         List<Hit> fuzzyHits = new ArrayList<>();
         for (NormalisedText candidate : candidates) {
-            double score = candidate.isPrimary() ? PRIMARY_SCORE : DERIVED_SCORE;
+            boolean primary = candidate.isPrimary();
             boolean flat = candidate.derivedBy(Step.FLAT);
             automaton.search(candidate, (pattern, start, end) -> {
                 int entry = entryOfPattern[pattern];
                 if (binds(entries[entry].matchMode(), flat, candidate, start, end)) {
+                    // Only the input and the spelling agreeing as written is exact; any reading on either side is
+                    // derived.
+                    double score = primary && !isDerived[pattern] ? PRIMARY_SCORE : DERIVED_SCORE;
                     Hit hit = new Hit(
                             entry, candidate.originalStart(start), candidate.originalEnd(end - 1), score, 0, false);
                     (isPhrase[pattern] ? phrases : hits).add(hit);

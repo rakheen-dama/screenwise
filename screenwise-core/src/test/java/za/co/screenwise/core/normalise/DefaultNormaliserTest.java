@@ -39,6 +39,37 @@ class DefaultNormaliserTest {
         assertThat(candidates(input)).as(description).first().isEqualTo(expected);
     }
 
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "Latin marks dropped         | zzrôot ṱ | zzroot t",
+                "mark on an Indic letter kept | कि | कि",
+                "letter without a decomposition kept | ø | ø",
+            })
+    void withoutMarksIsTheDiacriticsStepInCanonicalForm(String description, String input, String expected) {
+        NormalisedText primary = normaliser.normalise(input).getFirst();
+
+        NormalisedText stripped = normaliser.withoutMarks(primary);
+
+        assertThat(stripped.text()).as(description).isEqualTo(expected);
+        assertThat(candidates(input)).as(description).contains(expected);
+    }
+
+    @Test
+    void withoutMarksHandsBackTextThatHasNone() {
+        NormalisedText primary = normaliser.normalise("zzroot").getFirst();
+
+        assertThat(normaliser.withoutMarks(primary)).isSameAs(primary);
+    }
+
+    @Test
+    void withoutMarksDoesNotDependOnTheCap() {
+        NormalisedText primary = new DefaultNormaliser(1).normalise("zzrôot").getFirst();
+
+        assertThat(new DefaultNormaliser(1).withoutMarks(primary).text()).isEqualTo("zzroot");
+    }
+
     @Test
     void caseFoldingIgnoresTheDefaultLocale() {
         Locale saved = Locale.getDefault();

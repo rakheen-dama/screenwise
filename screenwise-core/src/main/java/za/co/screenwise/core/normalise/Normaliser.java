@@ -21,4 +21,14 @@ public interface Normaliser {
      *     its own primary.
      */
     List<NormalisedText> normalise(String text);
+
+    /**
+     * {@code text} with its marks dropped exactly as the diacritics {@linkplain Step step} drops them
+     * from a candidate, put back into canonical form. Matchers ask for it to read a curated spelling
+     * the way input without its marks is read, whatever the cap on candidates.
+     *
+     * @param text a candidate, usually the primary form of a curated spelling
+     * @return {@code text} itself when it has no marks to drop
+     */
+    NormalisedText withoutMarks(NormalisedText text);
 }
