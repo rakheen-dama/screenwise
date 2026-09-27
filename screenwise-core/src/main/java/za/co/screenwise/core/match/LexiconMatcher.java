@@ -52,8 +52,9 @@ public final class LexiconMatcher {
 
     /**
      * Indexes the {@link EntryStatus#ACTIVE} entries; others are left out. Each allow-phrase is
-     * indexed in its primary form and with its separators removed, so that a phrase written with a
-     * hyphen or run together is recognised through the separator candidates.
+     * indexed in its primary form and with its separators removed, so that a phrase run together, or
+     * split by separators the joined candidate removes, is recognised; a phrase of three or more
+     * words joined in only some places is not (design section 5.2).
      */
     public static LexiconMatcher build(List<LexiconEntry> entries, Normaliser normaliser) {
         // Build-time structures may box; matching never touches them.
