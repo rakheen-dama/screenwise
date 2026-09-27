@@ -42,4 +42,39 @@ Note: `sqlWrite` (a write-capable `e2e/tests/fixtures.ts` helper) is created by 
 
 ## Plan
 
+Parser lives in the app: Jackson is test-scope in core, and the app already has Jackson 3, so no new core dependency or ADR.
+
+- **JSON form** (`rules` column; name and version stay columns): `{"thresholds": {CATEGORY: {SEVERITY: {"review": r, "block": b}}}, "uncertainty": {"minimumCoverage": c, "modelConfidence": m}, "verifiedOwners": [ids]}`. Every field is required, unknown fields are rejected, numbers must be JSON numbers.
+- **`app.policy.PolicyProfileJson`** (new feature package): `parse(name, version, json)` walks the Jackson tree by hand, so every failure names the field path (`thresholds.PROFANITY.LOW.review`) and never a value; the core constructors' own checks (ordering, completeness, ranges) are wrapped with the path. It throws `InvalidPolicyProfileException`, and `JdbcSnapshotSource` turns that into `SnapshotLoadException` naming `policy_profile <name> version <n>`.
+- **Migration** `V202609271100__policy_profiles_as_data.sql`:
+  - a CHECK constraint on `status` (mirrors `EntryStatus`, added to `EnumCheckConstraintTest`) and on `version >= 1`
+  - a partial unique index so a name has at most one ACTIVE version
+  - a trigger that rejects UPDATE of `name`, `version` or `rules`, so a version always means one set of rules (only `status` changes)
+  - a statement-level `NOTIFY screenwise_versions` on insert, update and delete
+  - seeds `default`, `strict` and `lenient` at version 1, ACTIVE
+- **Snapshot source**:
+  - `SnapshotData` gains `profiles`.
+  - New `SnapshotVersion(lexicon, policies by name)`: `SnapshotSource.currentVersion()` returns it, and `SnapshotData.version()` derives it.
+  - `load()` reads ACTIVE profiles inside the same repeatable-read transaction.
+- **Reloader**:
+  - `Status` holds a `SnapshotVersion` and keeps `lexiconVersion()` as a derived accessor; any difference, lexicon or policy, triggers a rebuild.
+  - `build` passes `data.profiles()` and refuses a data set without `default` (the profile a request gets when it names none), so a bad activation degrades instead of breaking default requests.
+  - The SKELETON marker goes.
+- **Unit tests**:
+  - `PolicyProfileJsonTest`: every field; path-only messages for syntax, missing, unknown, wrong type, out-of-range and misordered values.
+  - `PolicyProfileSeedTest`: the migration's JSON rows equal `PolicyProfile.builtIn()`.
+  - `SnapshotReloaderTest`: a policy version change reloads; a missing `default` degrades.
+  - `JdbcSnapshotSource` wraps parse failures.
+- **e2e**:
+  - smoke: `/actuator/info` lists the three profiles.
+  - screen: LOW and HIGH terms under default, strict and lenient.
+  - new `policy.spec.ts`: activates `default` v2 (same rules) through `sqlWrite` and polls `versions.policy`; it also checks the rules-immutability trigger.
+- **Docs**:
+  - design 09 and 10 (JSON form, status constraint, one ACTIVE per name)
+  - runbook: how to activate a profile version
+  - screenwise-app `CLAUDE.md` `policy` package line
+- **Risks**:
+  - The e2e specs share one stack: `policy.spec` changes `default`'s version, so the other specs assert `versions.policy` exactly only for strict and lenient.
+  - A parse failure on start-up stops the instance, which is the same as a bad lexicon row today.
+
 ## Follow-ups
