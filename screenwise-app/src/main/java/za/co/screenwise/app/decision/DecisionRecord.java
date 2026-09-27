@@ -2,6 +2,7 @@ package za.co.screenwise.app.decision;
 
 import java.time.Instant;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import za.co.screenwise.core.engine.ScreeningRequest;
 import za.co.screenwise.core.engine.ScreeningResult;
@@ -16,9 +17,16 @@ import za.co.screenwise.core.engine.ScreeningResult;
  * @param request what was screened
  * @param result what the engine decided, with the versions it used
  * @param createdAt when the decision was made
+ * @param clientRef the client's own reference, if it sent one; with one, the id is derived and the
+ *     writer keeps only the first decision with that id (ADR 0011)
  */
 public record DecisionRecord(
-        UUID id, String clientId, ScreeningRequest request, ScreeningResult result, Instant createdAt) {
+        UUID id,
+        String clientId,
+        ScreeningRequest request,
+        ScreeningResult result,
+        Instant createdAt,
+        Optional<String> clientRef) {
 
     public DecisionRecord {
         Objects.requireNonNull(id, "id");
@@ -26,6 +34,13 @@ public record DecisionRecord(
         Objects.requireNonNull(request, "request");
         Objects.requireNonNull(result, "result");
         Objects.requireNonNull(createdAt, "createdAt");
+        Objects.requireNonNull(clientRef, "clientRef");
+    }
+
+    /** A decision without a client reference. */
+    public DecisionRecord(
+            UUID id, String clientId, ScreeningRequest request, ScreeningResult result, Instant createdAt) {
+        this(id, clientId, request, result, createdAt, Optional.empty());
     }
 
     @Override

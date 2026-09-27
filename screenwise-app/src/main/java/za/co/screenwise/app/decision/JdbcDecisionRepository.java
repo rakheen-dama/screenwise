@@ -3,6 +3,8 @@ package za.co.screenwise.app.decision;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,14 +22,26 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 class JdbcDecisionRepository implements DecisionRepository {
 
-    private static final String INSERT_DECISION = """
+    private static final String DECISION_COLUMNS = """
             insert into decision (id, client_id, text_type, policy_profile, original_text, normalised_text,
                                   verdict, confidence, reason_codes, lexicon_version, model_version,
-                                  policy_version, created_at)
-            values (:id, :clientId, :textType, :policyProfile, :originalText, :normalisedText,
-                    :verdict, :confidence, :reasonCodes, :lexiconVersion, :modelVersion,
-                    :policyVersion, :createdAt)
+                                  policy_version, created_at, client_ref)
             """;
+
+    private static final String DECISION_VALUES = """
+            :id, :clientId, :textType, :policyProfile, :originalText, :normalisedText,
+            :verdict, :confidence, :reasonCodes, :lexiconVersion, :modelVersion,
+            :policyVersion, :createdAt, :clientRef""";
+
+    private static final String INSERT_DECISION = DECISION_COLUMNS + "values (" + DECISION_VALUES + ")";
+
+    // A decision with a client reference has a derived id, and a replay derives the same one (ADR 0011):
+    // the first decision stored under an id wins. The advisory lock makes the check and the insert one
+    // step across instances; it is released at commit.
+    private static final String LOCK_ID = "select pg_advisory_xact_lock(:key)";
+
+    private static final String INSERT_DECISION_IF_ABSENT = DECISION_COLUMNS + "select " + DECISION_VALUES
+            + "\nwhere not exists (select 1 from decision where id = :id)";
 
     private static final String INSERT_SIGNAL = """
             insert into decision_signal (decision_id, decision_created_at, client_id, source, category, target_group,
@@ -74,21 +88,56 @@ class JdbcDecisionRepository implements DecisionRepository {
                 .singleRow();
     }
 
+    /**
+     * Inserts the decisions and their signals in one transaction. A decision with a client reference
+     * is skipped, with its signals, when a decision with its id is already stored.
+     */
     @Override
     public void insert(List<DecisionRecord> decisions) {
-        SqlParameterSource[] rows = decisions.stream()
-                .map(decision -> new MapSqlParameterSource(DecisionRows.decision(decision)))
-                .toArray(SqlParameterSource[]::new);
-        SqlParameterSource[] signals = decisions.stream()
-                .flatMap(decision -> DecisionRows.signals(decision).stream())
-                .map(MapSqlParameterSource::new)
-                .toArray(SqlParameterSource[]::new);
+        List<DecisionRecord> plain = new ArrayList<>();
+        List<DecisionRecord> referenced = new ArrayList<>();
+        for (DecisionRecord decision : decisions) {
+            (decision.clientRef().isPresent() ? referenced : plain).add(decision);
+        }
+        // One lock order for every instance, so two batches sharing ids cannot deadlock.
+        referenced.sort(Comparator.comparing(DecisionRecord::id));
         transaction.executeWithoutResult(status -> {
-            batch.batchUpdate(INSERT_DECISION, rows);
+            List<DecisionRecord> inserted = new ArrayList<>(plain);
+            if (!plain.isEmpty()) {
+                batch.batchUpdate(INSERT_DECISION, rows(plain));
+            }
+            for (DecisionRecord decision : referenced) {
+                jdbc.sql(LOCK_ID).param("key", lockKey(decision.id())).query().singleRow();
+            }
+            if (!referenced.isEmpty()) {
+                int[] counts = batch.batchUpdate(INSERT_DECISION_IF_ABSENT, rows(referenced));
+                for (int i = 0; i < counts.length; i++) {
+                    // SUCCESS_NO_INFO counts as inserted: a signal that then has no decision fails
+                    // the batch, and the writer's one-by-one retry finds the row and skips it.
+                    if (counts[i] != 0) {
+                        inserted.add(referenced.get(i));
+                    }
+                }
+            }
+            SqlParameterSource[] signals = inserted.stream()
+                    .flatMap(decision -> DecisionRows.signals(decision).stream())
+                    .map(MapSqlParameterSource::new)
+                    .toArray(SqlParameterSource[]::new);
             if (signals.length > 0) {
                 batch.batchUpdate(INSERT_SIGNAL, signals);
             }
         });
+    }
+
+    private static SqlParameterSource[] rows(List<DecisionRecord> decisions) {
+        return decisions.stream()
+                .map(decision -> new MapSqlParameterSource(DecisionRows.decision(decision)))
+                .toArray(SqlParameterSource[]::new);
+    }
+
+    /** The advisory lock key for an id; two ids sharing a key only wait for each other. */
+    static long lockKey(UUID id) {
+        return id.getMostSignificantBits() ^ id.getLeastSignificantBits();
     }
 
     @Override

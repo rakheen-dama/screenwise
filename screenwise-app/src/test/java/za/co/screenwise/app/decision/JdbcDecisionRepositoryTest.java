@@ -13,22 +13,30 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
+import org.mockito.InOrder;
 import org.mockito.Mockito;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** The SQL itself is proven against Postgres by the prof-test stack (ADR 0007); this proves the tenant scoping. */
+/**
+ * The SQL itself is proven against Postgres by the prof-test stack (ADR 0007); this proves the tenant
+ * scoping and the order of the idempotent insert.
+ */
 class JdbcDecisionRepositoryTest {
 
     private final JdbcClient jdbc = mock(JdbcClient.class);
     private final JdbcClient.StatementSpec statement = mock(JdbcClient.StatementSpec.class);
     private final JdbcClient.MappedQuerySpec<DecisionRows.DecisionRow> decisionQuery = mockQuery();
     private final JdbcClient.MappedQuerySpec<DecisionRows.SignalRow> signalQuery = mockQuery();
+    private final NamedParameterJdbcTemplate batch = mock(NamedParameterJdbcTemplate.class);
     private final JdbcDecisionRepository repository =
-            new JdbcDecisionRepository(jdbc, mock(NamedParameterJdbcTemplate.class), mock(TransactionTemplate.class));
+            new JdbcDecisionRepository(jdbc, batch, new TransactionTemplate(mock(PlatformTransactionManager.class)));
 
     private final UUID id = UUID.randomUUID();
 
@@ -43,6 +51,55 @@ class JdbcDecisionRepositoryTest {
         when(statement.query(DecisionRows.DecisionRow.class)).thenReturn(decisionQuery);
         when(statement.query(ArgumentMatchers.<RowMapper<DecisionRows.SignalRow>>any()))
                 .thenReturn(signalQuery);
+        when(statement.query()).thenReturn(mock(JdbcClient.ResultQuerySpec.class));
+    }
+
+    @Test
+    void referencedDecisionsAreLockedInIdOrderAndOneAlreadyStoredSkipsItsSignals() {
+        DecisionRecord plain = Decisions.blocked("client-a");
+        DecisionRecord low = withRef(new UUID(1, 1));
+        DecisionRecord high = withRef(new UUID(2, 2));
+        when(batch.batchUpdate(contains("where not exists"), any(SqlParameterSource[].class)))
+                .thenReturn(new int[] {1, 0});
+
+        repository.insert(List.of(plain, high, low));
+
+        InOrder locks = Mockito.inOrder(statement);
+        locks.verify(statement).param("key", JdbcDecisionRepository.lockKey(low.id()));
+        locks.verify(statement).param("key", JdbcDecisionRepository.lockKey(high.id()));
+        ArgumentCaptor<SqlParameterSource[]> referenced = ArgumentCaptor.forClass(SqlParameterSource[].class);
+        verify(batch).batchUpdate(contains("where not exists"), referenced.capture());
+        assertThat(referenced.getValue()).extracting(row -> row.getValue("id")).containsExactly(low.id(), high.id());
+        assertThat(referenced.getValue())
+                .extracting(row -> row.getValue("clientRef"))
+                .containsOnly("grp-1");
+        ArgumentCaptor<SqlParameterSource[]> signals = ArgumentCaptor.forClass(SqlParameterSource[].class);
+        verify(batch).batchUpdate(contains("insert into decision_signal"), signals.capture());
+        assertThat(signals.getValue())
+                .extracting(row -> row.getValue("decisionId"))
+                .containsExactlyInAnyOrder(plain.id(), low.id());
+    }
+
+    @Test
+    void decisionsWithoutAReferenceTakeNoLock() {
+        DecisionRecord plain = Decisions.blocked("client-a");
+
+        repository.insert(List.of(plain));
+
+        verify(jdbc, never()).sql(contains("pg_advisory_xact_lock"));
+        verify(batch, never()).batchUpdate(contains("where not exists"), any(SqlParameterSource[].class));
+        verify(batch).batchUpdate(contains("values (:id,"), any(SqlParameterSource[].class));
+    }
+
+    private static DecisionRecord withRef(UUID id) {
+        DecisionRecord decision = Decisions.blocked("client-a");
+        return new DecisionRecord(
+                id,
+                decision.clientId(),
+                decision.request(),
+                decision.result(),
+                decision.createdAt(),
+                Optional.of("grp-1"));
     }
 
     @Test
