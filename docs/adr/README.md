@@ -14,3 +14,4 @@ One decision per file, numbered, never deleted. To change a decision, write a ne
 | [0008](0008-walking-skeleton-first.md) | Build a walking skeleton before thickening any component | accepted |
 | [0009](0009-icu4j-confusable-folding.md) | Confusable folding uses ICU4J skeletons per code point, not a hand-kept table | proposed |
 | [0010](0010-api-authentication-jwt.md) | Client API authentication: locally validated JWTs | accepted |
+| [0011](0011-decision-writer-durability.md) | Decision records: an in-memory queue with back-pressure, derived ids for idempotency | proposed |

@@ -15,6 +15,16 @@ Template:
 
 ---
 
+### [OPEN] Accept ADR 0011: decision durability, back-pressure, idempotency and the result cache (from T-034, 2026-09-27)
+**Context:** T-034 is `human_gate: true`; its gate is accepting [ADR 0011](../adr/0011-decision-writer-durability.md), built as proposed. Decisions are written after the response by an in-memory queue. Failed writes are now retried rather than dropped. Deep review waits until its decision is written, so no orphan rows. A `clientRef` replay gets the same decision id on any instance, derived from a hash, with no database read on the request path.
+**Questions:**
+1. Durability: A) in-memory queue, loses what is queued if the process dies (built); B) local disk spill; C) external queue (Kafka, Redis, SQS).
+2. When the queue is full (the database has been down about 17 minutes at 10 requests a second, far longer at launch volume): A) answer 503 with `Retry-After`, so no answer lacks a record (built); B) answer anyway and drop the record, counted (the skeleton's behaviour; a one-line change).
+3. Result cache: A) keep it (built; the task asked for it); B) remove it until model inference makes the engine expensive (Phase 3). It saves tens of microseconds per repeat today and holds screened text in memory for up to ten minutes. The architect recommended B.
+**Recommendation:** 1A, 2A, 3A as built (3B is a small follow-up if you prefer less screened text in memory).
+**Blocks:** T-034's merge (the gate).
+**Answer:**
+
 ### [ANSWERED] Identity provider, token claims and first client credentials for the API (from T-036, 2026-09-26)
 **Context:** T-036 replaces the static API tokens with OAuth2 client-credentials JWTs validated by the service (Spring Security resource server). It is being built against a test issuer whose key only the `e2e` profile knows, with every name configurable, so the answers below are configuration, not code. The task is `human_gate: true`, and this answer is part of the gate.
 **Options:**
