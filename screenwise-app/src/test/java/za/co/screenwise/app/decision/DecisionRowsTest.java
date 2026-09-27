@@ -10,7 +10,15 @@ import java.util.Map;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import za.co.screenwise.core.engine.EvidenceRef;
 import za.co.screenwise.core.engine.ReasonCode;
+import za.co.screenwise.core.engine.ScreeningResult;
+import za.co.screenwise.core.engine.Signal;
+import za.co.screenwise.core.engine.SignalSource;
+import za.co.screenwise.core.engine.Verdict;
+import za.co.screenwise.core.engine.Versions;
+import za.co.screenwise.core.taxonomy.Category;
+import za.co.screenwise.core.taxonomy.Severity;
 import za.co.screenwise.core.taxonomy.TargetGroup;
 
 class DecisionRowsTest {
@@ -69,7 +77,49 @@ class DecisionRowsTest {
                         .containsEntry("targetGroup", null)
                         .containsEntry("severity", "HIGH")
                         .containsEntry("score", 1.0)
-                        .containsEntry("evidenceRef", "LEX-zz-0001"));
+                        .containsEntry("evidenceRef", "LEX-zz-0001")
+                        .containsEntry("evidenceStart", 0)
+                        .containsEntry("evidenceEnd", 9));
+    }
+
+    @Test
+    void evidenceWithoutASpanStoresAndReadsBackWithoutOne() {
+        Signal model = new Signal(SignalSource.MODEL, Category.INSULT, Severity.LOW, 0.3, new EvidenceRef("model-1"));
+        DecisionRecord blocked = Decisions.blocked("client-a");
+        DecisionRecord decision = new DecisionRecord(
+                blocked.id(),
+                "client-a",
+                blocked.request(),
+                new ScreeningResult(
+                        Verdict.REVIEW,
+                        0.0,
+                        List.of(model),
+                        List.of(ReasonCode.CATEGORY_THRESHOLD),
+                        new Versions(3, "none", 1),
+                        "zzbadword society"),
+                Decisions.AT);
+
+        assertThat(DecisionRows.signals(decision))
+                .singleElement()
+                .satisfies(row ->
+                        assertThat(row).containsEntry("evidenceStart", null).containsEntry("evidenceEnd", null));
+        var signal = new DecisionRows.SignalRow("MODEL", "INSULT", null, "LOW", 0.3, "model-1", null, null);
+        assertThat(DecisionRows.stored(row(UUID.randomUUID()), List.of(signal)).signals())
+                .containsExactly(model);
+    }
+
+    @Test
+    void aStoredSpanWithOneEndMissingFailsNamingTheDecisionNotTheValue() {
+        UUID id = UUID.randomUUID();
+        var signal = new DecisionRows.SignalRow("LEXICON", "PROFANITY", null, "HIGH", 1.0, "LEX-zz-0001", 4, null);
+
+        assertThatIllegalStateException()
+                .isThrownBy(() -> DecisionRows.stored(row(id), List.of(signal)))
+                .withMessage("decision " + id + ": decision_signal.evidence has half a span");
+    }
+
+    private static DecisionRows.DecisionRow row(UUID id) {
+        return new DecisionRows.DecisionRow(id, "client-a", "x", "BLOCK", 1.0, "", 3, "none", 1, false);
     }
 
     @Test
@@ -93,7 +143,7 @@ class DecisionRowsTest {
                 "none",
                 1,
                 false);
-        var signal = new DecisionRows.SignalRow("LEXICON", "PROFANITY", null, "HIGH", 1.0, "LEX-zz-0001");
+        var signal = new DecisionRows.SignalRow("LEXICON", "PROFANITY", null, "HIGH", 1.0, "LEX-zz-0001", 0, 9);
 
         assertThat(DecisionRows.stored(row, List.of(signal))).isEqualTo(StoredDecision.of(decision));
     }
@@ -111,7 +161,7 @@ class DecisionRowsTest {
                 "none",
                 1,
                 false);
-        var signal = new DecisionRows.SignalRow("LEXICON", "HATE_SPEECH", "RACE", "SEVERE", 1.0, "LEX-zz-0002");
+        var signal = new DecisionRows.SignalRow("LEXICON", "HATE_SPEECH", "RACE", "SEVERE", 1.0, "LEX-zz-0002", 0, 1);
 
         StoredDecision stored = DecisionRows.stored(row, List.of(signal));
 
@@ -139,7 +189,7 @@ class DecisionRowsTest {
     void anUnknownStoredConstantFailsNamingTheDecisionAndColumnNotTheValue() {
         UUID id = UUID.randomUUID();
         var row = new DecisionRows.DecisionRow(id, "client-a", "x", "ZZBADWORD", 1.0, "", 3, "none", 1, false);
-        var signal = new DecisionRows.SignalRow("LEXICON", "ZZSLUR", null, "HIGH", 1.0, "LEX-zz-0001");
+        var signal = new DecisionRows.SignalRow("LEXICON", "ZZSLUR", null, "HIGH", 1.0, "LEX-zz-0001", 0, 1);
         var goodRow = new DecisionRows.DecisionRow(id, "client-a", "x", "ALLOW", 1.0, "", 3, "none", 1, false);
 
         assertThatIllegalStateException()
