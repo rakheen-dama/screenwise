@@ -1,10 +1,10 @@
 # Recommended task order
 
-The single place to see what to build next and why. **Next up is T-024**; work down the list from there. Done rows say so and name their PR. Task files are the source of truth for scope and dependencies: `depends_on` decides what *can* start (`python3 scripts/tasks.py next --all`), and this file recommends the order among the tasks that can. When they disagree, the task files win; fix this file in the same PR.
+The single place to see what to build next and why. **Next up is T-023**; work down the list from there. Done rows say so and name their PR. Task files are the source of truth for scope and dependencies: `depends_on` decides what *can* start (`python3 scripts/tasks.py next --all`), and this file recommends the order among the tasks that can. When they disagree, the task files win; fix this file in the same PR.
 
 See it live with `python3 scripts/tasks.py order`: every task in this order, with its wave, and whether it is ready or what it waits for. `tasks.py next`, `/next-task` with no id, and the unattended loop all pick ready tasks in this order.
 
-Last revised: 2026-09-27 (T-021 merged; T-047 added from its follow-ups).
+Last revised: 2026-09-27 (T-024 done).
 
 ## Where we are
 
@@ -12,7 +12,7 @@ Last revised: 2026-09-27 (T-021 merged; T-047 added from its follow-ups).
 | --- | --- |
 | Phase 0: foundations (T-001 to T-006) | Done |
 | Phase 1: walking skeleton (T-010 to T-015) | Done (skeleton gate merged, PR #30) |
-| **Phase 1: thickening (T-020 to T-047)** | **In progress: 12 of 24 done** (T-041, T-020, T-025, T-032, T-042, T-030, T-031, T-037, T-036, T-046, T-021, T-045). Next is T-024. Order below |
+| **Phase 1: thickening (T-020 to T-047)** | **In progress: 13 of 24 done** (T-041, T-020, T-025, T-032, T-042, T-030, T-031, T-037, T-036, T-046, T-021, T-045, T-024). Next is T-023. Order below |
 | Phase 1 gate (T-040) | Last |
 | Phases 2 to 4 | Planned by `/plan-phase` after each gate |
 
@@ -40,8 +40,8 @@ Last revised: 2026-09-27 (T-021 merged; T-047 added from its follow-ups).
 | # | Task | Model | After | Why here |
 | --- | --- | --- | --- | --- |
 | 10 | **T-021** Lexicon matcher: match modes, allow-phrases, spans | fable | T-020 | **Done, PR #44.** Critical path. |
-| 11 | **T-024** Tokeniser and benign-vocabulary coverage | opus | T-020 | **Next.** Unlocks T-044, the biggest lever on the 90% target. |
-| 12 | **T-023** Restricted-name matcher | opus | T-020 | |
+| 11 | **T-024** Tokeniser and benign-vocabulary coverage | opus | T-020 | **Done, PR #46.** Unlocks T-044 (with H-004), the biggest lever on the 90% target, and T-031 follow-up 2. |
+| 12 | **T-023** Restricted-name matcher | opus | T-020 | **Next.** |
 | 13 | **T-034** Decision writer durability, cache, idempotency | fable | T-032 | **Human gate:** its durability ADR needs your acceptance. Unlocks T-038. |
 | 14 | **T-043** Policy profiles as data | opus | T-025 | |
 

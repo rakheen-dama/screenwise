@@ -2,6 +2,18 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-27: T-024 Tokeniser and benign-vocabulary coverage
+
+- **Two segmentations in `Words`.** The matchers keep their boundaries (letters, digits, marks), so `zzbadword's`, `zzbadword-club` and `zzbadword🔥` stay whole-word hits; a test pins it. Coverage counts **tokens**: words joined by a single apostrophe or hyphen (`'` `’` `-` `‐` `–`), each emoji a token, a regional-indicator pair one token.
+- **Known:** the whole token is listed, or it is joined and every part is (a one-letter part next to an apostrophe is a clitic and skipped, so `sipho's` reads `sipho`). Numbers are unknown unless listed (`88` is a hate code). Stop words get no rule; they are vocabulary. **Decision (review):** an unlisted emoji is not counted at all, a listed one counts as known, so decoration (`★`, `🔥`, `®`) neither helps nor hurts. Counting it unknown sent `★ Soweto Stokvel ★` to REVIEW with no emoji list anywhere.
+- **`Coverage`** gains the unknown count and the longest unknown token's length (never its text), with the invariant that the length is 0 exactly when all are known.
+- **`VocabularyIndex`:** packed UTF-8 with a kinds mask per token, open-addressing table of offsets, lookup hashing and comparing code points in place. 2 million tokens: 32 MB (HashSet 180 MB; sorted 64-bit hashes 17 MB but probabilistic). About 0.9 µs to cover a 100 code point name; build 2.4 s. 56 bytes allocated per call for 1 token and for 40 (`VocabularyIndexAllocationTest`; a `substring` per token fails it).
+- **Data:** `DataSetValidator.findings()` reports vocabulary tokens that are lexicon terms or variants (not retired, after NFC) by file, line and id, without failing; `DataDirectoryValidationTest` publishes them (36 in `data/` today, none curated against curated). Curated vocabulary lines must read as one token (`st.`, `'n`, `mary--jane` are rejected by line).
+- **Golden set** (scratch run, not committed): the 96 curated items get the same verdicts as on `main`.
+- **Verify:** 7,415 core and 446 app tests, coverage met. e2e: 49 passed (new T-024 spec in `screen.spec.ts`).
+- **Reviews:** `code-reviewer` round 1 CHANGES_REQUIRED (e2e spec, visible findings, unreachable vocabulary lines, emoji penalising decoration), all taken with the nits; round 2 APPROVE (its should-fix, NFC on the lexicon side of the findings, taken with a mirrored test; README says to list the article as `n`). No `security-reviewer`: no API, auth, persistence, logging or dependency change.
+- **Follow-ups** in the task file: T-031 FU2 is unblocked, stop words and benign emoji as vocabulary, a primary-only build path, a curated/candidate overlap for H-002 reviewers.
+
 ## 2026-09-27: T-021 Lexicon matcher: match modes, allow-phrases, spans
 
 - **Modes** bind on each candidate through `Words`. WHOLE_WORD is a whole word; PREFIX starts a word (`isWholeWord(start, length)`, so there is no `Words` change); STEM and ANYWHERE may sit inside one. The **flat candidate** is now marked `Step.FLAT`, always set with SEPARATORS. There only ANYWHERE may straddle words, and other modes must cover the whole candidate, so a root cannot fire across two innocent words of every multi-word name. The joined candidate keeps every mode. A test pins that a joined candidate identical to the flat one keeps the joined identity.

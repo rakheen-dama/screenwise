@@ -3,6 +3,7 @@ package za.co.screenwise.core.data;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.StringReader;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -71,6 +72,97 @@ class DataSetValidatorTest {
 
         assertThat(validator.problems()).isEmpty();
         assertThat(validator.filesChecked()).isEqualTo(5);
+    }
+
+    @Test
+    void aVocabularyTokenThatIsAlsoALexiconSpellingIsAFindingByLineAndId() throws Exception {
+        DataSetValidator validator = new DataSetValidator();
+
+        // Vocabulary first, as a sorted walk of data/ reads it.
+        validator.check("benign-vocab/words.txt", new StringReader(VOCAB + "zzbadwerd\nstokvel\nzzbadword\n"));
+        validator.check("lexicon/zz.csv", LexiconLoaderTest.VALID.reader());
+
+        assertThat(validator.problems()).isEmpty();
+        assertThat(validator.findings())
+                .containsExactly(
+                        new DataProblem(
+                                "benign-vocab/words.txt",
+                                6,
+                                Optional.of("LEX-zz-0001"),
+                                "token is also a variant of this lexicon entry"),
+                        new DataProblem(
+                                "benign-vocab/words.txt",
+                                8,
+                                Optional.of("LEX-zz-0001"),
+                                "token is also the term of this lexicon entry"));
+        assertThat(validator.findings()).extracting(DataProblem::toString).noneMatch(line -> line.contains("zzbad"));
+    }
+
+    @Test
+    void findingsCoverCandidatesOnBothSidesAndSkipRetiredEntries() throws Exception {
+        DataSetValidator validator = new DataSetValidator();
+
+        validator.check(
+                "lexicon/zz.csv",
+                LexiconLoaderTest.VALID.with("status", "RETIRED").reader());
+        validator.check(
+                "candidates/src/zz.candidates.csv",
+                LexiconLoaderTest.VALID
+                        .with("id", "PB-zz-1")
+                        .with("term", "zzmild")
+                        .with("variants", "")
+                        .with("allow_phrases", "")
+                        .with("status", "DRAFT")
+                        .reader());
+        validator.check("candidates/src/benign.candidates.txt", new StringReader(VOCAB + "zzmild\nzzbadword\n"));
+
+        assertThat(validator.problems()).isEmpty();
+        assertThat(validator.findings())
+                .containsExactly(new DataProblem(
+                        "candidates/src/benign.candidates.txt",
+                        6,
+                        Optional.of("PB-zz-1"),
+                        "token is also the term of this lexicon entry"));
+    }
+
+    @Test
+    void findingsCompareComposedAndDecomposedSpellingsAlike() throws Exception {
+        DataSetValidator validator = new DataSetValidator();
+
+        validator.check(
+                "lexicon/zz.csv",
+                LexiconLoaderTest.VALID
+                        .with("term", "zzb\u00e4dword")
+                        .with("allow_phrases", "")
+                        .reader());
+        validator.check("benign-vocab/words.txt", new StringReader(VOCAB + "zzba\u0308dword\n"));
+
+        assertThat(validator.findings()).extracting(DataProblem::line).containsExactly(6);
+    }
+
+    @Test
+    void findingsCompareADecomposedTermWithAComposedToken() throws Exception {
+        DataSetValidator validator = new DataSetValidator();
+
+        validator.check(
+                "lexicon/zz.csv",
+                LexiconLoaderTest.VALID
+                        .with("term", "zzba\u0308dword")
+                        .with("allow_phrases", "")
+                        .reader());
+        validator.check("benign-vocab/words.txt", new StringReader(VOCAB + "zzb\u00e4dword\n"));
+
+        assertThat(validator.findings()).extracting(DataProblem::line).containsExactly(6);
+    }
+
+    @Test
+    void validDataWithoutOverlapHasNoFindings() throws Exception {
+        DataSetValidator validator = new DataSetValidator();
+
+        validator.check("lexicon/zz.csv", LexiconLoaderTest.VALID.reader());
+        validator.check("benign-vocab/words.txt", new StringReader(VOCAB));
+
+        assertThat(validator.findings()).isEmpty();
     }
 
     @Test

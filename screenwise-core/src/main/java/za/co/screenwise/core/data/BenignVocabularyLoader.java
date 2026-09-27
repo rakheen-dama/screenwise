@@ -11,6 +11,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import za.co.screenwise.core.normalise.DefaultNormaliser;
+import za.co.screenwise.core.normalise.Normaliser;
+import za.co.screenwise.core.normalise.Words;
 
 /**
  * Reads a benign vocabulary file (data/benign-vocab/README.md): a comment header, then one token
@@ -23,6 +26,13 @@ public final class BenignVocabularyLoader {
 
     private static final Pattern HEADER_LINE = Pattern.compile("#\\s*([a-z_]+)\\s*:(.*)");
     private static final Pattern LANGUAGE_TAG = Pattern.compile("[a-z]{2,}(?:-[A-Za-z0-9]+)*");
+
+    /**
+     * The primary form alone: a line must read as one token the way input does. The engine indexes
+     * through the snapshot's own normaliser, but the one-token rule depends only on {@code Words} and
+     * the primary form, which every {@link DefaultNormaliser} shares, so there is no need to pass one in.
+     */
+    private static final Normaliser PRIMARY = new DefaultNormaliser(1);
 
     private BenignVocabularyLoader() {}
 
@@ -45,9 +55,17 @@ public final class BenignVocabularyLoader {
 
     /** Candidate files may hold multi-word phrases, which reviewers split before they move them. */
     static ParseResult<BenignVocabulary> parse(String source, Reader in, Origin origin) throws IOException {
+        return parse(source, in, origin, new LinkedHashMap<>());
+    }
+
+    /**
+     * As {@link #parse(String, Reader, Origin)}, filling {@code tokens} with each accepted token and
+     * its line, in file order, even when the file has problems.
+     */
+    static ParseResult<BenignVocabulary> parse(String source, Reader in, Origin origin, Map<String, Integer> tokens)
+            throws IOException {
         Problems problems = new Problems(source);
         Map<String, String> header = new HashMap<>();
-        Map<String, Integer> tokens = new LinkedHashMap<>();
         BufferedReader lines = new BufferedReader(in);
         boolean inHeader = true;
         int tokenLines = 0;
@@ -118,6 +136,10 @@ public final class BenignVocabularyLoader {
             problems.add(number, Optional.empty(), "token must be lower case");
         } else if (origin == Origin.CURATED && line.chars().anyMatch(Character::isWhitespace)) {
             problems.add(number, Optional.empty(), "one token per line; found a space");
+        } else if (origin == Origin.CURATED
+                && !Words.isSingleToken(PRIMARY.normalise(line).getFirst())) {
+            problems.add(
+                    number, Optional.empty(), "not one token as the engine reads input (data/benign-vocab/README.md)");
         } else {
             Integer first = tokens.putIfAbsent(line, number);
             if (first != null) {
