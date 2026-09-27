@@ -2,7 +2,7 @@
 id: T-048
 title: "Universal lexicon: one file for terms blocked in every language"
 phase: 1
-status: todo
+status: in_progress
 owner: agent
 model: opus
 depends_on: [T-021, T-022]
