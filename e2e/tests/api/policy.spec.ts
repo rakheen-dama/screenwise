@@ -34,6 +34,8 @@ test.describe("policy profiles as data", () => {
     const next = current + 1;
     expect(await policyVersion(request)).toBe(current);
 
+    // Audit rows after this id are the activation's; the migration audited the seeds before it.
+    const auditedBefore = sql("select coalesce(max(id), 0) from audit_log");
     const started = Date.now();
     // One psql -c string runs as one transaction: retire the old version and insert the new one together.
     sqlWrite(
@@ -56,7 +58,7 @@ test.describe("policy profiles as data", () => {
     expect(
       sql(
         `select string_agg(action || ' ' || coalesce(after->>'status', ''), ',' order by id) from audit_log
-          where entity in ('policy_profile:default:${current}', 'policy_profile:default:${next}') and at > now() - interval '5 minutes'`,
+          where entity in ('policy_profile:default:${current}', 'policy_profile:default:${next}') and id > ${auditedBefore}`,
       ),
     ).toBe("policy.status RETIRED,policy.create ACTIVE");
   });
@@ -86,5 +88,24 @@ test.describe("policy profiles as data", () => {
       sqlWrite(`insert into policy_profile (name, version, rules, status) values ('Strict Two', 1, '{}', 'DRAFT')`),
     ).toThrow(/policy_profile_name/);
     expect(sql(`select status from policy_profile where name = 'strict' and version = 1`)).toBe("ACTIVE");
+  });
+
+  test("the seeds are audited, and a DRAFT, which nothing can have used, may be deleted with an audit row", async () => {
+    expect(
+      sql(`select string_agg(entity, ',' order by entity) from audit_log where action = 'policy.create'
+             and entity in ('policy_profile:default:1', 'policy_profile:lenient:1', 'policy_profile:strict:1')`),
+    ).toBe("policy_profile:default:1,policy_profile:lenient:1,policy_profile:strict:1");
+
+    const auditedBefore = sql("select coalesce(max(id), 0) from audit_log");
+    sqlWrite(
+      `insert into policy_profile (name, version, rules, status)
+         select 'e2e-draft', 1, rules, 'DRAFT' from policy_profile where name = 'strict' and version = 1;
+       delete from policy_profile where name = 'e2e-draft';`,
+    );
+    expect(sql("select count(*) from policy_profile where name = 'e2e-draft'")).toBe("0");
+    expect(
+      sql(`select string_agg(action, ',' order by id) from audit_log
+             where entity = 'policy_profile:e2e-draft:1' and id > ${auditedBefore}`),
+    ).toBe("policy.create,policy.delete");
   });
 });
