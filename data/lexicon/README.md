@@ -50,10 +50,14 @@ A spelling (term or variant) may be ACTIVE in `all.csv` or in one language file,
 
 ## Marks and spaces in a spelling
 
-Input writes marks and spaces inconsistently, so every term, variant and allow-phrase is matched in four readings: as written, with its words run together, without its marks, and both. Write the spelling the way the language writes it; you do not need a variant for each reading.
+Input writes marks and spaces inconsistently, so every term, variant and allow-phrase is matched in four readings: as written, with its words run together, without its marks, and both. Running together drops spaces and punctuation only; a spelling with an emoji or a symbol between its words is never run together. Write the spelling the way the language writes it; you do not need a variant for each reading.
 
 - `zzrôot` also matches `zzroot`, and `zzroot` also matches `zzrôot`.
 - `zzbad word` also matches `zzbadword`, in every match mode.
 - An allow-phrase `zzrôot lime` also cancels the term in `zzroot lime` and `zzrootlime`.
 
-Only input spelled as the row spells it (case aside) counts as an exact match. A match that needs another reading scores as obfuscated input does: 0.9 instead of 1.0, which every built-in profile still blocks when the severity asks for it. When dropping the marks turns a term into an innocent word, validation lists every benign-vocabulary token that equals a term or variant once both lose their marks, as a finding by file, line and entry id. Answer it with an allow-phrase, a narrower match mode or a changed entry.
+Only input spelled as the row spells it (case aside) counts as an exact match. A match that needs another reading scores as obfuscated input does: 0.9 instead of 1.0, which every built-in profile still blocks when the severity asks for it. When dropping the marks turns a term into an innocent word, validation lists every benign-vocabulary token that equals a term or variant once both lose their marks, as a finding by file, line and entry id. There is no clean fix for such a finding yet. An allow-phrase must contain the term, and one that reads the same without marks cancels the marked word too, so the choice is between accepting the block and changing or retiring the entry. Whether an entry can say its marks matter is an open question in `docs/plan/HUMAN-INBOX.md`.
+
+Fuzzy tolerance counts a mark the input leaves off as one edit, so a marked fuzzy term typed without its mark has one edit less to spare.
+
+A multi-word `STEM` or `ANYWHERE` term run together also matches inside a longer word. Prefer `WHOLE_WORD` for multi-word terms unless the words really do appear inside compounds.
