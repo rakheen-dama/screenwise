@@ -13,7 +13,8 @@
 # stop the loop: nothing ready depends on them.
 #
 # Usage:   ./scripts/claude-loop.sh
-# Stop:    touch .claude-stop        (the loop exits before starting the next task)
+# Stop:    touch .claude-stop        (the loop exits before starting the next task and removes the file,
+#                                     so a stale one never blocks the next run)
 #
 # Output:
 #   logs/<timestamp>-<ID>.json   full transcript of the session
@@ -154,7 +155,7 @@ update_main || { echo "cannot update main"; exit 1; }
 land_open_prs || { echo "an open task PR cannot land; merge or close it, then re-run"; exit 1; }
 
 for ((i = 1; i <= MAX_TASKS; i++)); do
-  [[ -f .claude-stop ]] && { echo "stop file found; exiting"; break; }
+  [[ -f .claude-stop ]] && { rm -f .claude-stop; echo "stop file found (now removed); exiting"; break; }
   update_main || { echo "cannot update main"; exit 1; }
 
   next="$(python3 scripts/tasks.py next)" || {
