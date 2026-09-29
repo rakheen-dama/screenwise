@@ -12,7 +12,7 @@ Current state:
 
 Drive ONE task from start to an open pull request. Follow these steps in order.
 
-**1. Select.** If the arguments contain a task id, use it; otherwise run `python3 scripts/tasks.py next`. If nothing is ready, report what is blocking (human tasks, open PRs, inbox items) and stop. If a branch `task/<ID>-*` already exists, switch to it and resume from its `## Plan` and the last `PROGRESS.md` entry.
+**1. Select.** If the arguments contain a task id, use it; otherwise run `python3 scripts/tasks.py next`. If nothing is ready, report what is blocking (human tasks, open PRs, inbox items) and stop. If a branch `task/<ID>-*` already exists, switch to it and resume from its `## Plan` and the last `PROGRESS.md` entry. Work is strictly serial: if `gh pr list --state open` shows a non-draft PR from another `task/*` branch, do not start this task, because it would be built on a `main` without that work. Report the open PR and stop; it lands first. Draft `[BLOCKED]` PRs do not count.
 
 **2. Prepare.** Make sure the tree is clean, update `main`, create `task/<ID>-<short-slug>`. Set the task `in_progress` with `python3 scripts/tasks.py set <ID> in_progress` and commit that alone.
 
@@ -26,9 +26,9 @@ Drive ONE task from start to an open pull request. Follow these steps in order.
 
 **7. Review.** Ask the `code-reviewer` subagent to review `git diff origin/main...HEAD` for this task id. If the task touches API, auth, persistence, logging, the LLM tier or dependencies, also ask `security-reviewer`. Fix every BLOCKER and SHOULD_FIX, re-run the gate, and have the reviewer confirm. Two rounds at most; if it still fails, go to step 9.
 
-**8. Hand over.** Tick proven acceptance criteria in the task file, set `status: done`, add a `PROGRESS.md` entry (newest first: date, task, what changed, decisions, follow-ups), propose any new tasks you discovered under `## Follow-ups` in the task file. Push and open a PR with `gh pr create` using the template. Wait for CI with `gh pr checks --watch`; fix failures.
+**8. Hand over.** Tick proven acceptance criteria in the task file, set `status: done`, add a `PROGRESS.md` entry (newest first: date, task, what changed, decisions, follow-ups), propose any new tasks you discovered under `## Follow-ups` in the task file. Before pushing, `git fetch origin && git merge origin/main`, re-run the gate if anything came in, so the PR is built on the current `main`. Push and open a PR with `gh pr create` using the template. When the final verdict of every reviewer that ran is APPROVE, add the label: `gh pr edit <n> --add-label agent-approved`; never add it otherwise. The label is what lets `scripts/claude-loop.sh` merge. Wait for CI with `gh pr checks --watch`; fix failures (and re-run the reviewer if the fix is more than trivial).
    - `autonomy=1` (default): stop here. A human merges.
-   - `autonomy=2`: if CI is green, the final review verdict is APPROVE, and the task is not `human_gate: true`, merge with `gh pr merge --squash --delete-branch`. Otherwise leave it for a human and say why.
+   - `autonomy=2`: if CI is green, the PR has `agent-approved`, and the task is not `human_gate: true`, merge with `gh pr merge --squash --delete-branch`. Otherwise leave it for a human and say why. Either way, never start another task in this session: the loop merges and starts the next one from the updated `main`.
 
 **9. Blocked.** Add an item to `docs/plan/HUMAN-INBOX.md` using its template: the question, the options you see, your recommendation, what it blocks. Set the task `blocked`, commit, push, open a draft PR titled `[BLOCKED] <ID> <title>`, and stop.
 
