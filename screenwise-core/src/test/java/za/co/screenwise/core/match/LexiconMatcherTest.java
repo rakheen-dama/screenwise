@@ -340,6 +340,11 @@ class LexiconMatcherTest {
             LexiconEntry marked = entry("LEX-zz-0004", "zzrôot", MatchMode.WHOLE_WORD);
 
             assertThat(single(marked, input)).isEqualTo(expected);
+        }
+
+        @Test
+        void theExpectedScoresAboveAreTheMatchersConstants() {
+            // The CSV rows above spell the scores out; this keeps them tied to the constants.
             assertThat(DERIVED).isEqualTo(0.9);
         }
 
@@ -366,10 +371,31 @@ class LexiconMatcherTest {
         @Test
         void aRunTogetherTermStillBindsWithItsMode() {
             LexiconEntry wholeWord = entry("LEX-zz-0005", "zzbad word", MatchMode.WHOLE_WORD);
+            LexiconEntry prefix = entry("LEX-zz-0005", "zzbad word", MatchMode.PREFIX);
+            LexiconEntry stem = entry("LEX-zz-0005", "zzbad word", MatchMode.STEM);
             LexiconEntry anywhere = entry("LEX-zz-0005", "zzbad word", MatchMode.ANYWHERE);
 
             assertThat(match(wholeWord, "azzbadwordy")).isEmpty();
+            assertThat(single(prefix, "zzbadwordy")).isEqualTo("0-9 " + DERIVED);
+            assertThat(match(prefix, "xzzbadword")).isEmpty();
+            assertThat(single(stem, "azzbadwordy")).isEqualTo("1-10 " + DERIVED);
             assertThat(single(anywhere, "azzbadwordy")).isEqualTo("1-10 " + DERIVED);
+        }
+
+        @Test
+        void aRunTogetherTermSpacedOutAsTheWholeInputMatchesInTheFlatCandidate() {
+            LexiconEntry wholeWord = entry("LEX-zz-0005", "zzbad word", MatchMode.WHOLE_WORD);
+
+            assertThat(single(wholeWord, "zzb adword")).isEqualTo("0-10 " + DERIVED);
+            assertThat(match(wholeWord, "zzb adword club")).isEmpty();
+        }
+
+        @Test
+        void aTermHoldingAnEmojiDoesNotMatchItsWordsAlone() {
+            LexiconEntry withEmoji = entry("LEX-zz-0005", "zzbad \uD83D\uDCA9", MatchMode.WHOLE_WORD);
+
+            assertThat(match(withEmoji, "zzbad")).isEmpty();
+            assertThat(single(withEmoji, "zzbad \uD83D\uDCA9")).isEqualTo("0-7 1.0");
         }
 
         @Test
@@ -383,14 +409,15 @@ class LexiconMatcherTest {
         @ParameterizedTest
         @ValueSource(strings = {"zzroot lime", "ZZROOT LIME", "zzrôot lime", "zzrootlime", "the zzroot lime club"})
         void anAllowPhraseCuratedWithAMarkCancelsItsHitWhenTheInputOmitsIt(String input) {
-            LexiconEntry entry = entry("LEX-zz-0004", ROOT, MatchMode.ANYWHERE, List.of(), List.of("zzrôot lime"));
+            LexiconEntry entry = entry("LEX-zz-0004", "zzrôot", MatchMode.ANYWHERE, List.of(), List.of("zzrôot lime"));
 
             assertThat(match(entry, input)).isEmpty();
+            assertThat(match(entry, input.replaceAll("(?i)lime", "club"))).hasSize(1);
         }
 
         @Test
         void aStemAllowPhraseCuratedWithAMarkCancelsItsHitWhenTheInputOmitsIt() {
-            LexiconEntry stem = entry("LEX-zz-0004", ROOT, MatchMode.STEM, List.of(), List.of("zzrôotmasjien"));
+            LexiconEntry stem = entry("LEX-zz-0004", "zzrôot", MatchMode.STEM, List.of(), List.of("zzrôotmasjien"));
 
             assertThat(match(stem, "zzrootmasjiene")).isEmpty();
             assertThat(match(stem, "zzrootkop")).hasSize(1);
@@ -413,7 +440,7 @@ class LexiconMatcherTest {
 
             assertThat(found(matches)).containsExactly("LEX-zz-0005@0-10", "LEX-zz-0005@15-24");
             assertThat(matches).extracting(LexiconMatch::score).containsExactly(1.0, DERIVED);
-            assertThat(matches.stream().map(LexiconMatch::toSignal).distinct())
+            assertThat(matches.stream().map(LexiconMatch::toSignal))
                     .extracting(Signal::evidence)
                     .containsExactly(new EvidenceRef("LEX-zz-0005", 0, 10), new EvidenceRef("LEX-zz-0005", 15, 24));
         }

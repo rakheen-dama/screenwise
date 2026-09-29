@@ -25,17 +25,19 @@ final class Patterns {
     /**
      * Every distinct reading of {@code spelling}, as code points: first its primary form, the spelling
      * as curated; then the derived readings, run together, without its marks (as the normaliser's
-     * diacritics step drops them), and both. A derived reading that is empty or equals an earlier one
-     * is left out, so a single word without marks has one reading.
+     * diacritics step drops them), and both. Running together drops only spaces and punctuation: a
+     * spelling holding any other code point outside its words, an emoji or a symbol, is never run
+     * together, since dropping it would widen the spelling to its words alone. A derived reading that
+     * is empty or equals an earlier one is left out, so a single word without marks has one reading.
      */
     static List<int[]> readings(String spelling, Normaliser normaliser) {
         NormalisedText primary = normaliser.normalise(spelling).getFirst();
         NormalisedText withoutMarks = normaliser.withoutMarks(primary);
         List<int[]> readings = new ArrayList<>(4);
         readings.add(primary.text().codePoints().toArray());
-        addDerived(readings, flat(primary));
+        addDerived(readings, runTogether(primary));
         addDerived(readings, withoutMarks.text().codePoints().toArray());
-        addDerived(readings, flat(withoutMarks));
+        addDerived(readings, runTogether(withoutMarks));
         return readings;
     }
 
@@ -49,6 +51,31 @@ final class Patterns {
             }
         }
         readings.add(codePoints);
+    }
+
+    /** {@code text} with the spaces and punctuation between its words removed; empty when it holds anything else. */
+    private static int[] runTogether(NormalisedText text) {
+        for (int i = 0; i < text.length(); i++) {
+            int codePoint = text.codePointAt(i);
+            if (!Words.isWordCodePoint(codePoint) && !isSpaceOrPunctuation(codePoint)) {
+                return new int[0];
+            }
+        }
+        return flat(text);
+    }
+
+    private static boolean isSpaceOrPunctuation(int codePoint) {
+        return switch (Character.getType(codePoint)) {
+            case Character.SPACE_SEPARATOR,
+                    Character.CONNECTOR_PUNCTUATION,
+                    Character.DASH_PUNCTUATION,
+                    Character.START_PUNCTUATION,
+                    Character.END_PUNCTUATION,
+                    Character.INITIAL_QUOTE_PUNCTUATION,
+                    Character.FINAL_QUOTE_PUNCTUATION,
+                    Character.OTHER_PUNCTUATION -> true;
+            default -> false;
+        };
     }
 
     private static int[] flat(NormalisedText text) {
