@@ -2,7 +2,7 @@
 id: T-033
 title: "Screen endpoint completion: full contract, committed OpenAPI, contract tests"
 phase: 1
-status: todo
+status: in_progress
 owner: agent
 model: opus
 depends_on: [T-026]
