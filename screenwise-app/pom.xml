@@ -19,6 +19,14 @@
       <groupId>za.co.screenwise</groupId>
       <artifactId>screenwise-core</artifactId>
     </dependency>
+    <!-- Core's shared test support (synthetic data and golden items, T-004, T-005) for the API contract tests. -->
+    <dependency>
+      <groupId>za.co.screenwise</groupId>
+      <artifactId>screenwise-core</artifactId>
+      <version>${project.version}</version>
+      <type>test-jar</type>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-webmvc</artifactId>
