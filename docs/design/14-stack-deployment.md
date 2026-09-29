@@ -33,6 +33,8 @@ Java 25, Spring Boot 4, Maven and Postgres; the only addition outside that stack
 | Similarity against in-memory exemplars | 2 to 5 ms |
 | Policy evaluation and async decision write | 1 ms |
 
+**Measured at the reference data size** (T-026, `EngineSnapshotScaleTest`): 50,000 lexicon entries (2,000 fuzzy), 1,000 restricted names and 2 million vocabulary tokens. One snapshot retains about 58 MB of heap (the vocabulary's arrays 32 MB) and builds in about 2.5 s. The whole Tier 1 engine, normalisation to verdict, takes about 0.2 ms mean and 0.3 ms p99 on a 100 code point name after warm-up, and under 1 ms p99 on the costliest input found (the 100 code points with the longest NFKD forms); the test holds the p99 of an ordinary name under 5 ms and the heap under 128 MB. A reload builds the next snapshot beside the current one, so an instance briefly holds two; screening goes on meanwhile, with a p99 of well under 1 ms and single pauses up to about 50 ms while the build allocates. Figures are from a developer laptop; T-038 measures the service.
+
 The decision row is written asynchronously after the response, so database latency never sits on the request path (ADR 0011). A bounded in-memory queue sits in front of the writes.
 
 - A write that fails because the database is away is retried.
