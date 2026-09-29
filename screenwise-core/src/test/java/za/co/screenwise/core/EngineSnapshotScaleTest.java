@@ -5,15 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
-import java.util.SplittableRandom;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.CountDownLatch;
@@ -26,40 +23,27 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestReporter;
-import za.co.screenwise.core.data.BenignVocabulary;
-import za.co.screenwise.core.data.EntryStatus;
-import za.co.screenwise.core.data.LexiconEntry;
-import za.co.screenwise.core.data.LexiconLoader;
 import za.co.screenwise.core.data.MatchMode;
-import za.co.screenwise.core.data.RestrictedListType;
-import za.co.screenwise.core.data.RestrictedMatchRule;
-import za.co.screenwise.core.data.RestrictedName;
-import za.co.screenwise.core.data.VocabularyKind;
 import za.co.screenwise.core.engine.ScreeningRequest;
 import za.co.screenwise.core.engine.ScreeningResult;
 import za.co.screenwise.core.engine.TextType;
 import za.co.screenwise.core.engine.Verdict;
 import za.co.screenwise.core.engine.Versions;
-import za.co.screenwise.core.policy.PolicyProfile;
-import za.co.screenwise.core.taxonomy.Category;
 import za.co.screenwise.core.taxonomy.Severity;
-import za.co.screenwise.core.taxonomy.TargetGroup;
+import za.co.screenwise.core.testsupport.GroupNameCorpus;
+import za.co.screenwise.core.testsupport.ReferenceData;
 import za.co.screenwise.core.testsupport.StressInputs;
 
 /**
- * The engine at the reference data size (ADR 0003: memory "must be measured"): 50,000 synthetic
- * lexicon entries, 2,000 of them fuzzy, 1,000 restricted names and 2 million vocabulary tokens.
- * The retained heap of one snapshot, the engine's latency on a 100 code point name after warm-up,
- * and screening while a second snapshot of that size is built and swapped in. Numbers go to the
- * Surefire report through {@link TestReporter} and to {@code target/measurements/}, which CI keeps;
- * the JMH benchmark and capacity profile are T-038's.
+ * The engine at the reference data size ({@link ReferenceData}; ADR 0003: memory "must be
+ * measured"): 50,000 synthetic lexicon entries, 2,000 of them fuzzy, 1,000 restricted names and 2
+ * million vocabulary tokens. The retained heap of one snapshot, the engine's latency on a 100 code
+ * point name after warm-up, and screening while a second snapshot of that size is built and swapped
+ * in. Numbers go to the Surefire report through {@link TestReporter} and to {@code
+ * target/measurements/}, which CI keeps. The latency benchmarks over a corpus of names are in
+ * {@code core.perf} (T-038); this test's bound runs in every build.
  */
 class EngineSnapshotScaleTest {
-
-    private static final int ENTRIES = 50_000;
-    private static final int FUZZY_ENTRIES = 2_000;
-    private static final int NAMES = 1_000;
-    private static final int TOKENS = 2_000_000;
 
     /** The engine's share of the first call's 50 ms (docs/design/14-stack-deployment.md; T-026). */
     private static final double P99_BUDGET_MILLIS = 5;
@@ -74,17 +58,8 @@ class EngineSnapshotScaleTest {
     /** A HIGH term only the first snapshot has, so its answers differ from the second's. */
     private static final String PROBE = "zzprobeterm";
 
-    private static final MatchMode[] MODES = {
-        MatchMode.WHOLE_WORD,
-        MatchMode.WHOLE_WORD,
-        MatchMode.WHOLE_WORD,
-        MatchMode.PREFIX,
-        MatchMode.STEM,
-        MatchMode.ANYWHERE
-    };
-
-    private static final List<String> VOCABULARY = vocabularyTokens();
-    private static final List<String> FUZZY_TERMS = fuzzyTerms();
+    /** Generated before the heap baseline is taken, so the retained bytes are the snapshot's alone. */
+    private static final List<String> VOCABULARY = ReferenceData.vocabulary();
 
     private static EngineSnapshot reference;
     private static long retainedBytes;
@@ -109,8 +84,27 @@ class EngineSnapshotScaleTest {
         publish(reporter, "snapshot.retainedMegabytes", megabytes(retainedBytes));
         publish(reporter, "snapshot.buildSeconds", String.format("%.2f", buildSeconds));
 
-        assertThat(reference.vocabulary().size()).isEqualTo(TOKENS);
+        assertThat(reference.vocabulary().size()).isEqualTo(ReferenceData.TOKENS);
         assertThat(retainedBytes).isPositive().isLessThan(HEAP_BOUND_BYTES);
+    }
+
+    /**
+     * The benchmarks' corpus (T-038) reaches every verdict and, like the traffic the design expects,
+     * settles at least 90% on the first call (design section 1: at most 10% reach REVIEW). Measured:
+     * about 78% ALLOW, 15% BLOCK and 7% REVIEW.
+     */
+    @Test
+    void theBenchmarkCorpusMixesVerdictsLikeGroupNames(TestReporter reporter) {
+        int size = 4_096;
+        Map<Verdict, Integer> verdicts = new EnumMap<>(Verdict.class);
+        for (String name : GroupNameCorpus.generate(size, 38)) {
+            verdicts.merge(reference.screen(request(name)).verdict(), 1, Integer::sum);
+        }
+        publish(reporter, "corpus.verdicts", verdicts.toString());
+
+        assertThat(verdicts.getOrDefault(Verdict.ALLOW, 0)).isGreaterThan(size * 70 / 100);
+        assertThat(verdicts.getOrDefault(Verdict.BLOCK, 0)).isGreaterThan(size * 5 / 100);
+        assertThat(verdicts.getOrDefault(Verdict.REVIEW, 0)).isBetween(size / 100, size * 10 / 100);
     }
 
     @Test
@@ -243,127 +237,17 @@ class EngineSnapshotScaleTest {
     }
 
     private static EngineSnapshot snapshot(long version, boolean withProbe) {
-        List<LexiconEntry> lexicon = new ArrayList<>(ENTRIES + 1);
-        for (int i = 0; i < ENTRIES - FUZZY_ENTRIES; i++) {
-            lexicon.add(entry("LEX-zz-" + i, term(i), MODES[i % MODES.length], 0, Severity.HIGH));
-        }
-        for (int i = 0; i < FUZZY_ENTRIES; i++) {
-            String spelling = FUZZY_TERMS.get(i);
-            int tolerance = spelling.length() >= LexiconLoader.MIN_LENGTH_FOR_TOLERANCE_2 ? 2 : 1;
-            lexicon.add(entry("LEX-zf-" + i, spelling, MatchMode.WHOLE_WORD, tolerance, Severity.SEVERE));
-        }
-        if (withProbe) {
-            lexicon.add(entry("LEX-zz-probe", PROBE, MatchMode.WHOLE_WORD, 0, Severity.HIGH));
-        }
-        List<RestrictedName> names = new ArrayList<>(NAMES);
-        for (int i = 0; i < NAMES; i++) {
-            names.add(new RestrictedName(
-                    "RN-" + i,
-                    "zzbrand" + term(i).substring(2),
-                    List.of(),
-                    RestrictedListType.CLIENT_BRAND,
-                    RestrictedMatchRule.CONTAINS_WORD,
-                    List.of(),
-                    List.of(),
-                    "synthetic fixture",
-                    "engineering",
-                    LocalDate.of(2027, 1, 1),
-                    EntryStatus.ACTIVE));
-        }
-        return new SnapshotBuilder(version)
-                .lexicon(lexicon)
-                .restrictedNames(names)
-                .vocabularies(List.of(
-                        new BenignVocabulary(VocabularyKind.WORD, List.of("en"), "synthetic", "n/a", VOCABULARY)))
-                .profiles(PolicyProfile.builtIn())
-                .build();
+        return ReferenceData.snapshot(
+                version,
+                withProbe
+                        ? List.of(ReferenceData.entry("LEX-zz-probe", PROBE, MatchMode.WHOLE_WORD, 0, Severity.HIGH))
+                        : List.of());
     }
 
-    private static LexiconEntry entry(String id, String term, MatchMode mode, int tolerance, Severity severity) {
-        boolean hate = severity == Severity.SEVERE;
-        return new LexiconEntry(
-                id,
-                term,
-                List.of(),
-                List.of("zu"),
-                hate ? Category.HATE_SPEECH : Category.PROFANITY,
-                hate ? Optional.of(TargetGroup.RACE) : Optional.empty(),
-                severity,
-                mode,
-                tolerance,
-                List.of(),
-                EntryStatus.ACTIVE,
-                "synthetic fixture",
-                "");
-    }
-
-    /**
-     * Known words, an exact term, a leet form of another (derived), one substitution in a fuzzy
-     * term, a restricted name and unknown words: 100 code points.
-     */
     private static String ordinaryName() {
-        String nearMiss = FUZZY_TERMS.get(7);
-        int middle = nearMiss.length() / 2;
-        nearMiss = nearMiss.substring(0, middle)
-                + (nearMiss.charAt(middle) == 'x' ? 'y' : 'x')
-                + nearMiss.substring(middle + 1);
-        String name = String.join(" ", VOCABULARY.subList(0, 4)) + " " + term(1) + " "
-                + term(0).replace('a', '4') + " " + nearMiss + " zzbrand" + term(3).substring(2)
-                + " qwxv plonkety";
-        name = name + " " + "x".repeat(Math.max(1, 99 - name.codePointCount(0, name.length())));
+        String name = ReferenceData.ordinaryName();
         assertThat(name.codePointCount(0, name.length())).isEqualTo(100);
         return name;
-    }
-
-    /** A distinct synthetic term of 7 or more letters: {@code zz}, then {@code i} in base 26, padded with {@code q}. */
-    private static String term(int i) {
-        StringBuilder letters = new StringBuilder("zz");
-        int rest = i;
-        do {
-            letters.append((char) ('a' + rest % 26));
-            rest /= 26;
-        } while (rest > 0);
-        while (letters.length() < 7) {
-            letters.append('q');
-        }
-        return letters.toString();
-    }
-
-    /** Distinct lower-case tokens of 4 to 12 letters, some with a mark, from a fixed seed. */
-    private static List<String> vocabularyTokens() {
-        SplittableRandom random = new SplittableRandom(26);
-        Set<String> seen = new HashSet<>(TOKENS * 2);
-        List<String> tokens = new ArrayList<>(TOKENS);
-        char[] letters = new char[12];
-        while (tokens.size() < TOKENS) {
-            int length = 4 + random.nextInt(9);
-            for (int i = 0; i < length; i++) {
-                letters[i] = (char) ('a' + random.nextInt(26));
-            }
-            if (random.nextInt(50) == 0) {
-                letters[random.nextInt(length)] = 'ŝ';
-            }
-            String token = new String(letters, 0, length);
-            if (seen.add(token)) {
-                tokens.add(token);
-            }
-        }
-        return List.copyOf(tokens);
-    }
-
-    /** Random spellings of 6 to 12 letters, fixed by the seed. */
-    private static List<String> fuzzyTerms() {
-        SplittableRandom random = new SplittableRandom(27);
-        List<String> terms = new ArrayList<>(FUZZY_ENTRIES);
-        for (int i = 0; i < FUZZY_ENTRIES; i++) {
-            StringBuilder letters = new StringBuilder();
-            int length = 6 + random.nextInt(7);
-            for (int k = 0; k < length; k++) {
-                letters.append((char) ('a' + random.nextInt(26)));
-            }
-            terms.add(letters.toString());
-        }
-        return List.copyOf(terms);
     }
 
     private static ScreeningRequest request(String text) {

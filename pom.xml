@@ -58,6 +58,10 @@
       likely cause.
     -->
     <checker-qual.version>4.2.3</checker-qual.version>
+    <!-- Latency benchmarks in core's test scope (T-038); the annotation processor runs only in the perf profile. -->
+    <jmh.version>1.37</jmh.version>
+    <!-- Runs the benchmarks in core's perf profile only (T-038); never part of verify. -->
+    <exec-maven-plugin.version>3.6.4</exec-maven-plugin.version>
 
     <!--
       Override of a BOM-managed version. Spring Boot 4.1.1 pins Tomcat 11.0.24, which has
@@ -79,6 +83,12 @@
       CI, re-checking it is a human's job when Boot moves.
     -->
     <tomcat.version>11.0.26</tomcat.version>
+
+    <!--
+      Extra Error Prone flags. Empty in every build that verify runs; core's perf profile sets it to leave JMH's
+      generated harness (not our code) out of the analysis.
+    -->
+    <errorprone.extraArgs></errorprone.extraArgs>
 
     <!-- Coverage gates; modules may raise these, never lower them without an ADR -->
     <jacoco.line.minimum>0.80</jacoco.line.minimum>
@@ -112,6 +122,11 @@
         <groupId>org.checkerframework</groupId>
         <artifactId>checker-qual</artifactId>
         <version>${checker-qual.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.openjdk.jmh</groupId>
+        <artifactId>jmh-core</artifactId>
+        <version>${jmh.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
@@ -182,7 +197,7 @@
             <arg>-Xlint:all,-processing,-serial</arg>
             <arg>-XDcompilePolicy=simple</arg>
             <arg>--should-stop=ifError=FLOW</arg>
-            <arg>-Xplugin:ErrorProne -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=za.co.screenwise -XepOpt:NullAway:JSpecifyMode=true</arg>
+            <arg>-Xplugin:ErrorProne ${errorprone.extraArgs} -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=za.co.screenwise -XepOpt:NullAway:JSpecifyMode=true</arg>
             <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED</arg>
             <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED</arg>
             <arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.main=ALL-UNNAMED</arg>
