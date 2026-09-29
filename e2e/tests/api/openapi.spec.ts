@@ -23,7 +23,8 @@ function normalise(yaml: string): string {
 
 test.describe("OpenAPI", () => {
   test("the served document is the committed docs/api/openapi.yaml", async ({ request }) => {
-    const res = await request.get("/v3/api-docs.yaml");
+    // The suite sends Accept: application/json by default (playwright.config.ts); the YAML form has its own type.
+    const res = await request.get("/v3/api-docs.yaml", { headers: { Accept: "application/vnd.oai.openapi" } });
     expect(res.status()).toBe(200);
     const served = normalise(await res.text());
     if (process.env.OPENAPI_UPDATE) {

@@ -299,7 +299,7 @@ test.describe("POST /v1/screen", () => {
       const r = (await res.json()) as ScreenResponse;
 
       expect(Object.keys(r).sort()).toEqual(
-        ["categories", "confidence", "decisionId", "reasonCodes", "recommendedAction", "versions"],
+        ["categories", "confidence", "decisionId", "reasonCodes", "recommendedAction", "verdict", "versions"],
       );
       expect(r.decisionId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
       expect(r.verdict).toBe(item.expectedVerdict);
