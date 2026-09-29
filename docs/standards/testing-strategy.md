@@ -23,7 +23,7 @@ There are no Spring integration tests, no Testcontainers and no `*IT` classes in
 
 **Unit tests** cover everything that can be reasoned about without a process boundary: engine logic, policy rules, application services with repositories and providers behind interfaces (fakes, not mocks of the class under test), controller mapping and validation with MockMvc or `RestTestClient` against faked services, custom security components (converters, matchers) called directly, view models. Anything with a `client_id` in it gets a unit test that the id is passed through.
 
-**End-to-end tests** cover everything that crosses a boundary: the Spring context assembles and migrations apply on an empty database (the stack starts), security configuration, seed and snapshot loading, hot reload through `LISTEN/NOTIFY`, the async writer under a paused database, authentication and tenant isolation through real HTTP, problem-details bodies, the console flows, the fake deep-review provider, log redaction (the app log is collected), and the golden set through the API once real data exists.
+**End-to-end tests** cover everything that crosses a boundary: the Spring context assembles and migrations apply on an empty database (the stack starts), security configuration, seed and snapshot loading, hot reload through `LISTEN/NOTIFY`, the async writer under a paused database, authentication and tenant isolation through real HTTP, problem-details bodies, the console flows, the fake deep-review provider, log redaction (the app log is collected), and synthetic golden items through the API (never the curated set; see *Golden set* below).
 
 If a behaviour cannot be unit-tested because the boundary is tangled into it, the fix is to untangle the code, not to skip the test.
 
