@@ -114,6 +114,61 @@ final class ArchitectureRules {
                 .because("the screening hot path never waits on the database (ADR 0003, ADR 0011)");
     }
 
+    /** Packages a controller may use whatever its feature: the language, collections, Spring web, API annotations. */
+    private static final List<String> CONTROLLER_LIBRARIES = List.of(
+            "java.lang",
+            "java.util",
+            "org.springframework.web",
+            "org.springframework.http",
+            "org.jspecify",
+            "io.swagger.v3.oas.annotations");
+
+    /**
+     * Controllers are thin: validate, call one application service, map the result. A {@code @RestController} may
+     * use its own feature's services, records from any feature's root package (request and response bodies such as
+     * {@code DecisionResponse}, and {@code ClientId}), {@code platform}, Spring web and the language. Another
+     * feature's service, a repository, a helper or the engine means business logic has moved into the controller.
+     */
+    static ArchRule controllersAreThin(String root) {
+        return classes()
+                .that()
+                .resideInAPackage(root + "..")
+                .and()
+                .areAnnotatedWith("org.springframework.web.bind.annotation.RestController")
+                .should(useOnlyTheirServiceBodiesPlatformAndSpringWeb(root))
+                .because(
+                        "controllers validate, call one application service and map the result (screenwise-app/CLAUDE.md)");
+    }
+
+    private static ArchCondition<JavaClass> useOnlyTheirServiceBodiesPlatformAndSpringWeb(String root) {
+        return new ArchCondition<>("use only their feature's service, bodies, platform and Spring web") {
+            @Override
+            public void check(JavaClass controller, ConditionEvents events) {
+                for (Dependency dependency : controller.getDirectDependenciesFromSelf()) {
+                    JavaClass target = dependency.getTargetClass().getBaseComponentType();
+                    if (!controllerMayUse(root, controller, target)) {
+                        events.add(SimpleConditionEvent.violated(dependency, dependency.getDescription()));
+                    }
+                }
+            }
+        };
+    }
+
+    private static boolean controllerMayUse(String root, JavaClass controller, JavaClass target) {
+        String targetPackage = target.getPackageName();
+        if (target.isPrimitive()
+                || target.equals(controller)
+                || inOrUnder(targetPackage, root + ".platform")
+                || CONTROLLER_LIBRARIES.stream().anyMatch(library -> inOrUnder(targetPackage, library))) {
+            return true;
+        }
+        if (targetPackage.equals(controller.getPackageName())) {
+            return target.isRecord() || target.isAnnotatedWith("org.springframework.stereotype.Service");
+        }
+        Optional<String> feature = featureOf(root, target);
+        return feature.isPresent() && targetPackage.equals(root + "." + feature.get()) && target.isRecord();
+    }
+
     private ArchitectureRules() {}
 
     /**
@@ -145,6 +200,10 @@ final class ArchitectureRules {
                 }
             }
         };
+    }
+
+    private static boolean inOrUnder(String packageName, String prefix) {
+        return packageName.equals(prefix) || packageName.startsWith(prefix + ".");
     }
 
     private static Optional<String> featureOf(String root, JavaClass javaClass) {

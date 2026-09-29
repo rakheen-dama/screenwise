@@ -13,6 +13,9 @@ class AppArchitectureTest {
             ArchitectureRules.featuresUseOnlyEachOthersPublishedApi(ArchitectureRules.APP_ROOT);
 
     @ArchTest
+    static final ArchRule controllersAreThin = ArchitectureRules.controllersAreThin(ArchitectureRules.APP_ROOT);
+
+    @ArchTest
     static final ArchRule requestPathNeverWaitsOnTheDatabase =
             ArchitectureRules.REQUEST_PATH_NEVER_WAITS_ON_THE_DATABASE;
 
