@@ -2,7 +2,7 @@
 id: T-038
 title: Latency benchmark and performance gate
 phase: 1
-status: todo
+status: in_progress
 owner: agent
 model: opus
 depends_on: [T-026, T-034]
