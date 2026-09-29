@@ -2,9 +2,13 @@ package za.co.screenwise.app.screening;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -22,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -104,7 +109,8 @@ class ScreenControllerTest {
                 .andExpect(jsonPath("$.decisionId").isString())
                 .andExpect(jsonPath("$.verdict").value("ALLOW"))
                 .andExpect(jsonPath("$.confidence").value(1.0))
-                .andExpect(jsonPath("$.categories").isEmpty())
+                .andExpect(jsonPath("$.categories.length()").value(Category.values().length))
+                .andExpect(jsonPath("$.categories[*].severity", everyItem(is("NONE"))))
                 .andExpect(jsonPath("$.reasonCodes").isEmpty())
                 .andExpect(jsonPath("$.recommendedAction").value("NONE"))
                 .andExpect(jsonPath("$.versions.lexicon").value(7))
@@ -249,6 +255,46 @@ class ScreenControllerTest {
                 .andExpect(jsonPath("$.detail").value("The request body must be application/json."))
                 .andExpect(content().string(not(containsString("text/plain"))))
                 .andExpect(content().string(not(containsString("zzbadword"))));
+    }
+
+    @Test
+    void anotherMethodIs405ProblemDetailsNamingTheAllowedMethodNotTheOneSent() throws Exception {
+        mvc.perform(get("/v1/screen").requestAttr(ClientId.ATTRIBUTE, CLIENT))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(header().string(HttpHeaders.ALLOW, "POST"))
+                .andExpect(jsonPath("$.status").value(405))
+                .andExpect(jsonPath("$.detail")
+                        .value("This method is not allowed here; the Allow header lists those that are."))
+                .andExpect(content().string(not(containsString("GET"))));
+    }
+
+    @Test
+    void aClientThatAcceptsOnlyAnotherMediaTypeGets406ProblemDetails() throws Exception {
+        mvc.perform(post("/v1/screen")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.TEXT_HTML)
+                        .requestAttr(ClientId.ATTRIBUTE, CLIENT)
+                        .content(body("Riverbank Runners Club")))
+                .andExpect(status().isNotAcceptable())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(406))
+                .andExpect(
+                        jsonPath("$.detail").value("Responses are application/json; the Accept header must allow it."))
+                .andExpect(content().string(not(containsString("text/html"))));
+        assertThat(decisions.queued()).as("nothing screened or written").isZero();
+    }
+
+    @Test
+    void aClientThatAcceptsOnlyJsonStillGetsProblemDetailsForAnError() throws Exception {
+        mvc.perform(post("/v1/screen")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON)
+                        .requestAttr(ClientId.ATTRIBUTE, CLIENT)
+                        .content(body("")))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("text must not be blank."));
     }
 
     @Test

@@ -1,0 +1,364 @@
+openapi: 3.1.0
+info:
+  description: "Screens short user text for profanity, hate speech and restricted\
+    \ names. Responses carry reason codes, never the input or what matched. Errors\
+    \ are RFC 9457 problem details whose detail names the field or rule, never the\
+    \ value sent. Another method on one of these paths is 405 with an Allow header."
+  title: Screenwise API
+  version: v1
+servers:
+- url: /
+security:
+- bearer: []
+paths:
+  /v1/decisions/{id}:
+    get:
+      operationId: get
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DecisionResponse"
+          description: OK
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "406":
+          $ref: "#/components/responses/NotAcceptable"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      tags:
+      - decision-controller
+  /v1/decisions/{id}/deep-review:
+    post:
+      operationId: review
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: mode
+        required: false
+        schema:
+          type: string
+          default: sync
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DecisionResponse"
+          description: OK
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "406":
+          $ref: "#/components/responses/NotAcceptable"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      tags:
+      - deep-review-controller
+  /v1/screen:
+    post:
+      operationId: screen
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScreenRequestBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DecisionResponse"
+          description: OK
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "406":
+          $ref: "#/components/responses/NotAcceptable"
+        "413":
+          $ref: "#/components/responses/ContentTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      tags:
+      - screen-controller
+components:
+  responses:
+    BadRequest:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      description: "The request breaks a validation rule; detail names the field and\
+        \ the rule, never the value."
+    Conflict:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      description: Only a REVIEW decision can be deep-reviewed.
+    ContentTooLarge:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      description: The request body is over the cap (8 KB).
+    Forbidden:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      description: The token lacks the call's scope (Bearer error="insufficient_scope").
+      headers:
+        WWW-Authenticate:
+          description: The bearer challenge.
+          schema:
+            type: string
+    NotAcceptable:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      description: The Accept header does not allow application/json.
+    NotFound:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      description: "No decision with that id for this client, whether or not another\
+        \ has one."
+    ServiceUnavailable:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      description: The decision store cannot take or answer the call; Retry-After
+        says how many seconds to wait.
+      headers:
+        Retry-After:
+          description: Seconds to wait.
+          schema:
+            type: integer
+            format: int32
+    TooManyRequests:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      description: Over the client's rate limit; Retry-After says how many seconds
+        to wait.
+      headers:
+        Retry-After:
+          description: Seconds to wait.
+          schema:
+            type: integer
+            format: int32
+    Unauthorized:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      description: "No valid bearer token. The challenge is Bearer, or Bearer error=\"\
+        invalid_token\" when a token was presented and rejected, never saying why."
+      headers:
+        WWW-Authenticate:
+          description: The bearer challenge.
+          schema:
+            type: string
+    UnsupportedMediaType:
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+      description: The request body is not application/json.
+  schemas:
+    CategoryScore:
+      type: object
+      properties:
+        category:
+          type: string
+          enum:
+          - PROFANITY
+          - HATE_SPEECH
+          - INSULT
+          - HARASSMENT_OR_ABUSE
+          - SEXUAL
+          - VIOLENCE_OR_THREAT
+          - GRAPHIC
+          - INCITEMENT_POLITICAL
+          - HARMFUL_ACCUSATION
+          - CRIMINAL_AFFILIATION
+          - SCAM_OR_IMPERSONATION
+          - RESTRICTED_NAME
+        score:
+          type: number
+          format: double
+        severity:
+          type: string
+          enum:
+          - NONE
+          - LOW
+          - MEDIUM
+          - HIGH
+          - SEVERE
+        target:
+          type: string
+          enum:
+          - RACE
+          - NATIONALITY
+          - ETHNICITY
+          - RELIGION
+          - SEXUAL_ORIENTATION_GENDER_IDENTITY
+          - GENDER
+          - DISABILITY
+          - ALBINISM
+          - HIV_STATUS
+    DecisionResponse:
+      type: object
+      description: A screening decision. Never contains the input text or what matched.
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryScore"
+        confidence:
+          type: number
+          format: double
+          example: 1.0
+        decisionId:
+          type: string
+          format: uuid
+          example: 0199a7c2-5b1e-7c3a-9f10-2d4e6a8b0c12
+        rationale:
+          type: string
+          example: Escalated to a human reviewer.
+        reasonCodes:
+          type: array
+          example:
+          - CATEGORY_THRESHOLD
+          items:
+            type: string
+            enum:
+            - RESTRICTED_NAME
+            - LEXICON_SEVERE
+            - LEXICON_NEAR_MISS
+            - PAST_DECISION
+            - CATEGORY_THRESHOLD
+            - UNCERTAIN
+        recommendedAction:
+          type: string
+          enum:
+          - NONE
+          - DEEP_REVIEW
+          - HUMAN_REVIEW
+          example: NONE
+        verdict:
+          type: string
+          enum:
+          - ALLOW
+          - BLOCK
+          - REVIEW
+          - ESCALATED
+          example: BLOCK
+        versions:
+          $ref: "#/components/schemas/Versions"
+    Problem:
+      type: object
+      description: RFC 9457 problem details. Never contains the value sent or the
+        screened text.
+      properties:
+        detail:
+          type: string
+          example: text must not be blank.
+        instance:
+          type: string
+          example: /v1/screen
+        status:
+          type: integer
+          format: int32
+          example: 400
+        title:
+          type: string
+          example: Bad Request
+        type:
+          type: string
+          example: about:blank
+    ScreenRequestBody:
+      type: object
+      description: Text to screen.
+      properties:
+        clientRef:
+          type: string
+          example: grp-88231
+        localeHint:
+          type: string
+          example: zu-ZA
+        policyProfile:
+          type: string
+          example: default
+        text:
+          type: string
+          example: Riverbank Runners Club
+        textType:
+          type: string
+          example: GROUP_NAME
+      required:
+      - text
+      - textType
+    Versions:
+      type: object
+      properties:
+        lexicon:
+          type: integer
+          format: int64
+        model:
+          type: string
+        policy:
+          type: integer
+          format: int64
+  securitySchemes:
+    bearer:
+      bearerFormat: JWT
+      description: "An OAuth2 client-credentials access token (JWT) from the configured\
+        \ issuer. Scopes: screenwise.screen for POST /v1/screen and deep review, screenwise.read\
+        \ for GET /v1/decisions/{id} and /v1/taxonomy, screenwise.appeal for appeals.\
+        \ A missing or rejected token is 401; a token without the call's scope is\
+        \ 403. Screening and deep review are rate limited per client (429 with Retry-After),\
+        \ and a request body over the size cap is 413."
+      scheme: bearer
+      type: http

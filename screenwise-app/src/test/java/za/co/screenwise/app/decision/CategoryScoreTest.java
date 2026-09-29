@@ -2,6 +2,7 @@ package za.co.screenwise.app.decision;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -28,9 +29,16 @@ class CategoryScoreTest {
                 new EvidenceRef("LEX-zz-0002"));
     }
 
+    private static CategoryScore nothing(Category category) {
+        return new CategoryScore(category, null, 0.0, Severity.NONE);
+    }
+
     @Test
-    void noSignalsNoCategories() {
-        assertThat(CategoryScore.from(List.of())).isEmpty();
+    void noSignalsReportsEveryCategoryAtZeroInTaxonomyOrder() {
+        assertThat(CategoryScore.from(List.of()))
+                .containsExactlyElementsOf(Arrays.stream(Category.values())
+                        .map(CategoryScoreTest::nothing)
+                        .toList());
     }
 
     @Test
@@ -41,11 +49,28 @@ class CategoryScoreTest {
                 hate(TargetGroup.RELIGION, Severity.SEVERE, 1.0),
                 hate(TargetGroup.RACE, Severity.MEDIUM, 0.5)));
 
-        assertThat(scores)
+        assertThat(scores.subList(0, 4))
                 .containsExactly(
                         new CategoryScore(Category.PROFANITY, null, 0.9, Severity.HIGH),
                         new CategoryScore(Category.HATE_SPEECH, TargetGroup.RACE, 0.5, Severity.MEDIUM),
-                        new CategoryScore(Category.HATE_SPEECH, TargetGroup.RELIGION, 1.0, Severity.SEVERE));
+                        new CategoryScore(Category.HATE_SPEECH, TargetGroup.RELIGION, 1.0, Severity.SEVERE),
+                        nothing(Category.INSULT));
+    }
+
+    @Test
+    void aCategoryThatFiredHasOnlyItsOwnEntriesAndEveryOtherOneEntryAtZero() {
+        List<CategoryScore> scores = CategoryScore.from(List.of(hate(TargetGroup.RACE, Severity.HIGH, 0.9)));
+
+        assertThat(scores).hasSize(Category.values().length);
+        assertThat(scores)
+                .filteredOn(score -> score.category() == Category.HATE_SPEECH)
+                .containsExactly(new CategoryScore(Category.HATE_SPEECH, TargetGroup.RACE, 0.9, Severity.HIGH));
+        assertThat(scores)
+                .filteredOn(score -> score.category() != Category.HATE_SPEECH)
+                .containsExactlyElementsOf(Arrays.stream(Category.values())
+                        .filter(category -> category != Category.HATE_SPEECH)
+                        .map(CategoryScoreTest::nothing)
+                        .toList());
     }
 
     @Test
@@ -61,6 +86,7 @@ class CategoryScoreTest {
                 new EvidenceRef("LEX-zz-0004"));
 
         assertThat(CategoryScore.from(List.of(targeted, untargeted)))
+                .filteredOn(score -> score.category() == Category.INSULT)
                 .extracting(CategoryScore::target)
                 .containsExactly(null, TargetGroup.GENDER);
     }

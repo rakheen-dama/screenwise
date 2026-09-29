@@ -66,6 +66,20 @@ class ArchitectureRulesTest {
     }
 
     @Test
+    void thinControllerRuleRejectsAnotherFeaturesServiceARepositoryAndCore() {
+        String fixtures = FIXTURE_ROOT + ".thin";
+        String details = details(ArchitectureRules.controllersAreThin(fixtures)
+                .evaluate(new ClassFileImporter().importPackages(fixtures)));
+
+        assertThat(details)
+                .contains("FatController")
+                .contains("thin.delta.DeltaService")
+                .contains("thin.gamma.GammaRepository")
+                .contains("za.co.screenwise.core.taxonomy.Severity")
+                .doesNotContain("GammaController");
+    }
+
+    @Test
     void fixturesNeverRunAsTests() {
         ArchitectureRules.FIXTURES_NEVER_RUN.check(new ClassFileImporter().importPackages(FIXTURE_ROOT));
     }

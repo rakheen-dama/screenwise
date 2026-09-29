@@ -72,12 +72,42 @@ class ApiAccessTest {
         assertThat(allows(method, path, null)).isTrue();
     }
 
-    @ParameterizedTest(name = "{0} {1} is denied")
+    @ParameterizedTest(name = "{0} {1} reaches the application for any client, which answers 405")
     @CsvSource({
-        // Another method on a known path.
         "GET, /v1/screen",
+        "HEAD, /v1/screen",
+        "PUT, /v1/screen",
         "DELETE, /v1/decisions/0199a7c2-5b1e-7c3a-9f10-2d4e6a8b0c12",
         "POST, /v1/decisions/0199a7c2-5b1e-7c3a-9f10-2d4e6a8b0c12",
+        "GET, /v1/decisions/0199a7c2-5b1e-7c3a-9f10-2d4e6a8b0c12/deep-review",
+        "GET, /v1/decisions/0199a7c2-5b1e-7c3a-9f10-2d4e6a8b0c12/appeal",
+        "POST, /v1/taxonomy",
+    })
+    void anotherMethodOnAClientApiPathNeedsATokenButNoScope(String method, String path) {
+        assertThat(allows(method, path, client())).isTrue();
+        assertThat(allows(method, path, client("screenwise.other"))).isTrue();
+        assertThat(allows(method, path, anonymous())).isFalse();
+        assertThat(allows(method, path, null)).isFalse();
+    }
+
+    @ParameterizedTest(name = "HEAD {0} needs {1}, as GET does")
+    @CsvSource({
+        "/v1/decisions/0199a7c2-5b1e-7c3a-9f10-2d4e6a8b0c12, screenwise.read",
+        "/v1/taxonomy, screenwise.read",
+        "/actuator/health/liveness, ",
+    })
+    void headIsJudgedAsGetBecauseSpringServesItThroughTheGetHandler(String path, @Nullable String scope) {
+        if (scope == null) {
+            assertThat(allows("HEAD", path, null)).isTrue();
+            return;
+        }
+        assertThat(allows("HEAD", path, client(scope))).isTrue();
+        assertThat(allows("HEAD", path, client("screenwise.screen"))).isFalse();
+        assertThat(allows("HEAD", path, client())).isFalse();
+    }
+
+    @ParameterizedTest(name = "{0} {1} is denied")
+    @CsvSource({
         // Paths nobody named.
         "GET, /v1/unknown",
         "POST, /v1/decisions/a/b/deep-review",

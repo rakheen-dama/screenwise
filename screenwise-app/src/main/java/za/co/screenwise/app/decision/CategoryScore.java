@@ -2,6 +2,7 @@ package za.co.screenwise.app.decision;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +16,12 @@ import za.co.screenwise.core.taxonomy.TargetGroup;
  * One category's score in an API response: the highest score and severity among the signals for
  * that category and target group. What fired stays inside the service; only this summary leaves.
  *
+ * <p>A response lists every category a profile checks, which is the whole taxonomy: a profile needs
+ * thresholds for every category but RESTRICTED_NAME ({@link za.co.screenwise.core.policy.PolicyProfile}),
+ * and rule 1 always checks names. So the list needs no profile, and a decision read back later lists
+ * the same categories as the first call did. If a profile can ever leave a category out, the checked
+ * set has to be recorded with the decision.
+ *
  * @param category the category
  * @param target the target group, absent from the JSON when there is none
  * @param score the highest signal score, in [0, 1]
@@ -27,16 +34,23 @@ public record CategoryScore(Category category, @Nullable TargetGroup target, dou
     private static final Comparator<CategoryScore> ORDER = Comparator.comparing(CategoryScore::category)
             .thenComparing(CategoryScore::target, Comparator.nullsFirst(Comparator.naturalOrder()));
 
-    // SKELETON: completed by T-033 (per-category scores for every category the profile checks)
-    /** Summarises {@code signals} per category and target group, in taxonomy order. */
+    /**
+     * Summarises {@code signals} per category and target group, in taxonomy order, with one entry at
+     * score 0 and severity NONE, without a target, for each category no signal reached.
+     */
     public static List<CategoryScore> from(List<Signal> signals) {
         Map<Key, CategoryScore> byKey = new LinkedHashMap<>();
+        EnumSet<Category> fired = EnumSet.noneOf(Category.class);
         for (Signal signal : signals) {
             Key key = new Key(signal.category(), signal.targetGroup().orElse(null));
             byKey.merge(
                     key,
                     new CategoryScore(key.category(), key.target(), signal.score(), signal.severity()),
                     CategoryScore::max);
+            fired.add(signal.category());
+        }
+        for (Category category : EnumSet.complementOf(fired)) {
+            byKey.put(new Key(category, null), new CategoryScore(category, null, 0.0, Severity.NONE));
         }
         return byKey.values().stream().sorted(ORDER).toList();
     }

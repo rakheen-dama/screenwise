@@ -18,7 +18,10 @@ class ScreenController {
         this.screening = screening;
     }
 
-    @PostMapping(path = "/v1/screen", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(
+            path = "/v1/screen",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
     DecisionResponse screen(
             @RequestBody ScreenRequestBody body, @RequestAttribute(ClientId.ATTRIBUTE) ClientId client) {
         return screening.screen(client, body);
