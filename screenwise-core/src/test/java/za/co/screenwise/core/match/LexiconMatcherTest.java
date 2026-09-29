@@ -754,13 +754,13 @@ class LexiconMatcherTest {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> LexiconMatcher.build(
                         List.of(entry("LEX-zz-0099", empty, MatchMode.STEM)), NORMALISER, NO_VOCABULARY))
-                .withMessage("entry LEX-zz-0099, term, normalises to nothing");
+                .withMessage("term of entry LEX-zz-0099 normalises to nothing");
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> LexiconMatcher.build(
                         List.of(entry("LEX-zz-0099", ROOT, MatchMode.STEM, List.of(), List.of("zzroot x", empty))),
                         NORMALISER,
                         NO_VOCABULARY))
-                .withMessage("entry LEX-zz-0099, allow-phrase 2, normalises to nothing");
+                .withMessage("allow-phrase 2 of entry LEX-zz-0099 normalises to nothing");
         // Only ACTIVE entries are indexed, so only they are checked.
         assertThat(LexiconMatcher.build(List.of(retired), NORMALISER, NO_VOCABULARY))
                 .isNotNull();

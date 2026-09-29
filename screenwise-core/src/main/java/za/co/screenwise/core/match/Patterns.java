@@ -20,7 +20,7 @@ final class Patterns {
      */
     static int[] nonEmpty(int[] codePoints, String id, String field) {
         if (codePoints.length == 0) {
-            throw new IllegalArgumentException("entry " + id + ", " + field + ", normalises to nothing");
+            throw new IllegalArgumentException(field + " of entry " + id + " normalises to nothing");
         }
         return codePoints;
     }

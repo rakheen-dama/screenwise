@@ -168,7 +168,7 @@ class ScreeningEngineTest {
         LexiconEntry withEmptyVariant = new LexiconEntry(
                 badword.id(),
                 badword.term(),
-                List.of("zzbadwerd", "​"),
+                List.of("zzbadwerd", "\u200B"),
                 badword.languages(),
                 badword.category(),
                 badword.targetGroup(),
@@ -187,7 +187,7 @@ class ScreeningEngineTest {
                 brand.listType(),
                 brand.matchRule(),
                 brand.qualifiers(),
-                List.of("‍​"),
+                List.of("\u200D\u200B"),
                 brand.legalBasis(),
                 brand.owner(),
                 brand.reviewDate(),
@@ -197,12 +197,12 @@ class ScreeningEngineTest {
                         .lexicon(List.of(withEmptyVariant))
                         .build())
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("lexicon: entry LEX-zz-0001, variant 2, normalises to nothing");
+                .hasMessage("lexicon: variant 2 of entry LEX-zz-0001 normalises to nothing");
         assertThatThrownBy(() -> new SnapshotBuilder(1)
                         .restrictedNames(List.of(withEmptyException))
                         .build())
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("restricted names: entry RN-0001, exception 1, normalises to nothing");
+                .hasMessage("restricted names: exception 1 of entry RN-0001 normalises to nothing");
     }
 
     @Test

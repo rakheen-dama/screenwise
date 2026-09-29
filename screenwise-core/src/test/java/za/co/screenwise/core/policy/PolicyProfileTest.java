@@ -444,6 +444,15 @@ class PolicyProfileTest {
                     SignalSource.LEXICON, Category.PROFANITY, Severity.MEDIUM, 1.0, new EvidenceRef("LEX-zz-0009"));
             Signal fuzzyHigh = signal(SignalSource.LEXICON_FUZZY, Category.PROFANITY, Severity.HIGH, 0.75);
 
+            Signal otherFuzzyHigh = new Signal(
+                    SignalSource.LEXICON_FUZZY,
+                    Category.PROFANITY,
+                    Severity.HIGH,
+                    0.75,
+                    new EvidenceRef("LEX-zz-0010"));
+
+            // Two near misses of HIGH terms: a sum (1.5) or noisy-OR (0.94) would cross HIGH's block threshold (0.8).
+            assertThat(decide(FULL, fuzzyHigh, otherFuzzyHigh).verdict()).isEqualTo(Verdict.REVIEW);
             // MEDIUM profanity reviews under default however often it occurs, and does not lift the HIGH cell.
             assertThat(decide(FULL, medium, otherMedium, medium, fuzzyHigh).verdict())
                     .isEqualTo(Verdict.REVIEW);

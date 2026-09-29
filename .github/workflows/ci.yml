@@ -42,7 +42,8 @@ jobs:
           path: |
             **/target/surefire-reports/**
             **/target/site/jacoco/**
-            **/target/golden-set-report.*
+            **/target/golden-set/**
+            **/target/measurements/**
           if-no-files-found: ignore
 
   e2e:

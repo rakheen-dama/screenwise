@@ -13,8 +13,9 @@ import java.util.Set;
  *
  * @param text the text as the client sent it
  * @param textType what kind of text it is
- * @param localeHint the client's guess at the language; adjusts weights, never skips a check, and
- *     is never used for case conversion, which always uses {@link Locale#ROOT}
+ * @param localeHint the client's guess at the language; changes no signal in Phase 1 (design 5.2,
+ *     "The locale hint"), never skips a check, and is never used for case conversion, which always
+ *     uses {@link Locale#ROOT}
  * @param policyProfile the policy profile to decide with, never blank
  * @param verifiedOwnerClaims restricted-name ids the client claims verified ownership of; the policy
  *     honours a claim only where the profile permits it (docs/design/08-restricted-names.md,

@@ -36,7 +36,7 @@ For every row, a category (or `ALL`) in a language (or `ALL`); an item counts in
 - **The `ALL` row** also reports verdict metrics: `resolution` (share not `REVIEW`), `falseAllowRate` (answered `ALLOW` but should not have been, over all answered `ALLOW`) and `falseBlockRate` (the same for `BLOCK`), plus a confusion matrix of expected by observed verdicts per language.
 - A metric with nothing to divide by is **undefined**, never 0.
 
-From T-010, when the engine exists, the synthetic examples are gated by exact match (`assertNoMismatches`): every item must get its verdict and categories. The curated set is gated by `baseline.json`. Until then `verify` validates the files' format only.
+From T-010, when the engine exists, the synthetic examples are gated by exact match (`assertNoMismatches`): every item must get its verdict and categories. From T-026 the curated set runs through the engine built from the repository's data (`CuratedGoldenSetTest`), gated by `baseline.json`.
 
 ## `baseline.json`
 
@@ -57,4 +57,4 @@ From T-010, when the engine exists, the synthetic examples are gated by exact ma
 
 A limit fails when its value is below the minimum or above the maximum, when its row has no items, or when its metric is undefined, so a gate cannot pass because the set lost coverage. The file starts with no limits: there are no real items yet (H-005). Raising a minimum or lowering a maximum is welcome; loosening one needs a human-approved PR that says why.
 
-A run writes `golden-set-report.md` and `.json` through `GoldenSetReport` (the engine run that T-010 and T-026 add to `verify` writes them to `target/`): versions seen (with a warning if they changed during the run), every row's counts and metrics, the confusion matrices, mismatched items by id with their expected and observed verdicts and categories, and baseline failures.
+A run writes `golden-set-report.md` and `.json` through `GoldenSetReport` (the curated run in `verify` writes them to `screenwise-core/target/golden-set/`, which CI keeps as an artefact): versions seen (with a warning if they changed during the run), every row's counts and metrics, the confusion matrices, mismatched items by id with their expected and observed verdicts and categories, and baseline failures.

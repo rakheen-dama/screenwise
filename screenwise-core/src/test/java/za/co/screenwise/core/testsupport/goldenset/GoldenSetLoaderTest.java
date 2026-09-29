@@ -437,8 +437,7 @@ class GoldenSetLoaderTest {
         assertThat(thrown.problems()).extracting(DataProblem::source).containsOnly("b-set.jsonl");
         assertThat(thrown.problems())
                 .extracting(DataProblem::entryId)
-                .containsOnly(Optional.of("GS-ZZ-0001"), Optional.of("GS-ZZ-0009"))
-                .contains(Optional.of("GS-ZZ-0001"), Optional.of("GS-ZZ-0009"));
+                .containsOnly(Optional.of("GS-ZZ-0001"), Optional.of("GS-ZZ-0009"));
         assertThat(thrown).hasMessageNotContaining("zzb4dw0rd");
     }
 }

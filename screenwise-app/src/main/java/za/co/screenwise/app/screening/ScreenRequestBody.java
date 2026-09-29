@@ -13,7 +13,8 @@ import za.co.screenwise.app.platform.Redacted;
  * @param textType what kind of text it is; {@code GROUP_NAME} today
  * @param policyProfile the profile to decide with; {@value ScreeningService#DEFAULT_PROFILE} when absent
  * @param clientRef the client's own reference for the item
- * @param localeHint a BCP 47 tag; adjusts weights, never skips a check
+ * @param localeHint a BCP 47 tag; a hint only, which changes no signal in Phase 1 (design 5.2) and
+ *     never skips a check
  */
 @Schema(description = "Text to screen.")
 record ScreenRequestBody(

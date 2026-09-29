@@ -255,7 +255,7 @@ class RestrictedNameMatcherTest {
                         List.of(entry("RN-9", empty, List.of(), RestrictedMatchRule.CONTAINS_WORD, List.of())),
                         NORMALISER))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("entry RN-9, name, normalises to nothing");
+                .hasMessage("name of entry RN-9 normalises to nothing");
         assertThatThrownBy(() -> RestrictedNameMatcher.build(
                         List.of(entry(
                                 "RN-9",
@@ -265,7 +265,7 @@ class RestrictedNameMatcherTest {
                                 List.of())),
                         NORMALISER))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("entry RN-9, alias 2, normalises to nothing");
+                .hasMessage("alias 2 of entry RN-9 normalises to nothing");
         assertThatThrownBy(() -> RestrictedNameMatcher.build(
                         List.of(entry(
                                 "RN-9",
@@ -275,6 +275,6 @@ class RestrictedNameMatcherTest {
                                 List.of(empty))),
                         NORMALISER))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("entry RN-9, qualifier 1, normalises to nothing");
+                .hasMessage("qualifier 1 of entry RN-9 normalises to nothing");
     }
 }

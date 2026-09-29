@@ -2,21 +2,27 @@ package za.co.screenwise.core;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestReporter;
@@ -45,7 +51,8 @@ import za.co.screenwise.core.testsupport.StressInputs;
  * lexicon entries, 2,000 of them fuzzy, 1,000 restricted names and 2 million vocabulary tokens.
  * The retained heap of one snapshot, the engine's latency on a 100 code point name after warm-up,
  * and screening while a second snapshot of that size is built and swapped in. Numbers go to the
- * Surefire report through {@link TestReporter}; the JMH benchmark and capacity profile are T-038's.
+ * Surefire report through {@link TestReporter} and to {@code target/measurements/}, which CI keeps;
+ * the JMH benchmark and capacity profile are T-038's.
  */
 class EngineSnapshotScaleTest {
 
@@ -83,6 +90,11 @@ class EngineSnapshotScaleTest {
     private static long retainedBytes;
     private static double buildSeconds;
 
+    /** Where the numbers are kept for CI's artefacts: Surefire drops {@link TestReporter} entries. */
+    private static final Path MEASUREMENTS = Path.of("target", "measurements", "engine-snapshot-scale.properties");
+
+    private static final Map<String, String> MEASURED = new ConcurrentSkipListMap<>();
+
     @BeforeAll
     static void buildTheReferenceSnapshot() {
         long before = usedAfterGc();
@@ -94,8 +106,8 @@ class EngineSnapshotScaleTest {
 
     @Test
     void oneSnapshotOfTheReferenceDataFitsItsBound(TestReporter reporter) {
-        reporter.publishEntry("snapshot.retainedMegabytes", megabytes(retainedBytes));
-        reporter.publishEntry("snapshot.buildSeconds", String.format("%.2f", buildSeconds));
+        publish(reporter, "snapshot.retainedMegabytes", megabytes(retainedBytes));
+        publish(reporter, "snapshot.buildSeconds", String.format("%.2f", buildSeconds));
 
         assertThat(reference.vocabulary().size()).isEqualTo(TOKENS);
         assertThat(retainedBytes).isPositive().isLessThan(HEAP_BOUND_BYTES);
@@ -114,10 +126,10 @@ class EngineSnapshotScaleTest {
         double[] ordinaryMillis = timesMillis(engine, ordinary, 20_000);
         double[] expandingMillis = timesMillis(engine, request(StressInputs.mostExpanding()), 5_000);
 
-        reporter.publishEntry("engine.ordinary.meanMillis", String.format("%.3f", mean(ordinaryMillis)));
-        reporter.publishEntry("engine.ordinary.p99Millis", String.format("%.3f", p99(ordinaryMillis)));
-        reporter.publishEntry("engine.mostExpanding.meanMillis", String.format("%.3f", mean(expandingMillis)));
-        reporter.publishEntry("engine.mostExpanding.p99Millis", String.format("%.3f", p99(expandingMillis)));
+        publish(reporter, "engine.ordinary.meanMillis", String.format("%.3f", mean(ordinaryMillis)));
+        publish(reporter, "engine.ordinary.p99Millis", String.format("%.3f", p99(ordinaryMillis)));
+        publish(reporter, "engine.mostExpanding.meanMillis", String.format("%.3f", mean(expandingMillis)));
+        publish(reporter, "engine.mostExpanding.p99Millis", String.format("%.3f", p99(expandingMillis)));
         assertThat(p99(ordinaryMillis))
                 .as("p99 milliseconds to screen 100 code points")
                 .isLessThan(P99_BUDGET_MILLIS);
@@ -180,14 +192,29 @@ class EngineSnapshotScaleTest {
         for (Future<Measured> worker : workers) {
             all.merge(worker.get());
         }
-        reporter.publishEntry("swap.buildSeconds", String.format("%.2f", builtIn / 1e9));
-        reporter.publishEntry("swap.screens", String.valueOf(all.count));
-        reporter.publishEntry("swap.p99Millis", String.format("%.3f", p99(all.millis())));
-        reporter.publishEntry(
+        publish(reporter, "swap.buildSeconds", String.format("%.2f", builtIn / 1e9));
+        publish(reporter, "swap.screens", String.valueOf(all.count));
+        publish(reporter, "swap.p99Millis", String.format("%.3f", p99(all.millis())));
+        publish(
+                reporter,
                 "swap.maxMillis",
                 String.format("%.3f", Arrays.stream(all.millis()).max().orElse(0)));
         assertThat(all.problems).as("results mixing two snapshots").isEmpty();
         assertThat(seen).containsExactlyInAnyOrder(new Versions(1, "none", 1), new Versions(2, "none", 1));
+    }
+
+    @AfterAll
+    static void writeTheMeasurements() throws IOException {
+        Files.createDirectories(MEASUREMENTS.getParent());
+        StringBuilder lines = new StringBuilder();
+        MEASURED.forEach(
+                (key, value) -> lines.append(key).append('=').append(value).append('\n'));
+        Files.writeString(MEASUREMENTS, lines);
+    }
+
+    private static void publish(TestReporter reporter, String key, String value) {
+        reporter.publishEntry(key, value);
+        MEASURED.put(key, value);
     }
 
     /** Latencies of one screener, kept in a growable array: boxing them would add GC to what is measured. */
