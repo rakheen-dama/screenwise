@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -16,6 +17,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import za.co.screenwise.core.data.BenignVocabulary;
 import za.co.screenwise.core.data.VocabularyKind;
@@ -91,6 +93,41 @@ class ScreeningEngineTest {
                     .containsExactly(SignalSource.LEXICON_FUZZY_BENIGN);
             assertThat(unlisted.verdict()).as(profile.name()).isEqualTo(Verdict.BLOCK);
             assertThat(unlisted.reasonCodes()).as(profile.name()).containsExactly(ReasonCode.LEXICON_SEVERE);
+        }
+    }
+
+    /**
+     * Design 5.2, *The locale hint*: no effect in Phase 1. Terms of one language, of two, a universal
+     * term and its near miss, a derived and a fuzzy hit, under a hint naming each entry's language,
+     * another language, an undetermined one and none.
+     */
+    @Test
+    void theLocaleHintChangesNoResult() {
+        ScreeningEngine engine = new ScreeningEngine(
+                ExampleData.snapshotBuilder(1).profiles(PolicyProfile.builtIn()).build());
+        List<String> texts = List.of(
+                "zzbadword club",
+                "zzmild society",
+                "abazzrootini club",
+                "zzmark stokvel",
+                "zzslurlongtirm runners",
+                SyntheticTokens.EVERYWHERE + " club",
+                SyntheticTokens.EVERYWHERE_NEAR_MISS + " club",
+                "riverbank runners club");
+        List<Locale> hints = Stream.of("en", "af", "zu", "xh", "fr", "und", "en-ZA")
+                .map(Locale::forLanguageTag)
+                .toList();
+        for (String text : texts) {
+            for (PolicyProfile profile : PolicyProfile.builtIn()) {
+                ScreeningResult unhinted =
+                        engine.screen(new ScreeningRequest(text, TextType.GROUP_NAME, profile.name()));
+                for (Locale hint : hints) {
+                    assertThat(engine.screen(
+                                    new ScreeningRequest(text, TextType.GROUP_NAME, Optional.of(hint), profile.name())))
+                            .as("%s under %s", hint, profile.name())
+                            .isEqualTo(unhinted);
+                }
+            }
         }
     }
 
