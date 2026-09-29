@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 import za.co.screenwise.core.data.BenignVocabulary;
 import za.co.screenwise.core.data.LexiconEntry;
 import za.co.screenwise.core.data.RestrictedName;
@@ -86,9 +87,12 @@ public final class SnapshotBuilder {
     }
 
     /**
-     * Builds the matchers and the vocabulary index.
+     * Builds the matchers and the vocabulary index. A failure names the component and, where one
+     * row is at fault, its id and field, never a value: the message is logged when a reload fails.
+     * A vocabulary token that normalises to nothing is left out, not refused ({@link VocabularyIndex#build}).
      *
-     * @throws IllegalArgumentException if two profiles share a name, or {@link EngineSnapshot} rejects the result
+     * @throws IllegalArgumentException if two profiles share a name, an ACTIVE entry has a spelling
+     *     that normalises to nothing, or {@link EngineSnapshot} rejects the result
      */
     public EngineSnapshot build() {
         Map<String, PolicyProfile> byName = new HashMap<>();
@@ -102,12 +106,20 @@ public final class SnapshotBuilder {
         VocabularyIndex vocabulary = VocabularyIndex.build(vocabularies, normaliser);
         return new EngineSnapshot(
                 normaliser,
-                LexiconMatcher.build(lexicon, normaliser, vocabulary),
-                RestrictedNameMatcher.build(restrictedNames, normaliser),
+                component("lexicon", () -> LexiconMatcher.build(lexicon, normaliser, vocabulary)),
+                component("restricted names", () -> RestrictedNameMatcher.build(restrictedNames, normaliser)),
                 vocabulary,
                 byName,
                 lexiconVersion,
                 model,
                 similarity);
+    }
+
+    private static <T> T component(String name, Supplier<T> build) {
+        try {
+            return build.get();
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(name + ": " + e.getMessage(), e);
+        }
     }
 }

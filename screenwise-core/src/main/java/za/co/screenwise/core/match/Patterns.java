@@ -12,6 +12,19 @@ final class Patterns {
 
     private Patterns() {}
 
+    /**
+     * {@code codePoints}, the primary form of one field of an entry, when it is not empty.
+     *
+     * @param field names the field and never its value, such as {@code variant 2}
+     * @throws IllegalArgumentException naming the entry and the field, if it is empty
+     */
+    static int[] nonEmpty(int[] codePoints, String id, String field) {
+        if (codePoints.length == 0) {
+            throw new IllegalArgumentException(field + " of entry " + id + " normalises to nothing");
+        }
+        return codePoints;
+    }
+
     /** The primary normalised form of {@code spelling}, as code points. */
     static int[] of(String spelling, Normaliser normaliser) {
         return normaliser.normalise(spelling).getFirst().text().codePoints().toArray();

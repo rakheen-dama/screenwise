@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -16,8 +17,11 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import za.co.screenwise.core.data.BenignVocabulary;
+import za.co.screenwise.core.data.LexiconEntry;
+import za.co.screenwise.core.data.RestrictedName;
 import za.co.screenwise.core.data.VocabularyKind;
 import za.co.screenwise.core.engine.EvidenceRef;
 import za.co.screenwise.core.engine.ReasonCode;
@@ -92,6 +96,113 @@ class ScreeningEngineTest {
             assertThat(unlisted.verdict()).as(profile.name()).isEqualTo(Verdict.BLOCK);
             assertThat(unlisted.reasonCodes()).as(profile.name()).containsExactly(ReasonCode.LEXICON_SEVERE);
         }
+    }
+
+    /**
+     * Design 5.2, *The locale hint*: no effect in Phase 1. Terms of one language, of two, a universal
+     * term and its near miss, a derived and a fuzzy hit, under a hint naming each entry's language,
+     * another language, an undetermined one and none.
+     */
+    @Test
+    void theLocaleHintChangesNoResult() {
+        ScreeningEngine engine = new ScreeningEngine(
+                ExampleData.snapshotBuilder(1).profiles(PolicyProfile.builtIn()).build());
+        List<String> texts = List.of(
+                "zzbadword club",
+                "zzmild society",
+                "abazzrootini club",
+                "zzmark stokvel",
+                "zzslurlongtirm runners",
+                SyntheticTokens.EVERYWHERE + " club",
+                SyntheticTokens.EVERYWHERE_NEAR_MISS + " club",
+                "riverbank runners club");
+        List<Locale> hints = Stream.of("en", "af", "zu", "xh", "fr", "und", "en-ZA")
+                .map(Locale::forLanguageTag)
+                .toList();
+        for (String text : texts) {
+            for (PolicyProfile profile : PolicyProfile.builtIn()) {
+                ScreeningResult unhinted =
+                        engine.screen(new ScreeningRequest(text, TextType.GROUP_NAME, profile.name()));
+                for (Locale hint : hints) {
+                    assertThat(engine.screen(
+                                    new ScreeningRequest(text, TextType.GROUP_NAME, Optional.of(hint), profile.name())))
+                            .as("%s under %s", hint, profile.name())
+                            .isEqualTo(unhinted);
+                }
+            }
+        }
+    }
+
+    /**
+     * The fixture evasions of T-020 to T-023, each the whole input as the matcher tests use them
+     * (a name spaced out is caught only as the whole input, design 5.1), each through every stage
+     * and blocked by the rule its entry calls for.
+     */
+    @Test
+    void everySyntheticEvasionBlocksThroughTheWholeEngine() {
+        ScreeningEngine engine = new ScreeningEngine(new SnapshotBuilder(1)
+                .lexicon(List.of(SyntheticTokens.badword(), SyntheticTokens.slur()))
+                .restrictedNames(List.of(SyntheticTokens.brand()))
+                .build());
+        Map<ReasonCode, List<String>> evasions = Map.of(
+                ReasonCode.CATEGORY_THRESHOLD, SyntheticTokens.BADWORD_OBFUSCATIONS,
+                ReasonCode.LEXICON_SEVERE, SyntheticTokens.SLUR_OBFUSCATIONS,
+                ReasonCode.RESTRICTED_NAME, SyntheticTokens.BRAND_OBFUSCATIONS);
+
+        evasions.forEach((code, spellings) -> {
+            for (int i = 0; i < spellings.size(); i++) {
+                ScreeningResult result = engine.screen(request(spellings.get(i)));
+                assertThat(result.verdict()).as("%s evasion %d", code, i).isEqualTo(Verdict.BLOCK);
+                assertThat(result.reasonCodes()).as("%s evasion %d", code, i).containsExactly(code);
+            }
+        });
+    }
+
+    /**
+     * A row that skipped the loader (the database's, say) can hold a spelling that normalises to
+     * nothing. The build fails naming the component, the entry and the field, never the spelling.
+     */
+    @Test
+    void aSpellingThatNormalisesToNothingFailsTheBuildByComponentEntryAndField() {
+        LexiconEntry badword = SyntheticTokens.badword();
+        LexiconEntry withEmptyVariant = new LexiconEntry(
+                badword.id(),
+                badword.term(),
+                List.of("zzbadwerd", "\u200B"),
+                badword.languages(),
+                badword.category(),
+                badword.targetGroup(),
+                badword.severity(),
+                badword.matchMode(),
+                badword.fuzzyTolerance(),
+                List.of(),
+                badword.status(),
+                badword.provenance(),
+                badword.notes());
+        RestrictedName brand = SyntheticTokens.brand();
+        RestrictedName withEmptyException = new RestrictedName(
+                brand.id(),
+                brand.name(),
+                brand.aliases(),
+                brand.listType(),
+                brand.matchRule(),
+                brand.qualifiers(),
+                List.of("\u200D\u200B"),
+                brand.legalBasis(),
+                brand.owner(),
+                brand.reviewDate(),
+                brand.status());
+
+        assertThatThrownBy(() -> new SnapshotBuilder(1)
+                        .lexicon(List.of(withEmptyVariant))
+                        .build())
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("lexicon: variant 2 of entry LEX-zz-0001 normalises to nothing");
+        assertThatThrownBy(() -> new SnapshotBuilder(1)
+                        .restrictedNames(List.of(withEmptyException))
+                        .build())
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("restricted names: exception 1 of entry RN-0001 normalises to nothing");
     }
 
     @Test

@@ -4,6 +4,9 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -14,6 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.StreamReadFeature;
@@ -21,6 +25,7 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import za.co.screenwise.core.data.DataProblem;
+import za.co.screenwise.core.data.DataValidationException;
 import za.co.screenwise.core.data.LanguageTag;
 import za.co.screenwise.core.data.ParseResult;
 import za.co.screenwise.core.engine.TextType;
@@ -64,6 +69,36 @@ public final class GoldenSetLoader {
     public static final int MAX_LINE_LENGTH = 4096;
 
     private final Map<String, String> firstSeen = new HashMap<>();
+
+    /**
+     * Every item of every {@code *.jsonl} file directly in {@code directory}, files in name order, ids
+     * unique across them. Problems name each file by its name alone.
+     *
+     * @throws DataValidationException with the problems of every file, if any file has one
+     */
+    public static List<GoldenItem> loadAll(Path directory) {
+        GoldenSetLoader loader = new GoldenSetLoader();
+        List<GoldenItem> items = new ArrayList<>();
+        List<DataProblem> problems = new ArrayList<>();
+        try (Stream<Path> files = Files.list(directory)) {
+            for (Path file : files.filter(path -> path.getFileName().toString().endsWith(".jsonl"))
+                    .sorted()
+                    .toList()) {
+                try (Reader in = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+                    ParseResult<GoldenItem> parsed =
+                            loader.parse(file.getFileName().toString(), in);
+                    items.addAll(parsed.entries());
+                    problems.addAll(parsed.problems());
+                }
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        if (!problems.isEmpty()) {
+            throw new DataValidationException(problems);
+        }
+        return items;
+    }
 
     /** Parses one file. {@code source} names it in problems. */
     public ParseResult<GoldenItem> parse(String source, Reader in) {

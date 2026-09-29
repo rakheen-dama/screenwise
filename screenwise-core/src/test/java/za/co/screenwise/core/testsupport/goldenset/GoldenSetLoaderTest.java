@@ -1,18 +1,24 @@
 package za.co.screenwise.core.testsupport.goldenset;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
+import java.io.IOException;
 import java.io.StringReader;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 import za.co.screenwise.core.data.DataProblem;
+import za.co.screenwise.core.data.DataValidationException;
 import za.co.screenwise.core.data.ParseResult;
 import za.co.screenwise.core.engine.TextType;
 import za.co.screenwise.core.engine.Verdict;
@@ -404,5 +410,34 @@ class GoldenSetLoaderTest {
         ObjectNode node = valid();
         node.set("expectedCategories", JSON.readTree("[" + entries + "]"));
         return node;
+    }
+
+    @Test
+    void loadAllReadsEveryJsonlFileOfADirectoryInNameOrder(@TempDir Path directory) throws IOException {
+        Files.writeString(directory.resolve("b-set.jsonl"), VALID.replace("GS-ZZ-0001", "GS-ZZ-0003") + "\n");
+        Files.writeString(
+                directory.resolve("a-set.jsonl"), VALID + "\n\n" + VALID.replace("GS-ZZ-0001", "GS-ZZ-0002") + "\n");
+        Files.writeString(directory.resolve("baseline.json"), "{\"version\":1,\"limits\":[]}");
+        Files.writeString(directory.resolve("README.md"), "# not items");
+
+        assertThat(GoldenSetLoader.loadAll(directory))
+                .extracting(GoldenItem::id)
+                .containsExactly("GS-ZZ-0001", "GS-ZZ-0002", "GS-ZZ-0003");
+    }
+
+    @Test
+    void loadAllReportsEveryProblemOfEveryFileByFileAndIdOnly(@TempDir Path directory) throws IOException {
+        Files.writeString(directory.resolve("a-set.jsonl"), VALID + "\n");
+        Files.writeString(directory.resolve("b-set.jsonl"), VALID + "\n{\"id\":\"GS-ZZ-0009\"}\n");
+
+        DataValidationException thrown =
+                catchThrowableOfType(DataValidationException.class, () -> GoldenSetLoader.loadAll(directory));
+
+        // The duplicate id, then each missing field of the short item.
+        assertThat(thrown.problems()).extracting(DataProblem::source).containsOnly("b-set.jsonl");
+        assertThat(thrown.problems())
+                .extracting(DataProblem::entryId)
+                .containsOnly(Optional.of("GS-ZZ-0001"), Optional.of("GS-ZZ-0009"));
+        assertThat(thrown).hasMessageNotContaining("zzb4dw0rd");
     }
 }

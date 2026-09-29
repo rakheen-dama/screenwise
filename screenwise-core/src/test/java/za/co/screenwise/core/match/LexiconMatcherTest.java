@@ -731,4 +731,38 @@ class LexiconMatcherTest {
         assertThatIllegalArgumentException().isThrownBy(() -> matcher.match(List.of()));
         assertThatIllegalArgumentException().isThrownBy(() -> matcher.match(List.of(candidates.getLast())));
     }
+
+    /** A row that skipped the loader can hold a spelling that normalises to nothing (zero-width alone). */
+    @Test
+    void anEmptySpellingIsRefusedByEntryAndFieldWithoutItsValue() {
+        String empty = "\u200B";
+        LexiconEntry retired = new LexiconEntry(
+                "LEX-zz-0098",
+                empty,
+                List.of(),
+                List.of("zu"),
+                Category.INSULT,
+                Optional.empty(),
+                Severity.MEDIUM,
+                MatchMode.STEM,
+                0,
+                List.of(),
+                EntryStatus.RETIRED,
+                "synthetic fixture",
+                "");
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> LexiconMatcher.build(
+                        List.of(entry("LEX-zz-0099", empty, MatchMode.STEM)), NORMALISER, NO_VOCABULARY))
+                .withMessage("term of entry LEX-zz-0099 normalises to nothing");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> LexiconMatcher.build(
+                        List.of(entry("LEX-zz-0099", ROOT, MatchMode.STEM, List.of(), List.of("zzroot x", empty))),
+                        NORMALISER,
+                        NO_VOCABULARY))
+                .withMessage("allow-phrase 2 of entry LEX-zz-0099 normalises to nothing");
+        // Only ACTIVE entries are indexed, so only they are checked.
+        assertThat(LexiconMatcher.build(List.of(retired), NORMALISER, NO_VOCABULARY))
+                .isNotNull();
+    }
 }

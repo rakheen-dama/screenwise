@@ -92,7 +92,9 @@ class DataDirectoryValidationTest {
                             .parse("examples/golden-set-synthetic.jsonl", in)
                             .entriesOrThrow())
                     .extracting(GoldenItem::id)
-                    .containsExactly("GS-ZZ-0001", "GS-ZZ-0002", "GS-ZZ-0003", "GS-ZZ-0004");
+                    .hasSize(18)
+                    .startsWith("GS-ZZ-0001", "GS-ZZ-0002", "GS-ZZ-0003", "GS-ZZ-0004")
+                    .endsWith("GS-ZZ-0018");
         }
     }
 
