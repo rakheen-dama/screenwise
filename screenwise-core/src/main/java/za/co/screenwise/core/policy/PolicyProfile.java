@@ -41,9 +41,10 @@ import za.co.screenwise.core.taxonomy.Severity;
  *       and 5, not rules 1 and 2 apart from rule 2's near-miss review; when two exact matches disagree, the block wins.
  *   <li>Every other signal's score is held against the profile's {@link Thresholds} for its category
  *       and severity ({@link ReasonCode#CATEGORY_THRESHOLD}). The combined score per category and
- *       severity is the maximum over its signals, which crosses a threshold exactly when one signal
- *       does; T-026 replaces the combination. Signals in {@link Category#RESTRICTED_NAME} from any
- *       other source are ignored: only rule 1 decides names.
+ *       severity is the maximum over its signals, whatever their source, which crosses a threshold
+ *       exactly when one signal does; the design says why no sum or product (section 10, rule 4).
+ *       Signals in {@link Category#RESTRICTED_NAME} from any other source are ignored: only rule 1
+ *       decides names.
  *   <li>When coverage is below {@link Uncertainty#minimumCoverage()} and no model signal is
  *       {@linkplain Uncertainty#isConfident confident}, the input goes to REVIEW ({@link
  *       ReasonCode#UNCERTAIN}).

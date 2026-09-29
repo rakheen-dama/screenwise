@@ -414,6 +414,41 @@ class PolicyProfileTest {
             }
         }
 
+        /** Section 10, rule 4: the combined score of a category and severity is the maximum over its signals. */
+        @Test
+        void lowScoresFromOtherSourcesNeitherLiftNorLowerALexiconHit() {
+            Signal fuzzyHigh = signal(SignalSource.LEXICON_FUZZY, Category.PROFANITY, Severity.HIGH, 0.75);
+            Signal lowSimilarity = signal(SignalSource.SIMILARITY, Category.PROFANITY, Severity.HIGH, 0.3);
+            Signal derivedHigh = signal(SignalSource.LEXICON, Category.PROFANITY, Severity.HIGH, 0.9);
+
+            // Combining the three as independent evidence would give 0.91 and block.
+            assertThat(decide(FULL, fuzzyHigh, model(Severity.HIGH, 0.3), lowSimilarity))
+                    .isEqualTo(new PolicyDecision(Verdict.REVIEW, 1.0, List.of(ReasonCode.CATEGORY_THRESHOLD)));
+            assertThat(decide(FULL, derivedHigh, model(Severity.HIGH, 0.1)))
+                    .isEqualTo(new PolicyDecision(Verdict.BLOCK, 0.9, List.of(ReasonCode.CATEGORY_THRESHOLD)));
+        }
+
+        @Test
+        void aHighScoreFromAnySourceCrossesOnItsOwn() {
+            Signal fuzzyHigh = signal(SignalSource.LEXICON_FUZZY, Category.PROFANITY, Severity.HIGH, 0.75);
+            Signal nearMatch = signal(SignalSource.SIMILARITY, Category.PROFANITY, Severity.HIGH, 0.85);
+
+            assertThat(decide(FULL, fuzzyHigh, nearMatch))
+                    .isEqualTo(new PolicyDecision(Verdict.BLOCK, 0.85, List.of(ReasonCode.CATEGORY_THRESHOLD)));
+        }
+
+        @Test
+        void repeatedHitsDoNotEscalateAndSeveritiesStayApart() {
+            Signal medium = lexicon(Severity.MEDIUM);
+            Signal otherMedium = new Signal(
+                    SignalSource.LEXICON, Category.PROFANITY, Severity.MEDIUM, 1.0, new EvidenceRef("LEX-zz-0009"));
+            Signal fuzzyHigh = signal(SignalSource.LEXICON_FUZZY, Category.PROFANITY, Severity.HIGH, 0.75);
+
+            // MEDIUM profanity reviews under default however often it occurs, and does not lift the HIGH cell.
+            assertThat(decide(FULL, medium, otherMedium, medium, fuzzyHigh).verdict())
+                    .isEqualTo(Verdict.REVIEW);
+        }
+
         @Test
         void aCleanSignalNeverCrossesAThreshold() {
             assertThat(PolicyProfile.strictProfile()
