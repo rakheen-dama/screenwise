@@ -23,7 +23,7 @@ Newest entry first. One entry per task session. Keep entries short and factual: 
 - **Decisions:** the plan proposed noisy-OR across source families. The architect's challenge changed it to the maximum: a calibrated model's small score on clean text would otherwise lift a fuzzy HIGH hit into a block, the sources are not independent, and a non-calibrated sum breaks threshold tuning. No effect for the locale hint: there is no lexicon field for ambiguity, no reviewed data to tune against, SA names code-switch, and the hint is client-supplied, so lowering on it would be an evasion.
 - **Reviews:** `architect` agreed with changes (all taken). `security-reviewer`: APPROVE with three NITs, all fixed (stale locale Javadoc, the testing-strategy reason, the CI artefact path). `code-reviewer` round 1: CHANGES_REQUIRED. The blocker was the uncommitted Javadoc fix; the should-fixes were the lost measurements, invisible characters in tests, and a test that could not catch a sum. All fixed.
 - **Golden set:** 13 of 96 curated items mismatch, listed by id in the task's follow-ups. 8 are verdict tuning questions T-021 and T-045 already named; 5 get the right verdict with an extra category. They are for H-005, not tuned here.
-- **e2e:** the local Docker daemon hung again (as in T-047); CI runs it.
+- **e2e:** the local Docker daemon hung again (as in T-047); CI's e2e job passed on PR #56.
 - **Follow-ups:** five in the task file: tag the timing tests out of `--fast`; keep the other timing tests' numbers; the locale hint in T-034's cache key; tuning with H-005; revisit rule 4 by ADR in Phase 3.
 
 ## 2026-09-29: T-047 Lexicon spellings in their derived readings

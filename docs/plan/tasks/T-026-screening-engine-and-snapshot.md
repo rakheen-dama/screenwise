@@ -38,9 +38,9 @@ The skeleton engine (T-010) has the right shape. Once T-020 to T-025 have thicke
 - [x] Memory for the reference data size is measured and reported in the PR.
 - [x] The aggregation rule and the locale-hint decision are in the design docs named above.
 - [x] No `SKELETON` marker in `screenwise-core` names a done task, and `SkeletonMarkersTest` still passes with none left.
-- [ ] `./scripts/verify.sh` and `./scripts/e2e.sh` pass.
+- [x] `./scripts/verify.sh` and `./scripts/e2e.sh` pass.
 
-Proven by: `SyntheticGoldenSetTest` (18 items, exact match, 14 of them the new evasions and traps), `CuratedGoldenSetTest` (every `data/golden-set/*.jsonl` at `baseline.json`), `ScreeningEngineTest.everySyntheticEvasionBlocksThroughTheWholeEngine`; `ScreeningEngineTest.everyResultComesWhollyFromOneSnapshotWhileSnapshotsSwap` and `EngineSnapshotScaleTest` (p99 bound, rebuild and swap under load); the heap bound in `EngineSnapshotScaleTest`; `09-policy-profiles.md` *Signal aggregation* with `PolicyProfileTest.RuleFourThresholds`, `04-tier1-pipeline.md` *The locale hint* with `ScreeningEngineTest.theLocaleHintChangesNoResult`; `SkeletonMarkersTest` with no core marker left. e2e: the local Docker daemon hung (as in T-047); CI runs `./scripts/e2e.sh`.
+Proven by: `SyntheticGoldenSetTest` (18 items, exact match, 14 of them the new evasions and traps), `CuratedGoldenSetTest` (every `data/golden-set/*.jsonl` at `baseline.json`), `ScreeningEngineTest.everySyntheticEvasionBlocksThroughTheWholeEngine`; `ScreeningEngineTest.everyResultComesWhollyFromOneSnapshotWhileSnapshotsSwap` and `EngineSnapshotScaleTest` (p99 bound, rebuild and swap under load); the heap bound in `EngineSnapshotScaleTest`; `09-policy-profiles.md` *Signal aggregation* with `PolicyProfileTest.RuleFourThresholds`, `04-tier1-pipeline.md` *The locale hint* with `ScreeningEngineTest.theLocaleHintChangesNoResult`; `SkeletonMarkersTest` with no core marker left. e2e: the local Docker daemon hung (as in T-047); CI's e2e job passed on PR #56.
 
 ## Plan
 
