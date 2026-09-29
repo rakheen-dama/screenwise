@@ -87,7 +87,8 @@ public record EngineSnapshot(
         List<NormalisedText> candidates = normaliser.normalise(request.text());
         NormalisedText primary = candidates.getFirst();
 
-        // SKELETON: completed by T-026 (aggregation across candidates and sources; identical signals collapse)
+        // The matchers aggregate across candidates (one signal per occurrence); identical signals from any source
+        // collapse here; rule 4 combines the rest per category and severity (design section 10, Signal aggregation).
         Set<Signal> signals = new LinkedHashSet<>();
         for (RestrictedNameMatch match : restrictedNames.match(candidates)) {
             signals.add(match.toSignal());
