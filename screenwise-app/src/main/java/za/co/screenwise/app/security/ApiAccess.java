@@ -5,6 +5,8 @@ import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.server.PathContainer;
+import org.springframework.security.authentication.AuthenticationTrustResolver;
+import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.authorization.AuthorizationResult;
@@ -35,11 +37,16 @@ final class ApiAccess implements AuthorizationManager<RequestAuthorizationContex
 
         record Scope(String name) implements Requirement {}
 
+        /** Any caller with a valid token, whatever its scopes. */
+        record Authenticated() implements Requirement {}
+
         record Nobody() implements Requirement {}
     }
 
     /** A rule for one method, or for every method when {@code method} is null. */
     private record Rule(@Nullable HttpMethod method, PathPattern pattern, Requirement requirement) {}
+
+    private static final AuthenticationTrustResolver TRUST = new AuthenticationTrustResolverImpl();
 
     private static final PathPatternParser PARSER = PathPatternParser.defaultInstance;
 
@@ -51,6 +58,13 @@ final class ApiAccess implements AuthorizationManager<RequestAuthorizationContex
             rule(HttpMethod.POST, "/v1/decisions/{id}/appeal", scope(APPEAL)),
             rule(HttpMethod.GET, "/v1/decisions/{id}", scope(READ)),
             rule(HttpMethod.GET, "/v1/taxonomy", scope(READ)),
+            // Another method on a client-API path: a caller with a token reaches Spring MVC, which
+            // answers 405 with Allow, instead of a 403 that would blame the token's scopes.
+            rule(null, "/v1/screen", new Requirement.Authenticated()),
+            rule(null, "/v1/decisions/{id}/deep-review", new Requirement.Authenticated()),
+            rule(null, "/v1/decisions/{id}/appeal", new Requirement.Authenticated()),
+            rule(null, "/v1/decisions/{id}", new Requirement.Authenticated()),
+            rule(null, "/v1/taxonomy", new Requirement.Authenticated()),
             rule(HttpMethod.GET, "/actuator/health/liveness", new Requirement.Anyone()),
             rule(HttpMethod.GET, "/actuator/health/readiness", new Requirement.Anyone()),
             rule(null, "/actuator/**", scope(OPS)),
@@ -67,11 +81,15 @@ final class ApiAccess implements AuthorizationManager<RequestAuthorizationContex
         return new Requirement.Scope(name);
     }
 
-    /** The requirement for a method and a path relative to the context root. */
+    /**
+     * The requirement for a method and a path relative to the context root. HEAD is judged as GET:
+     * Spring MVC serves it through the GET handler, so it must need what GET needs.
+     */
     static Requirement requirement(String method, String path) {
         PathContainer container = PathContainer.parsePath(path);
+        String judged = HttpMethod.HEAD.matches(method) ? HttpMethod.GET.name() : method;
         for (Rule rule : RULES) {
-            boolean methodMatches = rule.method() == null || rule.method().matches(method);
+            boolean methodMatches = rule.method() == null || rule.method().matches(judged);
             if (methodMatches && rule.pattern().matches(container)) {
                 return rule.requirement();
             }
@@ -91,6 +109,7 @@ final class ApiAccess implements AuthorizationManager<RequestAuthorizationContex
         return switch (requirement) {
             case Requirement.Anyone anyone -> true;
             case Requirement.Nobody nobody -> false;
+            case Requirement.Authenticated authenticated -> TRUST.isAuthenticated(authentication);
             case Requirement.Scope scope -> hasScope(authentication, scope.name());
         };
     }

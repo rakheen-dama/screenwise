@@ -1,6 +1,7 @@
 package za.co.screenwise.app.deepreview;
 
 import java.util.UUID;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
@@ -20,7 +21,7 @@ class DeepReviewController {
         this.deepReview = deepReview;
     }
 
-    @PostMapping("/v1/decisions/{id}/deep-review")
+    @PostMapping(path = "/v1/decisions/{id}/deep-review", produces = MediaType.APPLICATION_JSON_VALUE)
     DecisionResponse review(
             @PathVariable UUID id,
             @RequestParam(defaultValue = "sync") String mode,

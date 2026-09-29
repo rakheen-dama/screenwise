@@ -1,6 +1,7 @@
 package za.co.screenwise.app.decision;
 
 import java.util.UUID;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestAttribute;
@@ -19,7 +20,7 @@ class DecisionController {
     }
 
     // SKELETON: completed by T-035 (current state after deep and human review)
-    @GetMapping("/v1/decisions/{id}")
+    @GetMapping(path = "/v1/decisions/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     DecisionResponse get(@PathVariable UUID id, @RequestAttribute(ClientId.ATTRIBUTE) ClientId client) {
         return lookup.find(id, client)
                 .map(DecisionResponse::of)
