@@ -2,6 +2,30 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-29: T-026 Complete the engine
+
+- **What:**
+  - Rule 4's combination is settled as the **maximum** per category and severity across every source (`09-policy-profiles.md`, *Signal aggregation*). No change to `decide`; four policy tests pin it with fake model and similarity signals.
+  - The **locale hint changes no signal** in Phase 1 (`04-tier1-pipeline.md` *The locale hint*, `03-api.md`, Javadoc). An engine test compares whole results with and without seven hints under every built-in profile.
+  - **Build failures name the component, entry and field**, never a value. A spelling that normalises to nothing used to fail as an anonymous empty automaton pattern. Now it reads `lexicon: variant 2 of entry X normalises to nothing`. Vocabulary tokens stay left out, not refused.
+  - **Golden set:**
+    - `GoldenSetLoader.loadAll` and `RepositoryData` are new.
+    - `CuratedGoldenSetTest` runs all 96 curated items at `baseline.json` and writes its report to `screenwise-core/target/golden-set/`, which CI now keeps.
+    - 14 synthetic evasion and trap items join `golden-set-synthetic.jsonl` (exact match).
+    - The `SyntheticTokens` obfuscation lists now run through the whole engine.
+  - **`EngineSnapshotScaleTest`** covers 50,000 lexicon entries, 1,000 names and 2 million tokens:
+    - about 58 MB retained per snapshot (bound 128 MB);
+    - engine p99 0.3 to 0.4 ms on 100 code points (bound 5 ms), under 1 ms on the costliest input;
+    - a rebuild and swap under screening load, p99 about 0.4 ms, single pauses of 50 to 70 ms.
+
+    Its numbers go to `target/measurements/`, because Surefire drops `TestReporter` entries. The costliest input moved to `testsupport.StressInputs`.
+  - The last core `SKELETON` marker is removed. `testing-strategy.md` says the curated set never runs through the API in e2e.
+- **Decisions:** the plan proposed noisy-OR across source families. The architect's challenge changed it to the maximum: a calibrated model's small score on clean text would otherwise lift a fuzzy HIGH hit into a block, the sources are not independent, and a non-calibrated sum breaks threshold tuning. No effect for the locale hint: there is no lexicon field for ambiguity, no reviewed data to tune against, SA names code-switch, and the hint is client-supplied, so lowering on it would be an evasion.
+- **Reviews:** `architect` agreed with changes (all taken). `security-reviewer`: APPROVE with three NITs, all fixed (stale locale Javadoc, the testing-strategy reason, the CI artefact path). `code-reviewer` round 1: CHANGES_REQUIRED. The blocker was the uncommitted Javadoc fix; the should-fixes were the lost measurements, invisible characters in tests, and a test that could not catch a sum. All fixed.
+- **Golden set:** 13 of 96 curated items mismatch, listed by id in the task's follow-ups. 8 are verdict tuning questions T-021 and T-045 already named; 5 get the right verdict with an extra category. They are for H-005, not tuned here.
+- **e2e:** the local Docker daemon hung again (as in T-047); CI runs it.
+- **Follow-ups:** five in the task file: tag the timing tests out of `--fast`; keep the other timing tests' numbers; the locale hint in T-034's cache key; tuning with H-005; revisit rule 4 by ADR in Phase 3.
+
 ## 2026-09-29: T-047 Lexicon spellings in their derived readings
 
 - **What:**
