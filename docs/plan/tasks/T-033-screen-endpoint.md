@@ -2,7 +2,7 @@
 id: T-033
 title: "Screen endpoint completion: full contract, committed OpenAPI, contract tests"
 phase: 1
-status: in_progress
+status: done
 owner: agent
 model: opus
 depends_on: [T-026]
@@ -34,11 +34,11 @@ The skeleton endpoint (T-012) becomes the documented contract in `docs/design/03
 
 ## Acceptance criteria
 
-- [ ] Unit contract tests for every field and every error class; a test proves no response contains matched terms, entry ids or the input text.
-- [ ] `e2e/tests/api/screen.spec.ts` asserts the full response shape for each golden item, including a `categories` entry for every checked category.
-- [ ] `e2e/tests/api/openapi.spec.ts` passes against the committed `docs/api/openapi.yaml`.
-- [ ] The thin-controller ArchUnit rule has a fixture that proves it fails.
-- [ ] `docs/design/03-api.md` matches the served contract; the `SKELETON` marker on `CategoryScore` is removed; `./scripts/verify.sh` and `./scripts/e2e.sh` pass.
+- [x] Unit contract tests for every field and every error class; a test proves no response contains matched terms, entry ids or the input text.
+- [x] `e2e/tests/api/screen.spec.ts` asserts the full response shape for each golden item, including a `categories` entry for every checked category.
+- [x] `e2e/tests/api/openapi.spec.ts` passes against the committed `docs/api/openapi.yaml`.
+- [x] The thin-controller ArchUnit rule has a fixture that proves it fails.
+- [x] `docs/design/03-api.md` matches the served contract; the `SKELETON` marker on `CategoryScore` is removed; `./scripts/verify.sh` and `./scripts/e2e.sh` pass.
 
 ## Plan
 
@@ -55,3 +55,11 @@ Much of the contract exists (T-012, T-026, T-034, T-036). What is left:
 Risks: the OpenAPI output cannot be previewed locally (no Docker), so the first CI run is the preview; changing `ApiAccess` reverses one T-036 test case, which gets a security review.
 
 ## Follow-ups
+
+Proposed, not started:
+
+1. **Operation ids and tags.** springdoc names the operations `get`, `review` and `screen` and tags them `*-controller`. Give them stable names (`getDecision`, `deepReview`, `screen`) and one tag, since generated clients use them. Update `docs/api/openapi.yaml`.
+2. **Problem `instance` echoes the path sent** (security review NIT). A 404 or 405 on `/v1/decisions/<anything>` repeats the segment the client sent. It is JSON-encoded, never screened text, and was already true for 400, 404 and 415. Set `instance` to the route template in `ProblemDetailsAdvice` if zero echo is wanted.
+3. **e2e for a token without the call's scope on another method** (security review NIT): `GET /v1/screen` is 405 and `POST /v1/screen` is 403. Proven at unit level (`ApiAccessTest`) today.
+4. **Race in `DecisionWriterTest.awaitWrittenReportsTheOutcomeOfAPendingDecision`** (T-034, code review). The waiter can register after `drainOnce()` has already dropped the decision, so it sees `NOT_PENDING`. It failed once in two local runs and passes in CI. Make the waiter register before the drain.
+5. **Verified-owner claim field** when a client needs one: bound to the calling client (03-api.md).
