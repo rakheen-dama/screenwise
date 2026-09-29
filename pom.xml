@@ -160,6 +160,13 @@
                 <requireMavenVersion>
                   <version>[3.9,)</version>
                 </requireMavenVersion>
+                <!-- The Error Prone knob may only hold the perf profile's exclusion of JMH's generated harness, never a
+                     way to switch checks off. -->
+                <requireProperty>
+                  <property>errorprone.extraArgs</property>
+                  <regex>^(-XepExcludedPaths:\.\*/generated-test-sources/\.\*)?$</regex>
+                  <regexMessage>errorprone.extraArgs may only exclude generated test sources (core's perf profile)</regexMessage>
+                </requireProperty>
               </rules>
             </configuration>
           </execution>

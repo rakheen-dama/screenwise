@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.within;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 class PerfGateTest {
@@ -40,6 +41,25 @@ class PerfGateTest {
         BenchmarkSummary tiny = new BenchmarkSummary("screen", 0.0005, 0.002, 0.3, 0.0006, List.of(0.0005, 0.0006));
 
         assertThat(PerfGate.breaches(List.of(tiny), LIMITS)).isEmpty();
+    }
+
+    @Test
+    void aP99AtItsLimitPassesAndAMedianAtTheFloorIsChecked() {
+        assertThat(PerfGate.breaches(List.of(summary("screen", 5.0, 0.1, 0.1)), LIMITS))
+                .isEmpty();
+        BenchmarkSummary atFloor = new BenchmarkSummary("screen", 0.001, 0.4, 1, 0.001, List.of(0.001, 0.0012));
+
+        assertThat(PerfGate.breaches(List.of(atFloor), LIMITS))
+                .singleElement()
+                .asString()
+                .contains("20.0%");
+    }
+
+    @Test
+    void jmhUnitsBecomeMilliseconds() {
+        assertThat(PerfGate.millisPer(TimeUnit.MICROSECONDS)).isEqualTo(0.001);
+        assertThat(PerfGate.millisPer(TimeUnit.NANOSECONDS)).isEqualTo(1e-6);
+        assertThat(PerfGate.millisPer(TimeUnit.MILLISECONDS)).isEqualTo(1);
     }
 
     @Test

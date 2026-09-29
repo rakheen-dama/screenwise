@@ -3,7 +3,8 @@
 // (open loop), and times each from when it was due, not from when it went out: a slow answer cannot hide the
 // requests queued behind it. Every text is a distinct synthetic group name, so the result cache answers none.
 //
-//   node e2e/load/load.mjs                         # prof-test on :8081 (scripts/perf.sh api starts it)
+//   node e2e/load/load.mjs                         # prof-test on :8081 (scripts/perf.sh api starts it); another
+//                                                  # system only when named with --base
 //   node e2e/load/load.mjs --quick                 # 10 s per phase: checks the harness, not the service
 //   node e2e/load/load.mjs --phases burst          # one phase of the profile (scripts/e2e.sh runs this one)
 //   node e2e/load/load.mjs --out e2e/output/perf/api.json --base http://localhost:8081
@@ -19,7 +20,8 @@ import { keycloakToken, percentile } from "./common.mjs";
 
 const { values } = parseArgs({
   options: {
-    base: { type: "string", default: process.env.E2E_BASE_URL ?? "http://localhost:8081" },
+    // Not E2E_BASE_URL: a variable left over from Playwright work must not aim thousands of requests elsewhere.
+    base: { type: "string", default: "http://localhost:8081" },
     thresholds: { type: "string", default: fileURLToPath(new URL("../../perf/thresholds.json", import.meta.url)) },
     out: { type: "string" },
     warmup: { type: "string", default: "300" },
@@ -47,7 +49,13 @@ for (let i = 0; i < Number(values.warmup); i++) {
   await screen(names.next());
 }
 
-const report = { machine: machine(), url, phases: [], breaches: [] };
+// The report is published as a CI artefact: never with credentials a --base URL might carry.
+const reported = new URL(url);
+reported.username = "";
+reported.password = "";
+const report = { machine: machine(), url: reported.toString(), phases: [], breaches: [] };
+const { label, cpu, processors, memoryGiB } = report.machine;
+console.log(`machine: ${label}, ${cpu}, ${processors} processors, ${memoryGiB} GiB`);
 let errors = 0;
 for (const phase of phases) {
   const result = await run(phase);
@@ -193,7 +201,7 @@ function groupNames(seed) {
 function machine() {
   const cpus = os.cpus();
   return {
-    label: process.env.PERF_MACHINE ?? "unlabelled",
+    label: process.env.PERF_MACHINE ?? (process.env.GITHUB_ACTIONS ? "GitHub Actions runner" : "unlabelled"),
     os: `${os.type()} ${os.release()} ${os.arch()}`,
     processors: cpus.length,
     cpu: cpus[0]?.model ?? "unknown",

@@ -49,7 +49,14 @@ Engine, owner's laptop (macOS, JDK 25), two runs of two forks each, per group na
 
 Matching is nearly all of the engine's time. The p99 is more than 25 times inside its limit. The worst single operations (10 to 27 ms) are collector and scheduler pauses, far rarer than one in a hundred. Medians repeat within 4% from fork to fork and from run to run, and the p99 within 11% run to run (0.17 to 0.19 ms over four runs).
 
-API_TABLE_PLACEHOLDER
+API, `POST /v1/screen` through the security chain on prof-test, CI's `ubuntu-latest` runner (the load generator shares the runner with the stack), 300 warm-up requests, then the whole profile with 4,800 distinct names (CI run 36646077105):
+
+| Phase | Requests | p50 (limit 10 ms) | p95 | p99 (limit 50 ms) | max | Failed |
+| --- | --- | --- | --- | --- | --- | --- |
+| Sustained, 10 a second for 180 s | 1,800 | 4.1 ms | 5.7 ms | 7.7 ms | 20 ms | 0 |
+| Burst, 50 a second for 60 s | 3,000 | 2.5 ms | 3.7 ms | 7.2 ms | 20 ms | 0 |
+
+The burst is faster than the sustained phase because the JIT has warmed further by then. About 69% of the answers are REVIEW: prof-test's seed vocabulary is five words, so most invented words count as unknown. That is the vocabulary, not the engine; the first call does the same work either way. The API spends most of its 2.5 to 4 ms outside the engine (0.07 ms at p50): in token validation, HTTP and JSON (T-036 measured about 0.6 ms at p50 for verifying and parsing the token). Every full `./scripts/e2e.sh` run, and so every CI e2e job, repeats the burst and fails on a breach.
 
 The decision row is written asynchronously after the response, so database latency never sits on the request path (ADR 0011). A bounded in-memory queue sits in front of the writes.
 

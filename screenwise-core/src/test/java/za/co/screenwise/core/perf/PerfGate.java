@@ -128,14 +128,16 @@ public final class PerfGate {
                 forkMedians);
     }
 
-    private static double millisPer(TimeUnit unit) {
+    /** Every number the gate judges passes through this, so a slip would move them all by a factor of 1,000. */
+    static double millisPer(TimeUnit unit) {
         return unit.toNanos(1) / 1e6;
     }
 
-    /** What the numbers were measured on; {@code PERF_MACHINE} names it (for example the CI runner class). */
+    /** What the numbers were measured on; {@code PERF_MACHINE} names it, and on GitHub Actions it defaults to the runner. */
     private static Map<String, Object> machine() {
         Map<String, Object> machine = new LinkedHashMap<>();
-        machine.put("label", Objects.requireNonNullElse(System.getenv("PERF_MACHINE"), "unlabelled"));
+        String defaultLabel = System.getenv("GITHUB_ACTIONS") != null ? "GitHub Actions runner" : "unlabelled";
+        machine.put("label", Objects.requireNonNullElse(System.getenv("PERF_MACHINE"), defaultLabel));
         machine.put("os", System.getProperty("os.name") + " " + System.getProperty("os.arch"));
         machine.put("processors", Runtime.getRuntime().availableProcessors());
         machine.put("java", System.getProperty("java.vm.name") + " " + System.getProperty("java.vm.version"));

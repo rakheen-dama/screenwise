@@ -61,6 +61,10 @@ class EngineSnapshotScaleTest {
     /** Generated before the heap baseline is taken, so the retained bytes are the snapshot's alone. */
     private static final List<String> VOCABULARY = ReferenceData.vocabulary();
 
+    /** Read only here, for the same reason: generated before the baseline. */
+    @SuppressWarnings("unused")
+    private static final List<String> FUZZY_TERMS = ReferenceData.fuzzyTerms();
+
     private static EngineSnapshot reference;
     private static long retainedBytes;
     private static double buildSeconds;

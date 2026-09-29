@@ -49,6 +49,7 @@ public final class GroupNameCorpus {
         if (roll < 14) {
             return EXTRAS[random.nextInt(EXTRAS.length)];
         }
+        // Vocabulary tokens are a to z and one BMP letter with a mark, so a char is a code point here.
         String word = vocabulary.get(random.nextInt(vocabulary.size()));
         return roll < 50 ? Character.toUpperCase(word.charAt(0)) + word.substring(1) : word;
     }

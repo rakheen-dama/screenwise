@@ -20,6 +20,5 @@ npx playwright test "$@"
 # for a minute, zero failures and the API latency limits of perf/thresholds.json. Never against a system named by
 # E2E_BASE_URL, and not for a filtered run. The whole profile is ./scripts/perf.sh api.
 if [[ -n "$STARTED_STACK" && $# -eq 0 ]]; then
-  # TEMPORARY (T-038): the whole profile once, for CI evidence; the next commit returns to --phases burst.
-  PERF_MACHINE="GitHub ubuntu-latest" node load/load.mjs --out "$OUT/perf/api.json"
+  node load/load.mjs --phases burst --out "$OUT/perf/api-burst.json"
 fi
