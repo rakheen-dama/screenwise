@@ -18,6 +18,8 @@ class PerfThresholdsTest {
                 .containsEntry("screen", 5.0)
                 .containsKeys(EngineBenchmark.NAMES.toArray(String[]::new));
         assertThat(thresholds.engine().maxForkSpread()).isEqualTo(0.10);
+        // The whole engine is always checked for repeatability.
+        assertThat(thresholds.engine().forkSpreadFromMillis()).isLessThan(0.01);
         assertThat(thresholds.api().p50Millis()).isEqualTo(10);
         assertThat(thresholds.api().p99Millis()).isEqualTo(50);
         assertThat(thresholds.api().maxErrors()).isZero();
@@ -40,7 +42,7 @@ class PerfThresholdsTest {
     void aFileWithAnUnknownOrMissingFieldIsRejected() {
         String valid = """
                 {"version": 1,
-                 "engine": {"p99Millis": {"screen": 5}, "maxForkSpread": 0.1},
+                 "engine": {"p99Millis": {"screen": 5}, "maxForkSpread": 0.1, "forkSpreadFromMillis": 0.001},
                  "api": {"p50Millis": 10, "p99Millis": 50, "maxErrors": 0,
                          "profile": [{"phase": "burst", "perSecond": 50, "seconds": 60}]}}
                 """;
@@ -56,10 +58,13 @@ class PerfThresholdsTest {
 
     @Test
     void limitsMustBePositiveAndTheProfileNonEmpty() {
-        assertThatThrownBy(() -> new PerfThresholds.Engine(Map.of("screen", 0.0), 0.1))
+        assertThatThrownBy(() -> new PerfThresholds.Engine(Map.of("screen", 0.0), 0.1, 0.001))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new PerfThresholds.Engine(Map.of(), 0.1)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new PerfThresholds.Engine(Map.of("screen", 5.0), 1.5))
+        assertThatThrownBy(() -> new PerfThresholds.Engine(Map.of(), 0.1, 0.001))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new PerfThresholds.Engine(Map.of("screen", 5.0), 1.5, 0.001))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new PerfThresholds.Engine(Map.of("screen", 5.0), 0.1, -0.001))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new PerfThresholds.Api(10, 50, 0, List.of()))
                 .isInstanceOf(IllegalArgumentException.class);

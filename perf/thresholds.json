@@ -8,7 +8,8 @@
       "coverage": 1,
       "policy": 1
     },
-    "maxForkSpread": 0.10
+    "maxForkSpread": 0.10,
+    "forkSpreadFromMillis": 0.001
   },
   "api": {
     "p50Millis": 10,

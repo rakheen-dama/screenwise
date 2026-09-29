@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 class PerfGateTest {
 
-    private static final PerfThresholds.Engine LIMITS = new PerfThresholds.Engine(Map.of("screen", 5.0), 0.10);
+    private static final PerfThresholds.Engine LIMITS = new PerfThresholds.Engine(Map.of("screen", 5.0), 0.10, 0.001);
 
     @Test
     void aRunWithinEveryLimitPasses() {
@@ -35,6 +35,14 @@ class PerfGateTest {
     }
 
     @Test
+    void forksOfABenchmarkFasterThanTheFloorMayDifferMore() {
+        // Half a microsecond is a dozen ticks of a coarse timer; 20% apart there is a tenth of a microsecond.
+        BenchmarkSummary tiny = new BenchmarkSummary("screen", 0.0005, 0.002, 0.3, 0.0006, List.of(0.0005, 0.0006));
+
+        assertThat(PerfGate.breaches(List.of(tiny), LIMITS)).isEmpty();
+    }
+
+    @Test
     void aLimitWithoutItsBenchmarkIsABreach() {
         assertThat(PerfGate.breaches(List.of(summary("policy", 0.01, 0.01, 0.01)), LIMITS))
                 .singleElement()
@@ -53,12 +61,12 @@ class PerfGateTest {
     }
 
     @Test
-    void theSpreadIsTheWidestGapBetweenForksOverTheSmallestMean() {
+    void theSpreadIsTheWidestGapBetweenForksOverTheSmallestMedian() {
         assertThat(summary("screen", 1, 0.2, 0.25, 0.22).forkSpread()).isCloseTo(0.25, within(1e-9));
         assertThat(summary("screen", 1, 0.2, 0.2).forkSpread()).isZero();
     }
 
-    private static BenchmarkSummary summary(String name, double p99Millis, Double... forkMeans) {
-        return new BenchmarkSummary(name, 0.1, p99Millis, p99Millis * 2, 0.1, List.of(forkMeans));
+    private static BenchmarkSummary summary(String name, double p99Millis, Double... forkMedians) {
+        return new BenchmarkSummary(name, forkMedians[0], p99Millis, p99Millis * 2, 0.1, List.of(forkMedians));
     }
 }

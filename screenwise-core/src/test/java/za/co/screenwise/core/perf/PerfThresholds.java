@@ -43,9 +43,12 @@ public record PerfThresholds(int version, Engine engine, Api api) {
      * Limits on the JMH benchmarks.
      *
      * @param p99Millis the most each benchmark's p99 may take, by benchmark name
-     * @param maxForkSpread how far apart the forks' means may be, as a share of the smallest
+     * @param maxForkSpread how far apart the forks' medians may be, as a share of the smallest
+     * @param forkSpreadFromMillis the spread is checked for benchmarks whose median is at least this;
+     *     below it a fork's median is a few ticks of the timer, and memory placement moves it more than
+     *     10% from fork to fork, a tenth of a microsecond against limits of milliseconds (T-038)
      */
-    public record Engine(Map<String, Double> p99Millis, double maxForkSpread) {
+    public record Engine(Map<String, Double> p99Millis, double maxForkSpread, double forkSpreadFromMillis) {
         public Engine {
             p99Millis = Map.copyOf(p99Millis);
             if (p99Millis.isEmpty() || p99Millis.values().stream().anyMatch(limit -> !(limit > 0))) {
@@ -53,6 +56,9 @@ public record PerfThresholds(int version, Engine engine, Api api) {
             }
             if (!(maxForkSpread > 0 && maxForkSpread < 1)) {
                 throw new IllegalArgumentException("maxForkSpread must be between 0 and 1");
+            }
+            if (!(forkSpreadFromMillis >= 0)) {
+                throw new IllegalArgumentException("forkSpreadFromMillis must not be negative");
             }
         }
     }

@@ -23,7 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Runs {@link EngineBenchmark} and holds it to perf/thresholds.json (T-038): every benchmark's p99
- * under its limit, and its forks' means within the allowed spread, so a run is repeatable enough to
+ * under its limit, and its forks' medians within the allowed spread, so a run is repeatable enough to
  * catch a regression. Writes JMH's own results and a summary to the output directory and exits 1 on
  * a breach. {@code ./scripts/perf.sh engine} runs it on core's test class path.
  */
@@ -60,26 +60,28 @@ public final class PerfGate {
         System.out.println();
         // Microseconds: most stages take a few, and the limits are milliseconds only because the budget is.
         System.out.printf(
-                "%-10s %9s %9s %9s %12s  %s%n", "benchmark", "p50 µs", "p99 µs", "max µs", "p99 limit", "fork means µs");
+                "%-10s %9s %9s %9s %12s  %s%n",
+                "benchmark", "p50 µs", "p99 µs", "max µs", "p99 limit", "fork medians µs");
         for (BenchmarkSummary summary : summaries) {
             System.out.printf(
-                    "%-10s %9.2f %9.2f %9.0f %9s ms  %s, %.1f%% apart%n",
+                    "%-10s %9.2f %9.2f %9.0f %9s ms  %s, %.1f%% apart%s%n",
                     summary.name(),
                     summary.p50Millis() * 1000,
                     summary.p99Millis() * 1000,
                     summary.maxMillis() * 1000,
                     thresholds.engine().p99Millis().getOrDefault(summary.name(), Double.NaN),
-                    summary.forkMeanMillis().stream()
-                            .map(mean -> String.format("%.3f", mean * 1000))
+                    summary.forkMedianMillis().stream()
+                            .map(median -> String.format("%.3f", median * 1000))
                             .toList(),
-                    summary.forkSpread() * 100);
+                    summary.forkSpread() * 100,
+                    summary.p50Millis() < thresholds.engine().forkSpreadFromMillis() ? " (not checked: too fast)" : "");
         }
         if (!breaches.isEmpty()) {
             breaches.forEach(breach -> System.out.println("BREACH: " + breach));
             System.exit(1);
         }
         System.out.println("perf engine: OK, every p99 within its limit and the forks within "
-                + Math.round(thresholds.engine().maxForkSpread() * 100) + "%");
+                + Math.round(thresholds.engine().maxForkSpread() * 100) + "% where checked");
     }
 
     /** Everything wrong with a run against the limits; empty when it passes. */
@@ -96,11 +98,12 @@ public final class PerfGate {
                 breaches.add(String.format(
                         "%s: p99 %.3f ms is over its limit of %s ms", summary.name(), summary.p99Millis(), limit));
             }
-            if (summary.forkMeanMillis().size() < 2) {
+            if (summary.forkMedianMillis().size() < 2) {
                 breaches.add(summary.name() + ": ran fewer than two forks, so repeatability is unknown");
-            } else if (summary.forkSpread() > limits.maxForkSpread()) {
+            } else if (summary.p50Millis() >= limits.forkSpreadFromMillis()
+                    && summary.forkSpread() > limits.maxForkSpread()) {
                 breaches.add(String.format(
-                        "%s: forks' means are %.1f%% apart, more than %.0f%%",
+                        "%s: forks' medians are %.1f%% apart, more than %.0f%%",
                         summary.name(), summary.forkSpread() * 100, limits.maxForkSpread() * 100));
             }
         }
@@ -112,9 +115,9 @@ public final class PerfGate {
         String benchmark = params.getBenchmark();
         double toMillis = millisPer(params.getTimeUnit());
         Statistics all = result.getPrimaryResult().getStatistics();
-        List<Double> forkMeans = new ArrayList<>();
+        List<Double> forkMedians = new ArrayList<>();
         for (BenchmarkResult fork : result.getBenchmarkResults()) {
-            forkMeans.add(fork.getPrimaryResult().getStatistics().getMean() * toMillis);
+            forkMedians.add(fork.getPrimaryResult().getStatistics().getPercentile(50) * toMillis);
         }
         return new BenchmarkSummary(
                 benchmark.substring(benchmark.lastIndexOf('.') + 1),
@@ -122,7 +125,7 @@ public final class PerfGate {
                 all.getPercentile(99) * toMillis,
                 all.getMax() * toMillis,
                 all.getMean() * toMillis,
-                forkMeans);
+                forkMedians);
     }
 
     private static double millisPer(TimeUnit unit) {

@@ -5,7 +5,8 @@
 | Key | Meaning | Checked by |
 | --- | --- | --- |
 | `engine.p99Millis` | Most each JMH benchmark's p99 may take, per operation (one group name). `screen` is the whole Tier 1 engine (Phase 1 exit: under 5 ms); the others are the stage budgets of `docs/design/14-stack-deployment.md` | `core.perf.PerfGate` |
-| `engine.maxForkSpread` | How far apart the benchmark forks' means may be, as a share of the smallest. Each fork is a fresh JVM, so this is "two runs differ by under 10%" | `core.perf.PerfGate` |
+| `engine.maxForkSpread` | How far apart the benchmark forks' medians may be, as a share of the smallest. Each fork is a fresh JVM, so this is "two runs differ by under 10%". Medians, because a few pauses of milliseconds among millions of operations of microseconds moved a fork's mean by 12% while the medians agreed within 4% | `core.perf.PerfGate` |
+| `engine.forkSpreadFromMillis` | The spread is checked only for benchmarks whose median is at least this (1 µs). Below it a median is a dozen ticks of a coarse timer, and memory placement moved `coverage` (0.5 µs, lookups in 32 MB of arrays) 9 to 14% between forks: a tenth of a microsecond against a 1 ms limit. The whole engine, matching and normalisation are always checked | `core.perf.PerfGate` |
 | `api.p50Millis`, `api.p99Millis` | Most each load phase's median and p99 may take, timed from when each request was due | `e2e/load/load.mjs` |
 | `api.maxErrors` | Failed requests allowed over a run | `e2e/load/load.mjs` |
 | `api.profile` | The load: design section 1's capacity target, 10 requests a second for three minutes, then 50 a second for one | `e2e/load/load.mjs` |

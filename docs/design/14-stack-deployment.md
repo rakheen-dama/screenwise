@@ -37,7 +37,19 @@ Java 25, Spring Boot 4, Maven and Postgres; the only addition outside that stack
 
 **Benchmarked under the capacity profile** (T-038; limits in `perf/thresholds.json`, how to run in `perf/README.md`). The engine is measured by JMH over 4,096 synthetic group names at the reference data size, one name per operation (`./scripts/perf.sh engine`); the API by `e2e/load/load.mjs` against prof-test at a fixed arrival rate, each request timed from when it was due (`./scripts/perf.sh api`). The reference machines are the CI runner class (`ubuntu-latest`), which gates the API, and the owner's laptop.
 
-ENGINE_TABLE_PLACEHOLDER
+Engine, owner's laptop (macOS, JDK 25), two runs of two forks each, per group name:
+
+| Benchmark | Budget (p99) | p50 | p99 | Forks' medians apart |
+| --- | --- | --- | --- | --- |
+| `normalise` | 1 ms | 2.3 µs | 9.2 to 9.5 µs | 3.5 to 3.7% |
+| `match` (restricted names and lexicon) | 2 ms | 67 µs | 0.17 ms | 0.2% |
+| `coverage` | 1 ms | 0.4 to 0.5 µs | 1.4 to 1.8 µs | 9 to 11% (not checked below 1 µs) |
+| `policy` | 1 ms | 0.04 µs | 0.08 µs | 0% (not checked) |
+| `screen`, the whole engine | 5 ms | 71 to 72 µs | 0.17 to 0.19 ms | 0.2 to 0.7% |
+
+Matching is nearly all of the engine's time. The p99 is more than 25 times inside its limit. The worst single operations (10 to 27 ms) are collector and scheduler pauses, far rarer than one in a hundred. Medians repeat within 4% from fork to fork and from run to run, and the p99 within 11% run to run (0.17 to 0.19 ms over four runs).
+
+API_TABLE_PLACEHOLDER
 
 The decision row is written asynchronously after the response, so database latency never sits on the request path (ADR 0011). A bounded in-memory queue sits in front of the writes.
 
