@@ -87,6 +87,9 @@ public final class LexiconMatcher {
      *
      * <p>{@linkplain LexiconEntry#isUniversal() Universal} entries index no allow-phrases, so none
      * cancels them, whatever their source.
+     *
+     * @throws IllegalArgumentException naming the entry and the field, never the value, if a term,
+     *     variant or allow-phrase of an ACTIVE entry normalises to nothing
      */
     public static LexiconMatcher build(List<LexiconEntry> entries, Normaliser normaliser, VocabularyIndex vocabulary) {
         // Build-time structures may box; matching never touches them.
@@ -103,8 +106,9 @@ public final class LexiconMatcher {
             active.add(entry);
             List<String> spellings = new ArrayList<>(entry.variants());
             spellings.addFirst(entry.term());
-            for (String spelling : spellings) {
-                List<int[]> readings = Patterns.readings(spelling, normaliser);
+            for (int i = 0; i < spellings.size(); i++) {
+                List<int[]> readings = Patterns.readings(spellings.get(i), normaliser);
+                Patterns.nonEmpty(readings.getFirst(), entry.id(), i == 0 ? "term" : "variant " + i);
                 for (int r = 0; r < readings.size(); r++) {
                     patterns.add(readings.get(r));
                     owners.add(index);
@@ -112,8 +116,10 @@ public final class LexiconMatcher {
                     derived.add(r > 0);
                 }
             }
-            for (String phrase : entry.isUniversal() ? List.<String>of() : entry.allowPhrases()) {
-                List<int[]> readings = Patterns.readings(phrase, normaliser);
+            List<String> allowPhrases = entry.isUniversal() ? List.of() : entry.allowPhrases();
+            for (int i = 0; i < allowPhrases.size(); i++) {
+                List<int[]> readings = Patterns.readings(allowPhrases.get(i), normaliser);
+                Patterns.nonEmpty(readings.getFirst(), entry.id(), "allow-phrase " + (i + 1));
                 for (int r = 0; r < readings.size(); r++) {
                     patterns.add(readings.get(r));
                     owners.add(index);

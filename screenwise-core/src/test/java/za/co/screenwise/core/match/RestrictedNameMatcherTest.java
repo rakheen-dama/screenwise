@@ -245,4 +245,36 @@ class RestrictedNameMatcherTest {
         assertThatThrownBy(() -> matcher.match(candidates.subList(1, candidates.size())))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    /** A row that skipped the loader can hold a spelling that normalises to nothing (zero-width alone). */
+    @Test
+    void anEmptySpellingIsRefusedByEntryAndFieldWithoutItsValue() {
+        String empty = "\u200B";
+
+        assertThatThrownBy(() -> RestrictedNameMatcher.build(
+                        List.of(entry("RN-9", empty, List.of(), RestrictedMatchRule.CONTAINS_WORD, List.of())),
+                        NORMALISER))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("entry RN-9, name, normalises to nothing");
+        assertThatThrownBy(() -> RestrictedNameMatcher.build(
+                        List.of(entry(
+                                "RN-9",
+                                SyntheticTokens.BRAND,
+                                List.of("zzb", empty),
+                                RestrictedMatchRule.CONTAINS_WORD,
+                                List.of())),
+                        NORMALISER))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("entry RN-9, alias 2, normalises to nothing");
+        assertThatThrownBy(() -> RestrictedNameMatcher.build(
+                        List.of(entry(
+                                "RN-9",
+                                SyntheticTokens.BRAND,
+                                List.of(),
+                                RestrictedMatchRule.CONTAINS_WITH_QUALIFIER,
+                                List.of(empty))),
+                        NORMALISER))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("entry RN-9, qualifier 1, normalises to nothing");
+    }
 }

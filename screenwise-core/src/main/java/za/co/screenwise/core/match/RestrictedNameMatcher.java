@@ -45,6 +45,9 @@ public final class RestrictedNameMatcher {
      * Indexes the {@link EntryStatus#ACTIVE} entries; others are left out. Each exception phrase is
      * indexed in its primary form and with its separators removed, as the lexicon's allow-phrases are,
      * so a phrase run together is still recognised.
+     *
+     * @throws IllegalArgumentException naming the entry and the field, never the value, if a name,
+     *     alias, qualifier or exception of an ACTIVE entry normalises to nothing
      */
     public static RestrictedNameMatcher build(List<RestrictedName> names, Normaliser normaliser) {
         List<RestrictedName> active = new ArrayList<>();
@@ -59,18 +62,22 @@ public final class RestrictedNameMatcher {
             active.add(name);
             List<String> spellings = new ArrayList<>(name.aliases());
             spellings.addFirst(name.name());
-            for (String spelling : spellings) {
-                patterns.add(Patterns.of(spelling, normaliser));
+            for (int i = 0; i < spellings.size(); i++) {
+                patterns.add(Patterns.nonEmpty(
+                        Patterns.of(spellings.get(i), normaliser), name.id(), i == 0 ? "name" : "alias " + i));
                 owners.add(index);
                 kinds.add(Kind.NAME);
             }
-            for (String qualifier : name.qualifiers()) {
-                patterns.add(Patterns.of(qualifier, normaliser));
+            for (int i = 0; i < name.qualifiers().size(); i++) {
+                patterns.add(Patterns.nonEmpty(
+                        Patterns.of(name.qualifiers().get(i), normaliser), name.id(), "qualifier " + (i + 1)));
                 owners.add(index);
                 kinds.add(Kind.QUALIFIER);
             }
-            for (String exception : name.exceptions()) {
-                int[] primary = Patterns.of(exception, normaliser);
+            for (int i = 0; i < name.exceptions().size(); i++) {
+                String exception = name.exceptions().get(i);
+                int[] primary =
+                        Patterns.nonEmpty(Patterns.of(exception, normaliser), name.id(), "exception " + (i + 1));
                 int[] flat = Patterns.flat(exception, normaliser);
                 patterns.add(primary);
                 owners.add(index);

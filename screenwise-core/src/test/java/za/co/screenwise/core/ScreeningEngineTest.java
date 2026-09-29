@@ -20,6 +20,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import za.co.screenwise.core.data.BenignVocabulary;
+import za.co.screenwise.core.data.LexiconEntry;
+import za.co.screenwise.core.data.RestrictedName;
 import za.co.screenwise.core.data.VocabularyKind;
 import za.co.screenwise.core.engine.EvidenceRef;
 import za.co.screenwise.core.engine.ReasonCode;
@@ -129,6 +131,78 @@ class ScreeningEngineTest {
                 }
             }
         }
+    }
+
+    /**
+     * The fixture evasions of T-020 to T-023, each the whole input as the matcher tests use them
+     * (a name spaced out is caught only as the whole input, design 5.1), each through every stage
+     * and blocked by the rule its entry calls for.
+     */
+    @Test
+    void everySyntheticEvasionBlocksThroughTheWholeEngine() {
+        ScreeningEngine engine = new ScreeningEngine(new SnapshotBuilder(1)
+                .lexicon(List.of(SyntheticTokens.badword(), SyntheticTokens.slur()))
+                .restrictedNames(List.of(SyntheticTokens.brand()))
+                .build());
+        Map<ReasonCode, List<String>> evasions = Map.of(
+                ReasonCode.CATEGORY_THRESHOLD, SyntheticTokens.BADWORD_OBFUSCATIONS,
+                ReasonCode.LEXICON_SEVERE, SyntheticTokens.SLUR_OBFUSCATIONS,
+                ReasonCode.RESTRICTED_NAME, SyntheticTokens.BRAND_OBFUSCATIONS);
+
+        evasions.forEach((code, spellings) -> {
+            for (int i = 0; i < spellings.size(); i++) {
+                ScreeningResult result = engine.screen(request(spellings.get(i)));
+                assertThat(result.verdict()).as("%s evasion %d", code, i).isEqualTo(Verdict.BLOCK);
+                assertThat(result.reasonCodes()).as("%s evasion %d", code, i).containsExactly(code);
+            }
+        });
+    }
+
+    /**
+     * A row that skipped the loader (the database's, say) can hold a spelling that normalises to
+     * nothing. The build fails naming the component, the entry and the field, never the spelling.
+     */
+    @Test
+    void aSpellingThatNormalisesToNothingFailsTheBuildByComponentEntryAndField() {
+        LexiconEntry badword = SyntheticTokens.badword();
+        LexiconEntry withEmptyVariant = new LexiconEntry(
+                badword.id(),
+                badword.term(),
+                List.of("zzbadwerd", "​"),
+                badword.languages(),
+                badword.category(),
+                badword.targetGroup(),
+                badword.severity(),
+                badword.matchMode(),
+                badword.fuzzyTolerance(),
+                List.of(),
+                badword.status(),
+                badword.provenance(),
+                badword.notes());
+        RestrictedName brand = SyntheticTokens.brand();
+        RestrictedName withEmptyException = new RestrictedName(
+                brand.id(),
+                brand.name(),
+                brand.aliases(),
+                brand.listType(),
+                brand.matchRule(),
+                brand.qualifiers(),
+                List.of("‍​"),
+                brand.legalBasis(),
+                brand.owner(),
+                brand.reviewDate(),
+                brand.status());
+
+        assertThatThrownBy(() -> new SnapshotBuilder(1)
+                        .lexicon(List.of(withEmptyVariant))
+                        .build())
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("lexicon: entry LEX-zz-0001, variant 2, normalises to nothing");
+        assertThatThrownBy(() -> new SnapshotBuilder(1)
+                        .restrictedNames(List.of(withEmptyException))
+                        .build())
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("restricted names: entry RN-0001, exception 1, normalises to nothing");
     }
 
     @Test
