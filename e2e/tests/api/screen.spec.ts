@@ -1,4 +1,41 @@
-import { test, expect, screen, sql, uuid, onProfTestDb, asOps, FIXTURE, CLIENTS, type ScreenResponse } from "../fixtures";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+import {
+  test,
+  expect,
+  screen,
+  sql,
+  uuid,
+  onProfTestDb,
+  asOps,
+  FIXTURE,
+  CLIENTS,
+  CATEGORIES,
+  SEVERITIES,
+  type ScreenResponse,
+} from "../fixtures";
+
+interface GoldenItem {
+  id: string;
+  text: string;
+  textType: string;
+  profile: string;
+  expectedVerdict: string;
+  expectedCategories: { category: string; target?: string; minSeverity?: string }[];
+  localeHint?: string;
+}
+
+/** The synthetic golden set, labelled against data/examples, which is what prof-test seeds. */
+const GOLDEN: GoldenItem[] = readFileSync(
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../data/examples/golden-set-synthetic.jsonl"),
+  "utf8",
+)
+  .split("\n")
+  .filter((line) => line.trim() !== "")
+  .map((line) => JSON.parse(line) as GoldenItem);
+
+const ACTION_FOR_VERDICT: Record<string, string> = { ALLOW: "NONE", BLOCK: "NONE", REVIEW: "DEEP_REVIEW" };
 
 
 const asA = { Authorization: `Bearer ${CLIENTS.a.token}` };
@@ -250,6 +287,83 @@ test.describe("POST /v1/screen", () => {
     expect((await screenText("🔥🔥")).verdict).toBe("REVIEW");
   });
 
+  for (const item of GOLDEN) {
+    test(`${item.id}: the full response shape, with every category reported (T-033)`, async ({ request }) => {
+      const res = await screen(request, item.text, "a", {
+        textType: item.textType,
+        policyProfile: item.profile,
+        ...(item.localeHint ? { localeHint: item.localeHint } : {}),
+      });
+      expect(res.status()).toBe(200);
+      expect(res.headers()["content-type"]).toContain("application/json");
+      const r = (await res.json()) as ScreenResponse;
+
+      expect(Object.keys(r).sort()).toEqual(
+        ["categories", "confidence", "decisionId", "reasonCodes", "recommendedAction", "versions"],
+      );
+      expect(r.decisionId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+      expect(r.verdict).toBe(item.expectedVerdict);
+      expect(r.recommendedAction).toBe(ACTION_FOR_VERDICT[r.verdict]);
+      expect(r.confidence).toBeGreaterThanOrEqual(0);
+      expect(r.confidence).toBeLessThanOrEqual(1);
+      if (r.verdict !== "ALLOW") {
+        expect(r.reasonCodes.length).toBeGreaterThan(0);
+      }
+      expect(Object.keys(r.versions).sort()).toEqual(["lexicon", "model", "policy"]);
+
+      for (const entry of r.categories) {
+        expect(Object.keys(entry).every((key) => ["category", "target", "score", "severity"].includes(key))).toBe(true);
+        expect(entry.score).toBeGreaterThanOrEqual(0);
+        expect(entry.score).toBeLessThanOrEqual(1);
+        expect(SEVERITIES).toContain(entry.severity);
+      }
+      expect([...new Set(r.categories.map((entry) => entry.category))]).toEqual([...CATEGORIES]);
+      for (const expected of item.expectedCategories) {
+        const hit = r.categories.find(
+          (entry) =>
+            entry.category === expected.category &&
+            (expected.target === undefined || entry.target === expected.target) &&
+            entry.score > 0 &&
+            SEVERITIES.indexOf(entry.severity as (typeof SEVERITIES)[number]) >=
+              SEVERITIES.indexOf((expected.minSeverity ?? "LOW") as (typeof SEVERITIES)[number]),
+        );
+        expect(hit, `${item.id}: ${JSON.stringify(expected)} in ${JSON.stringify(r.categories)}`).toBeDefined();
+      }
+    });
+  }
+
+  test("another method is 405 with Allow, an unacceptable Accept is 406, a non-JSON body is 415 (T-033)", async ({
+    request,
+  }) => {
+    const wrongMethod = await request.get("/v1/screen", { headers: asA });
+    expect(wrongMethod.status()).toBe(405);
+    expect(wrongMethod.headers()["content-type"]).toContain("application/problem+json");
+    expect(wrongMethod.headers()["allow"]).toBe("POST");
+    // Without a token it is still 401: another method is not a way round authentication.
+    expect((await request.get("/v1/screen")).status()).toBe(401);
+
+    const unacceptable = await request.post("/v1/screen", {
+      headers: { ...asA, Accept: "text/html" },
+      data: { text: FIXTURE.benign, textType: "GROUP_NAME" },
+    });
+    expect(unacceptable.status()).toBe(406);
+    expect(unacceptable.headers()["content-type"]).toContain("application/problem+json");
+    // YAML was once negotiable; the API answers JSON only.
+    const yaml = await request.post("/v1/screen", {
+      headers: { ...asA, Accept: "application/yaml" },
+      data: { text: FIXTURE.benign, textType: "GROUP_NAME" },
+    });
+    expect(yaml.status()).toBe(406);
+
+    const notJson = await request.post("/v1/screen", {
+      headers: { ...asA, "Content-Type": "text/plain" },
+      data: FIXTURE.highTerm,
+    });
+    expect(notJson.status()).toBe(415);
+    expect(notJson.headers()["content-type"]).toContain("application/problem+json");
+    expect(await notJson.text()).not.toContain("zzbadword");
+  });
+
   test("response never echoes the input or matched terms", async ({ request }) => {
     const res = await screen(request, FIXTURE.highTerm);
     const body = await res.text();
@@ -380,24 +494,5 @@ test.describe("deep review", () => {
     await onProfTestDb(() => {
       expect(sql(`select count(*) from review_queue_item where decision_id in (${ids})`)).toBe("0");
     });
-  });
-});
-
-test.describe("OpenAPI", () => {
-  test("the document at /v3/api-docs describes the three client calls without a token", async ({ request }) => {
-    const res = await request.get("/v3/api-docs");
-    expect(res.status()).toBe(200);
-    const doc = await res.json();
-    expect(Object.keys(doc.paths).sort()).toEqual([
-      "/v1/decisions/{id}",
-      "/v1/decisions/{id}/deep-review",
-      "/v1/screen",
-    ]);
-    expect(doc.components.securitySchemes.bearer.scheme).toBe("bearer");
-    // The client id comes from the token; it must never be documented as something a client sends.
-    const params = JSON.stringify(doc.paths["/v1/screen"].post.parameters ?? []);
-    expect(params).not.toContain("za.co.screenwise");
-    expect(params).not.toContain("ClientId");
-    expect(JSON.stringify(doc)).not.toContain("zzbadword");
   });
 });

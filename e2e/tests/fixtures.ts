@@ -70,6 +70,24 @@ export const FIXTURE = {
 
 export type Verdict = "ALLOW" | "BLOCK" | "REVIEW" | "ESCALATED";
 
+/** The taxonomy's categories, in order; every decision reports each one (docs/design/03-api.md). */
+export const CATEGORIES = [
+  "PROFANITY",
+  "HATE_SPEECH",
+  "INSULT",
+  "HARASSMENT_OR_ABUSE",
+  "SEXUAL",
+  "VIOLENCE_OR_THREAT",
+  "GRAPHIC",
+  "INCITEMENT_POLITICAL",
+  "HARMFUL_ACCUSATION",
+  "CRIMINAL_AFFILIATION",
+  "SCAM_OR_IMPERSONATION",
+  "RESTRICTED_NAME",
+] as const;
+
+export const SEVERITIES = ["NONE", "LOW", "MEDIUM", "HIGH", "SEVERE"] as const;
+
 export interface ScreenResponse {
   decisionId: string;
   verdict: Verdict;

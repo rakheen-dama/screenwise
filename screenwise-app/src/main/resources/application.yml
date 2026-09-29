@@ -57,6 +57,8 @@ logging:
 springdoc:
   # Only the client API; actuator and error endpoints stay out of the document.
   paths-to-match: /v1/**
+  # Keys sorted, so the served document compares line for line with docs/api/openapi.yaml.
+  writer-with-order-by-keys: true
 
 screenwise:
   # Start-up seed: a data root laid out like data/. Unset here; the e2e profile sets it, and a path
