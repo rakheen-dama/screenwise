@@ -16,7 +16,7 @@ Newest entry first. One entry per task session. Keep entries short and factual: 
   - **`EngineSnapshotScaleTest`** covers 50,000 lexicon entries, 1,000 names and 2 million tokens:
     - about 58 MB retained per snapshot (bound 128 MB);
     - engine p99 0.3 to 0.4 ms on 100 code points (bound 5 ms), under 1 ms on the costliest input;
-    - a rebuild and swap under screening load, p99 about 0.4 ms, single pauses of 50 to 70 ms.
+    - a rebuild and swap under screening load, p99 under 1 ms, single pauses of tens of milliseconds.
 
     Its numbers go to `target/measurements/`, because Surefire drops `TestReporter` entries. The costliest input moved to `testsupport.StressInputs`.
   - The last core `SKELETON` marker is removed. `testing-strategy.md` says the curated set never runs through the API in e2e.
