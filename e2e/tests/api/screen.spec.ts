@@ -75,6 +75,46 @@ test.describe("POST /v1/screen", () => {
     expect((await screenText("zzbadword limerick")).verdict).toBe("BLOCK");
   });
 
+  test("a term curated with a mark blocks the word typed without it, as a derived hit (T-047)", async ({
+    screenText,
+  }) => {
+    // LEX-zz-0005 is seeded HIGH as "zzmärk". As curated it scores 1.0; without its mark it is a derived reading, 0.9.
+    for (const [text, score] of [
+      ["zzmärk club", "1"],
+      ["ZZMARK club", "0.9"],
+    ] as const) {
+      const r = await screenText(text);
+      expect(r.verdict).toBe("BLOCK");
+      expect(r.reasonCodes).toContain("CATEGORY_THRESHOLD");
+      const id = uuid(r.decisionId);
+      await onProfTestDb(async () => {
+        await expect.poll(() => sql(`select count(*) from decision where id = '${id}'`)).toBe("1");
+        expect(
+          sql(
+            `select (evidence ->> 'start') || '-' || (evidence ->> 'end') || ':' || score
+             from decision_signal where decision_id = '${id}' and source = 'LEXICON'`,
+          ),
+        ).toBe(`0-6:${score}`);
+      });
+    }
+  });
+
+  test("a multi-word term blocks its words run together (T-047)", async ({ screenText }) => {
+    // LEX-zz-0006 is seeded HIGH and WHOLE_WORD as "zzsplit term".
+    expect((await screenText("zzsplit term club")).verdict).toBe("BLOCK");
+    expect((await screenText("zzsplitterm club")).verdict).toBe("BLOCK");
+    expect((await screenText("zzsplitterms club")).verdict).not.toBe("BLOCK");
+  });
+
+  test("an allow-phrase curated with a mark cancels its term typed without the mark (T-047)", async ({
+    screenText,
+  }) => {
+    // LEX-zz-0005 is seeded with the allow-phrase "zzmärk lime".
+    expect((await screenText("zzmark lime")).verdict).not.toBe("BLOCK");
+    expect((await screenText("zzmarklime")).verdict).not.toBe("BLOCK");
+    expect((await screenText("zzmark limerick")).verdict).toBe("BLOCK");
+  });
+
   test("the seeded universal term is blocked though the seeded vocabulary lists it (T-048)", async ({ screenText }) => {
     // LEX-all-0001 is seeded universal and SEVERE, and the seeded vocabulary lists its term.
     const r = await screenText("zzeverywhere club");
