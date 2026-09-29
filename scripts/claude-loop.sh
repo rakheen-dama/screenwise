@@ -8,6 +8,9 @@
 #   - the PR carries the label 'agent-approved', which /next-task adds only after the final
 #     code-reviewer (and security-reviewer, where needed) verdict is APPROVE,
 #   - the task is not human_gate: true, and the PR is not a draft.
+# A headless session ends whenever the model ends its turn, for example to "wait" for a background
+# command. If a session exits with its task unfinished (uncommitted changes, or no PR yet), the loop
+# resumes that same session (claude -p --resume) up to MAX_RESUMES times before it gives up.
 # If a PR cannot land (red CI after one repair session, no approval, a human gate), the loop stops
 # rather than stacking the next task on stale code. Draft '[BLOCKED]' PRs are parked work and do not
 # stop the loop: nothing ready depends on them.
@@ -29,6 +32,7 @@
 #                        next would be built without it
 #   MODEL_OVERRIDE   force one model for every task            (default: the task's own 'model')
 #   CI_TIMEOUT_MIN   minutes to wait for a PR's checks         (default 45)
+#   MAX_RESUMES      resumes of a session that ended with its task unfinished  (default 3)
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
@@ -37,12 +41,21 @@ MAX_TURNS="${MAX_TURNS:-250}"
 PERMISSION_MODE="${PERMISSION_MODE:-acceptEdits}"
 AUTONOMY="${AUTONOMY:-2}"
 CI_TIMEOUT_MIN="${CI_TIMEOUT_MIN:-45}"
+MAX_RESUMES="${MAX_RESUMES:-3}"
+CONTINUE_PROMPT="Your last turn ended with the task unfinished, and in this headless run ending a turn ends the session. \
+Carry on with the task from where you are: nothing you started in the background is still running. \
+Run every command in the foreground (benchmarks, verify.sh, e2e.sh, gh pr checks --watch) with a timeout long enough to finish, \
+never wait for a notification, and wait for subagents to return. Finish with the PR open, or the task parked as blocked."
 APPROVED_LABEL="agent-approved"
 mkdir -p logs
 
 command -v claude >/dev/null || { echo "claude CLI not found on PATH"; exit 1; }
 command -v gh >/dev/null || { echo "gh CLI not found on PATH"; exit 1; }
-[[ -z "$(git status --porcelain)" ]] || { echo "working tree not clean; commit or stash first"; exit 1; }
+branch_now="$(git branch --show-current)"
+if [[ -n "$(git status --porcelain)" && "$branch_now" != task/* ]]; then
+  echo "working tree not clean; commit or stash first"
+  exit 1
+fi
 gh label create "$APPROVED_LABEL" --color 0e8a16 \
   --description "Final agent review verdict is APPROVE; the loop may merge on green CI" >/dev/null 2>&1 || true
 
@@ -71,16 +84,28 @@ wait_for_ci() {
   done
 }
 
-# Runs one /next-task session for task $1 (a new task, or a resume of its existing branch).
+# Runs one /next-task session for task $1 on model $2, or resumes session $3 when given.
+# Leaves the session id in LAST_SESSION.
+LAST_SESSION=""
 run_session() {
-  local id="$1" model="$2" log
+  local id="$1" model="$2" resume="${3:-}" log
   log="logs/$(date +%Y%m%d-%H%M%S)-${id}.json"
-  echo "  session: $id on $model (autonomy $AUTONOMY) -> $log"
-  claude -p "/next-task $id autonomy=$AUTONOMY" \
-    --model "$model" \
-    --permission-mode "$PERMISSION_MODE" \
-    --max-turns "$MAX_TURNS" \
-    --output-format json >"$log" 2>&1
+  if [[ -n "$resume" ]]; then
+    echo "  resuming $id session $resume -> $log"
+    claude -p "$CONTINUE_PROMPT" --resume "$resume" \
+      --model "$model" \
+      --permission-mode "$PERMISSION_MODE" \
+      --max-turns "$MAX_TURNS" \
+      --output-format json >"$log" 2>&1
+  else
+    echo "  session: $id on $model (autonomy $AUTONOMY) -> $log"
+    claude -p "/next-task $id autonomy=$AUTONOMY" \
+      --model "$model" \
+      --permission-mode "$PERMISSION_MODE" \
+      --max-turns "$MAX_TURNS" \
+      --output-format json >"$log" 2>&1
+  fi
+  LAST_SESSION="$(session_of "$log")"
 
   # Keep the agent's closing summary where a human will read it.
   python3 - "$log" "$id" "$model" >>logs/SUMMARY.md <<'PY' || true
@@ -98,6 +123,44 @@ print(f"\n## {datetime.datetime.now():%Y-%m-%d %H:%M}  {sys.argv[2]} on {sys.arg
       f"({last.get('num_turns', '?')} turns, ${last.get('total_cost_usd', 0):.2f})\n")
 print(text)
 PY
+}
+
+# The session id recorded in transcript $1, or nothing.
+session_of() {
+  python3 - "$1" <<'PY' 2>/dev/null || true
+import json, sys
+try:
+    data = json.load(open(sys.argv[1], encoding="utf-8", errors="replace"))
+except (OSError, json.JSONDecodeError):
+    sys.exit(0)
+items = data if isinstance(data, list) else [data]
+ids = [x.get("session_id") for x in items if isinstance(x, dict) and x.get("session_id")]
+print(ids[-1] if ids else "")
+PY
+}
+
+# True when the checkout is on task $1's branch and the session stopped short of handing it over:
+# uncommitted changes, or no PR for the branch yet.
+unfinished() {
+  local id="$1" branch
+  branch="$(git branch --show-current)"
+  [[ "$branch" == "task/${id}-"* ]] || return 1
+  [[ -n "$(git status --porcelain)" ]] && return 0
+  [[ -z "$(gh pr list --state all --head "$branch" --json number --jq '.[].number' 2>/dev/null)" ]]
+}
+
+# Runs task $1 on model $2 (or resumes session $3), then resumes the session while the task is
+# unfinished, up to MAX_RESUMES times. Exit 1 if it is still unfinished.
+drive() {
+  local id="$1" model="$2" resume="${3:-}" attempt
+  run_session "$id" "$model" "$resume"
+  for ((attempt = 1; attempt <= MAX_RESUMES; attempt++)); do
+    unfinished "$id" || return 0
+    [[ -n "$LAST_SESSION" ]] || { echo "  $id is unfinished and its session id is unknown"; return 1; }
+    echo "  $id is unfinished (attempt $attempt of $MAX_RESUMES)"
+    run_session "$id" "$model" "$LAST_SESSION"
+  done
+  ! unfinished "$id" || { echo "  $id is still unfinished after $MAX_RESUMES resumes"; return 1; }
 }
 
 # Merges PR $1 (branch $2) if it may land; one repair session when CI is red. Exit 0 when merged.
@@ -119,7 +182,7 @@ land() {
   if ! wait_for_ci "$pr"; then
     echo "  CI is not green on #$pr; one repair session"
     model="${MODEL_OVERRIDE:-$(python3 scripts/tasks.py show "$id" | sed -n 's/^model: //p')}"
-    run_session "$id" "${model:-opus}"
+    drive "$id" "${model:-opus}" || return 1
     update_main
     state="$(gh pr view "$pr" --json state --jq .state)"
     [[ "$state" == "MERGED" ]] && return 0
@@ -150,6 +213,19 @@ land_open_prs() {
   done <<<"$(open_task_prs)"
 }
 
+# A session an earlier run left unfinished on its task branch is resumed first.
+if [[ "$branch_now" =~ ^task/([TH]-[0-9]{3}) ]]; then
+  id="${BASH_REMATCH[1]}"
+  if unfinished "$id"; then
+    last_log="$(ls -t logs/*-"${id}".json 2>/dev/null | head -1)"
+    session="$( [[ -n "$last_log" ]] && session_of "$last_log")"
+    [[ -n "$session" ]] || { echo "$branch_now is unfinished and no session to resume was found in logs/"; exit 1; }
+    model="${MODEL_OVERRIDE:-$(python3 scripts/tasks.py show "$id" | sed -n 's/^model: //p')}"
+    echo "resuming unfinished $id from $last_log"
+    drive "$id" "${model:-opus}" "$session" || { echo "stopping: $id is unfinished; see logs/"; exit 1; }
+  fi
+fi
+
 update_main || { echo "cannot update main"; exit 1; }
 # Work left open by an earlier run lands first; nothing new starts on top of it.
 land_open_prs || { echo "an open task PR cannot land; merge or close it, then re-run"; exit 1; }
@@ -165,8 +241,8 @@ for ((i = 1; i <= MAX_TASKS; i++)); do
   id="${next%% *}"
   model="${MODEL_OVERRIDE:-${next##* }}"
   echo "[$i/$MAX_TASKS] $id"
-  run_session "$id" "$model"
-  update_main
+  drive "$id" "$model" || { echo "stopping: $id is unfinished on its branch; see logs/"; break; }
+  update_main || { echo "cannot update main after $id"; break; }
 
   if python3 scripts/tasks.py show "$id" | grep -q '^status: done'; then
     echo "  $id is done on main"

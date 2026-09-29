@@ -12,6 +12,8 @@ Current state:
 
 Drive ONE task from start to an open pull request. Follow these steps in order.
 
+**Headless runs.** `scripts/claude-loop.sh` runs this with `claude -p`, where ending your turn ends the session and kills anything still running. So run every command in the foreground, with a timeout long enough for it to finish (benchmarks, `./scripts/verify.sh`, `./scripts/e2e.sh`, `gh pr checks --watch`). Never start a command in the background, schedule a wake-up, or end a turn to wait for a notification. Wait for subagents to return before you go on. End your turn only when the PR is open (or merged), or the task is parked as blocked.
+
 **1. Select.** If the arguments contain a task id, use it; otherwise run `python3 scripts/tasks.py next`. If nothing is ready, report what is blocking (human tasks, open PRs, inbox items) and stop. If a branch `task/<ID>-*` already exists, switch to it and resume from its `## Plan` and the last `PROGRESS.md` entry. Work is strictly serial: if `gh pr list --state open` shows a non-draft PR from another `task/*` branch, do not start this task, because it would be built on a `main` without that work. Report the open PR and stop; it lands first. Draft `[BLOCKED]` PRs do not count.
 
 **2. Prepare.** Make sure the tree is clean, update `main`, create `task/<ID>-<short-slug>`. Set the task `in_progress` with `python3 scripts/tasks.py set <ID> in_progress` and commit that alone.
