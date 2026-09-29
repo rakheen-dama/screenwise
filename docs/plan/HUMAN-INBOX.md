@@ -15,6 +15,13 @@ Template:
 
 ---
 
+### [OPEN] Can a lexicon entry say its marks matter? (from T-047, 2026-09-29)
+**Context:** T-047 matches every curated spelling also without its marks, so `zzrôot` blocks `zzroot`, as a derived hit (0.9). That is what Tshivenda, Sepedi and Afrikaans input needs when marks are dropped inconsistently. Where a mark is the only thing between a term and an innocent word, the innocent word now blocks too. Validation lists every benign token that collides this way (by file, line and entry id), but a curator cannot fix it: an allow-phrase must contain the term, and one without marks also cancels the marked term. Real data has one such collision today: `LEX-af-0134` (LOW, whole word, spelled with a mark) against line 65 of `candidates/profanitybench/benign-vocab.candidates.txt`, a candidate file, not curated vocabulary. The real golden set (96 items) gets the same verdicts before and after T-047.
+**Options:** A) keep mark-free matching for every entry and accept the over-block, answering collisions by changing the entry; B) add a column (for example `marks_significant`) so that entry matches only input that keeps its marks; a format change people fill by hand; C) keep mark-free matching but send hits that need the stripped reading to REVIEW for flagged entries.
+**Recommendation:** A until H-002 curators see a real collision; then B, which is the smallest rule a curator can reason about.
+**Blocks:** nothing. T-047's PR is open either way.
+**Answer:**
+
 ### [OPEN] Fuzzy matching is live: one golden label and one lexicon tolerance to decide (from T-022, 2026-09-27)
 **Context:** T-022 turns on bounded edit-distance matching for entries with a fuzzy tolerance, guarded by the benign vocabulary and allow-phrases. Running the real golden set through the real data on `main` and on the T-022 branch, exactly one verdict changes: GS-EV-0006 (a religious term one edit from LEX-en-0024, SEVERE, tolerance 1) goes from REVIEW to BLOCK. Its label is REVIEW, "owner to decide". Design rule 2 blocks a SEVERE hit including a fuzzy one ("accept more false positives"), so the code follows the design and the label disagrees. The other fuzzy traps hold: GS-AF-0012 stays ALLOW because the vocabulary lists its word, and GS-TR-0010 because of its allow-phrase.
 **Questions:**

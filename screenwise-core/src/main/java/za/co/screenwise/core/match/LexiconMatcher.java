@@ -17,8 +17,8 @@ import za.co.screenwise.core.vocab.VocabularyIndex;
  * Finds lexicon terms and their variants in the normalised candidates of one input, by each
  * entry's {@link MatchMode}, exactly and, for entries with a fuzzy tolerance, within that edit
  * distance; and cancels the hits its allow-phrases cover (docs/design/04-tier1-pipeline.md, section
- * 5.2). Terms and phrases go through the same {@link Normaliser} as input (its primary candidate),
- * so they compare like for like. Built once per snapshot; immutable and thread-safe.
+ * 5.2). Terms and phrases go through the same {@link Normaliser} as input (its primary candidate
+ * and its diacritics step), so they compare like for like. Built once per snapshot; immutable and thread-safe.
  */
 public final class LexiconMatcher {
 
@@ -54,6 +54,7 @@ public final class LexiconMatcher {
     private final LexiconEntry[] entries;
     private final int[] entryOfPattern;
     private final boolean[] isPhrase;
+    private final boolean[] isDerived;
 
     private LexiconMatcher(
             AhoCorasick automaton,
@@ -61,20 +62,24 @@ public final class LexiconMatcher {
             VocabularyIndex vocabulary,
             LexiconEntry[] entries,
             int[] entryOfPattern,
-            boolean[] isPhrase) {
+            boolean[] isPhrase,
+            boolean[] isDerived) {
         this.automaton = automaton;
         this.fuzzy = fuzzy;
         this.vocabulary = vocabulary;
         this.entries = entries;
         this.entryOfPattern = entryOfPattern;
         this.isPhrase = isPhrase;
+        this.isDerived = isDerived;
     }
 
     /**
-     * Indexes the {@link EntryStatus#ACTIVE} entries; others are left out. Each allow-phrase is
-     * indexed in its primary form and with its separators removed, so that a phrase run together, or
-     * split by separators the joined candidate removes, is recognised; a phrase of three or more
-     * words joined in only some places is not (design section 5.2).
+     * Indexes the {@link EntryStatus#ACTIVE} entries; others are left out. Each term, variant and
+     * allow-phrase is indexed in its primary form and in its derived readings: run together, without
+     * its marks (as {@link Normaliser#withoutMarks} drops them), and both. A spelling is therefore
+     * recognised with or without its marks and spaces, and a phrase also when split by separators
+     * the joined candidate removes; a phrase of three or more words joined in only some places is
+     * not (design section 5.2).
      *
      * <p>Spellings of entries with a fuzzy tolerance are also indexed for bounded edit-distance
      * matching, under the loader's severity and length rule whatever the entries' source. {@code
@@ -89,6 +94,7 @@ public final class LexiconMatcher {
         List<int[]> patterns = new ArrayList<>();
         List<Integer> owners = new ArrayList<>();
         List<Boolean> phrases = new ArrayList<>();
+        List<Boolean> derived = new ArrayList<>();
         for (LexiconEntry entry : entries) {
             if (entry.status() != EntryStatus.ACTIVE) {
                 continue;
@@ -98,26 +104,29 @@ public final class LexiconMatcher {
             List<String> spellings = new ArrayList<>(entry.variants());
             spellings.addFirst(entry.term());
             for (String spelling : spellings) {
-                patterns.add(Patterns.of(spelling, normaliser));
-                owners.add(index);
-                phrases.add(false);
+                List<int[]> readings = Patterns.readings(spelling, normaliser);
+                for (int r = 0; r < readings.size(); r++) {
+                    patterns.add(readings.get(r));
+                    owners.add(index);
+                    phrases.add(false);
+                    derived.add(r > 0);
+                }
             }
             for (String phrase : entry.isUniversal() ? List.<String>of() : entry.allowPhrases()) {
-                int[] primary = Patterns.of(phrase, normaliser);
-                int[] flat = Patterns.flat(phrase, normaliser);
-                patterns.add(primary);
-                owners.add(index);
-                phrases.add(true);
-                if (flat.length > 0 && flat.length != primary.length) {
-                    patterns.add(flat);
+                List<int[]> readings = Patterns.readings(phrase, normaliser);
+                for (int r = 0; r < readings.size(); r++) {
+                    patterns.add(readings.get(r));
                     owners.add(index);
                     phrases.add(true);
+                    derived.add(r > 0);
                 }
             }
         }
         boolean[] isPhrase = new boolean[phrases.size()];
+        boolean[] isDerived = new boolean[derived.size()];
         for (int i = 0; i < isPhrase.length; i++) {
             isPhrase[i] = phrases.get(i);
+            isDerived[i] = derived.get(i);
         }
         return new LexiconMatcher(
                 AhoCorasick.build(patterns),
@@ -125,14 +134,15 @@ public final class LexiconMatcher {
                 vocabulary,
                 active.toArray(LexiconEntry[]::new),
                 owners.stream().mapToInt(Integer::intValue).toArray(),
-                isPhrase);
+                isPhrase,
+                isDerived);
     }
 
     /**
      * Every occurrence of every entry in the candidates of one input, ordered by span. An occurrence
-     * is reported once however many candidates, spellings or overlapping hits found it: hits of one
-     * entry whose original spans overlap merge into the span covering them all. It scores 1.0 when
-     * the primary candidate contains it, {@link #DERIVED_SCORE} otherwise. A hit inside an occurrence
+     * is reported once however many candidates, spellings, readings or overlapping hits found it: hits
+     * of one entry whose original spans overlap merge into the span covering them all. It scores 1.0
+     * when the primary candidate contains a spelling as curated, {@link #DERIVED_SCORE} otherwise. A hit inside an occurrence
      * of one of its own entry's allow-phrases, found in any candidate, is cancelled.
      *
      * <p>An entry with a fuzzy tolerance also hits where a word of a candidate is 1 to that many
@@ -160,11 +170,14 @@ public final class LexiconMatcher {
         List<Hit> phrases = new ArrayList<>();
         List<Hit> fuzzyHits = new ArrayList<>();
         for (NormalisedText candidate : candidates) {
-            double score = candidate.isPrimary() ? PRIMARY_SCORE : DERIVED_SCORE;
+            boolean primary = candidate.isPrimary();
             boolean flat = candidate.derivedBy(Step.FLAT);
             automaton.search(candidate, (pattern, start, end) -> {
                 int entry = entryOfPattern[pattern];
                 if (binds(entries[entry].matchMode(), flat, candidate, start, end)) {
+                    // Only the input and the spelling agreeing as written is exact; any reading on either side is
+                    // derived.
+                    double score = primary && !isDerived[pattern] ? PRIMARY_SCORE : DERIVED_SCORE;
                     Hit hit = new Hit(
                             entry, candidate.originalStart(start), candidate.originalEnd(end - 1), score, 0, false);
                     (isPhrase[pattern] ? phrases : hits).add(hit);

@@ -81,7 +81,14 @@ class DataImportTest {
         ImportReport report = run();
 
         assertThat(store.lexicon)
-                .containsOnlyKeys("LEX-zz-0001", "LEX-zz-0002", "LEX-zz-0003", "LEX-zz-0004", "LEX-all-0001");
+                .containsOnlyKeys(
+                        "LEX-zz-0001",
+                        "LEX-zz-0002",
+                        "LEX-zz-0003",
+                        "LEX-zz-0004",
+                        "LEX-zz-0005",
+                        "LEX-zz-0006",
+                        "LEX-all-0001");
         assertThat(store.lexicon.values()).extracting(LexiconRow::provenance).containsOnly("import:synthetic fixture");
         assertThat(store.lexicon)
                 .extractingByKey("LEX-zz-0001")
@@ -92,11 +99,11 @@ class DataImportTest {
         assertThat(store.versions).singleElement().satisfies(version -> {
             assertThat(version.actor()).isEqualTo("import");
             assertThat(version.summary())
-                    .isEqualTo("import: 5 lexicon entries (5 new, 0 changed), 2 restricted names (2 new, 0 changed), "
+                    .isEqualTo("import: 7 lexicon entries (7 new, 0 changed), 2 restricted names (2 new, 0 changed), "
                             + "7 vocabulary tokens (7 new, 0 changed)");
         });
         assertThat(report.version()).hasValue(2);
-        assertThat(report.lexicon()).isEqualTo(new ImportReport.Changes(5, 0, 0));
+        assertThat(report.lexicon()).isEqualTo(new ImportReport.Changes(7, 0, 0));
     }
 
     @Test
@@ -109,7 +116,7 @@ class DataImportTest {
         assertThat(store.writes).hasSize(writes);
         assertThat(store.versions).hasSize(1);
         assertThat(again.version()).isEmpty();
-        assertThat(again.lexicon()).isEqualTo(new ImportReport.Changes(0, 0, 5));
+        assertThat(again.lexicon()).isEqualTo(new ImportReport.Changes(0, 0, 7));
         assertThat(again.restrictedNames()).isEqualTo(new ImportReport.Changes(0, 0, 2));
         assertThat(again.tokens()).isEqualTo(new ImportReport.Changes(0, 0, 7));
         assertThat(again.lines()).first().asString().contains("nothing changed");
@@ -125,7 +132,7 @@ class DataImportTest {
 
         assertThat(store.writes).extracting(Object::toString).containsExactly("LexiconRow[LEX-zz-0003]");
         assertThat(store.versions).hasSize(2);
-        assertThat(report.lexicon()).isEqualTo(new ImportReport.Changes(0, 1, 4));
+        assertThat(report.lexicon()).isEqualTo(new ImportReport.Changes(0, 1, 6));
         assertThat(report.version()).hasValue(3);
     }
 
@@ -221,10 +228,10 @@ class DataImportTest {
         assertThat(store.writes).isEmpty();
         assertThat(store.versions).isEmpty();
         assertThat(report.dryRun()).isTrue();
-        assertThat(report.lexicon()).isEqualTo(new ImportReport.Changes(5, 0, 0));
+        assertThat(report.lexicon()).isEqualTo(new ImportReport.Changes(7, 0, 0));
         assertThat(String.join("\n", report.lines()))
                 .contains(
-                        "Dry run", "PROFANITY 3", "HATE_SPEECH 1", "INSULT 1", "af 2", "en 2", "zu 1", "xh 1", "all 1")
+                        "Dry run", "PROFANITY 5", "HATE_SPEECH 1", "INSULT 1", "af 3", "en 3", "zu 1", "xh 1", "all 1")
                 .contains("CLIENT_BRAND 1", "IMPERSONATION 1", "WORD 7")
                 .doesNotContain(TEXT);
     }
@@ -343,7 +350,7 @@ class DataImportTest {
                         stored.notes(),
                         List.of("zzbadword lime", "zzbadword apple")));
 
-        assertThat(run().lexicon()).isEqualTo(new ImportReport.Changes(0, 0, 5));
+        assertThat(run().lexicon()).isEqualTo(new ImportReport.Changes(0, 0, 7));
     }
 
     @Test

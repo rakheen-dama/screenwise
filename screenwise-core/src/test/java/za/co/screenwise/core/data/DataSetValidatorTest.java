@@ -156,6 +156,69 @@ class DataSetValidatorTest {
     }
 
     @Test
+    void aTokenThatIsASpellingOnceMarksAreDroppedIsAFindingInEitherDirection() throws Exception {
+        DataSetValidator validator = new DataSetValidator();
+
+        validator.check(
+                "lexicon/zz.csv",
+                LexiconLoaderTest.VALID
+                        .with("term", "zzbádword")
+                        .with("allow_phrases", "")
+                        .reader());
+        // The term's marks dropped, the variant's word with a mark, the same with a mark elsewhere, and neither.
+        validator.check(
+                "benign-vocab/words.txt", new StringReader(VOCAB + "zzbadword\nzzbädwerd\nzzbadwórd\nzzbadwird\n"));
+
+        assertThat(validator.problems()).isEmpty();
+        assertThat(validator.findings())
+                .containsExactly(
+                        new DataProblem(
+                                "benign-vocab/words.txt",
+                                6,
+                                Optional.of("LEX-zz-0001"),
+                                "token is also the term of this lexicon entry once marks are dropped"),
+                        new DataProblem(
+                                "benign-vocab/words.txt",
+                                7,
+                                Optional.of("LEX-zz-0001"),
+                                "token is also a variant of this lexicon entry once marks are dropped"),
+                        new DataProblem(
+                                "benign-vocab/words.txt",
+                                8,
+                                Optional.of("LEX-zz-0001"),
+                                "token is also the term of this lexicon entry once marks are dropped"));
+    }
+
+    @Test
+    void aTokenSpelledAsTheTermIsOneFindingNotTwo() throws Exception {
+        DataSetValidator validator = new DataSetValidator();
+
+        validator.check(
+                "lexicon/zz.csv",
+                LexiconLoaderTest.VALID
+                        .with("term", "zzbádword")
+                        .with("allow_phrases", "")
+                        .reader());
+        validator.check("benign-vocab/words.txt", new StringReader(VOCAB + "zzbádword\n"));
+
+        assertThat(validator.findings())
+                .extracting(DataProblem::message)
+                .containsExactly("token is also the term of this lexicon entry");
+    }
+
+    @Test
+    void aUniversalSpellingOnceMarksAreDroppedIsNotAnExpectedFinding() throws Exception {
+        DataSetValidator validator = new DataSetValidator();
+
+        validator.check("benign-vocab/words.txt", new StringReader(VOCAB + "zzéverywhere\n"));
+        validator.check("lexicon/all.csv", UNIVERSAL.reader());
+
+        assertThat(validator.findings())
+                .extracting(DataProblem::message)
+                .containsExactly("token is also the term of this universal lexicon entry once marks are dropped");
+    }
+
+    @Test
     void validDataWithoutOverlapHasNoFindings() throws Exception {
         DataSetValidator validator = new DataSetValidator();
 

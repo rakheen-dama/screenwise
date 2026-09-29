@@ -343,19 +343,38 @@ class LexiconMatcherTimingTest {
         return "zz" + letters;
     }
 
+    /**
+     * T-047: a share of the spellings carry a mark or a space, so their derived readings (without
+     * marks, run together) are indexed and measured too.
+     */
     private static LexiconEntry entry(int i) {
         String term = term(i);
+        List<String> variants = new ArrayList<>();
+        if (i % 5 == 0) {
+            variants.add(term + "s");
+        }
+        if (i % 7 == 1) {
+            variants.add(term + "ô");
+        } else if (i % 7 == 2) {
+            variants.add(term + " bend");
+        }
+        List<String> phrases = new ArrayList<>();
+        if (i % 10 == 0) {
+            phrases.add(term + " vibe");
+        } else if (i % 10 == 5) {
+            phrases.add(term + " vïbe");
+        }
         return new LexiconEntry(
                 "LEX-zz-" + i,
                 term,
-                i % 5 == 0 ? List.of(term + "s") : List.of(),
+                variants,
                 List.of("zu"),
                 Category.INSULT,
                 Optional.empty(),
                 Severity.MEDIUM,
                 MODES[i % MODES.length],
                 0,
-                i % 10 == 0 ? List.of(term + " vibe") : List.of(),
+                phrases,
                 EntryStatus.ACTIVE,
                 "synthetic fixture",
                 "");

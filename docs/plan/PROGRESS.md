@@ -2,6 +2,29 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-29: T-047 Lexicon spellings in their derived readings
+
+- **What:**
+  - `Normaliser.withoutMarks`: the diacritics step on its own, in canonical form, independent of the candidate cap. `match` and `data` use it; neither strips marks itself.
+  - `Patterns.readings`: each term, variant and allow-phrase is indexed as curated, run together, without marks, and both, with duplicates and empty readings dropped. Running together drops spaces and punctuation only. A spelling that holds an emoji or symbol outside its words is not run together.
+  - `LexiconMatcher`: every pattern carries a derived flag. Only a curated reading hit in the primary candidate scores 1.0; anything else scores `DERIVED_SCORE`. Merging by span is unchanged.
+  - `DataSetValidator.findings()`: a benign token that differs from a spelling but equals it once both lose their marks is a finding, in both directions. It is never marked expected.
+  - Seed data: `LEX-zz-0005` (a term with a mark, with a marked allow-phrase) and `LEX-zz-0006` (a multi-word term), with three e2e cases.
+- **Decisions:** `RestrictedNameMatcher` is left alone (T-023 owns marks there). Fuzzy matching keeps the primary form only. The timing fixture now has marked and multi-word spellings: build 0.19 s to 0.35 s, exact match 13.3 to 13.7 µs, fuzzy p99 unchanged.
+- **Reviews:** `code-reviewer` (Opus; the Fable run hit a usage limit).
+  - Round 1: CHANGES_REQUIRED. Asked for e2e coverage, truthful docs on the missing remedy for mark collisions, allow-phrase fixtures the loader accepts, no run-together reading past an emoji, and written follow-ups. All taken.
+  - Round 2: APPROVE, on condition that CI e2e passes.
+  - No `security-reviewer` run: the change does not touch API, auth, persistence, logging, the LLM tier or dependencies.
+- **Behaviour diff:**
+  - The real golden set (96 items) gets identical verdicts with `main`'s code and with the branch's.
+  - Real data has one new mark collision: `LEX-af-0134` against a ProfanityBench candidate vocabulary line. It is raised in `HUMAN-INBOX.md`.
+  - The local e2e run passed 62/62 before the new specs. After them it could not run, because the Docker daemon hung; CI runs it.
+- **Follow-ups:** four in the task file:
+  - a run-together validator finding;
+  - fuzzy matching of the mark-free reading;
+  - a per-entry marks-significant switch (inbox);
+  - validator findings compared by primary form, with a shared normaliser in the `data` package.
+
 ## 2026-09-27: T-048 Universal lexicon
 
 - **What:**

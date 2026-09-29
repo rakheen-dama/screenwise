@@ -12,6 +12,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import za.co.screenwise.core.normalise.DefaultNormaliser;
+import za.co.screenwise.core.normalise.NormalisedText;
+import za.co.screenwise.core.normalise.Normaliser;
 
 /**
  * Validates a whole {@code data/} tree, one file at a time: each file against the rules for its
@@ -29,6 +32,8 @@ import java.util.Set;
  */
 public final class DataSetValidator {
 
+    private static final Normaliser PRIMARY = new DefaultNormaliser(1);
+
     private final IdRegistry lexiconIds = new IdRegistry();
     private final IdRegistry restrictedNameIds = new IdRegistry();
     private final List<DataProblem> problems = new ArrayList<>();
@@ -39,8 +44,8 @@ public final class DataSetValidator {
     /** One vocabulary file's tokens and the line each is on. */
     private record TokenLines(String source, Map<String, Integer> lines) {}
 
-    /** A lexicon entry that spells a word, and how. */
-    private record Spelling(String entryId, String message) {}
+    /** A lexicon entry that spells a word, the spelling's primary form, and how. */
+    private record Spelling(String entryId, String primary, String message) {}
 
     /**
      * Checks one file.
@@ -95,9 +100,15 @@ public final class DataSetValidator {
      * importers to act on and do not fail validation. A universal entry's finding says it is
      * expected: that term is blocked by design wherever the vocabulary lists it. In the order the
      * vocabulary files were checked, then by line.
+     *
+     * <p>A token that differs from a spelling but is the same word once both lose their marks (as
+     * the normaliser's diacritics step drops them) is a finding too: the lexicon matches it as a
+     * derived reading, so the marks no longer keep the innocent word apart. Never expected, since
+     * the token is not the spelling.
      */
     public List<DataProblem> findings() {
         Map<String, List<Spelling>> bySpelling = new HashMap<>();
+        Map<String, List<Spelling>> withoutMarks = new HashMap<>();
         for (LexiconEntry entry : lexicon) {
             if (entry.status() == EntryStatus.RETIRED) {
                 continue;
@@ -105,13 +116,21 @@ public final class DataSetValidator {
             // A universal term is blocked even where it is an ordinary word, so its finding is expected.
             String kind = entry.isUniversal() ? "universal lexicon entry" : "lexicon entry";
             String expected = entry.isUniversal() ? "; expected, the term is blocked in every language" : "";
-            bySpelling
-                    .computeIfAbsent(nfc(entry.term()), spelling -> new ArrayList<>())
-                    .add(new Spelling(entry.id(), "token is also the term of this " + kind + expected));
+            index(
+                    bySpelling,
+                    withoutMarks,
+                    entry.id(),
+                    entry.term(),
+                    "token is also the term of this " + kind,
+                    expected);
             for (String variant : entry.variants()) {
-                bySpelling
-                        .computeIfAbsent(nfc(variant), spelling -> new ArrayList<>())
-                        .add(new Spelling(entry.id(), "token is also a variant of this " + kind + expected));
+                index(
+                        bySpelling,
+                        withoutMarks,
+                        entry.id(),
+                        variant,
+                        "token is also a variant of this " + kind,
+                        expected);
             }
         }
         List<DataProblem> findings = new ArrayList<>();
@@ -121,9 +140,33 @@ public final class DataSetValidator {
                     findings.add(new DataProblem(
                             vocabulary.source(), line, Optional.of(spelling.entryId()), spelling.message()));
                 }
+                NormalisedText primary = PRIMARY.normalise(token).getFirst();
+                for (Spelling spelling :
+                        withoutMarks.getOrDefault(PRIMARY.withoutMarks(primary).text(), List.of())) {
+                    if (!spelling.primary().equals(primary.text())) {
+                        findings.add(new DataProblem(
+                                vocabulary.source(), line, Optional.of(spelling.entryId()), spelling.message()));
+                    }
+                }
             });
         }
         return List.copyOf(findings);
+    }
+
+    private static void index(
+            Map<String, List<Spelling>> bySpelling,
+            Map<String, List<Spelling>> withoutMarks,
+            String entryId,
+            String spelling,
+            String message,
+            String expected) {
+        NormalisedText primary = PRIMARY.normalise(spelling).getFirst();
+        bySpelling
+                .computeIfAbsent(nfc(spelling), key -> new ArrayList<>())
+                .add(new Spelling(entryId, primary.text(), message + expected));
+        withoutMarks
+                .computeIfAbsent(PRIMARY.withoutMarks(primary).text(), key -> new ArrayList<>())
+                .add(new Spelling(entryId, primary.text(), message + " once marks are dropped"));
     }
 
     private static String nfc(String text) {

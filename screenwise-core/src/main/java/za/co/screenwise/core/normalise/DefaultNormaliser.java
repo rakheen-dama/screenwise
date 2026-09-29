@@ -70,6 +70,12 @@ public final class DefaultNormaliser implements Normaliser {
         return candidates.toList();
     }
 
+    @Override
+    public NormalisedText withoutMarks(NormalisedText text) {
+        NormalisedText stripped = Diacritics.strip(text);
+        return stripped == text ? text : CaseFold.canonical(stripped);
+    }
+
     /** Adds the form with every step applied on top of {@code separated}, and its leet readings. */
     private void chain(Candidates candidates, NormalisedText separated) {
         NormalisedText collapsed = Repeats.collapse(separated);
