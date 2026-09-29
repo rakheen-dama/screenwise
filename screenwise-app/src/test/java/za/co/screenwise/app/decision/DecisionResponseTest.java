@@ -20,7 +20,8 @@ class DecisionResponseTest {
                 .contains("\"decisionId\":\"" + record.id() + "\"")
                 .contains("\"verdict\":\"BLOCK\"")
                 .contains("\"confidence\":1.0")
-                .contains("\"categories\":[{\"category\":\"PROFANITY\",\"score\":1.0,\"severity\":\"HIGH\"}]")
+                .contains("\"categories\":[{\"category\":\"PROFANITY\",\"score\":1.0,\"severity\":\"HIGH\"},"
+                        + "{\"category\":\"HATE_SPEECH\",\"score\":0.0,\"severity\":\"NONE\"},")
                 .contains("\"reasonCodes\":[\"CATEGORY_THRESHOLD\"]")
                 .contains("\"recommendedAction\":\"NONE\"")
                 .contains("\"versions\":{\"lexicon\":3,\"model\":\"none\",\"policy\":1}")

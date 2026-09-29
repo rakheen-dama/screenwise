@@ -2,6 +2,8 @@ package za.co.screenwise.app.screening;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -104,7 +106,8 @@ class ScreenControllerTest {
                 .andExpect(jsonPath("$.decisionId").isString())
                 .andExpect(jsonPath("$.verdict").value("ALLOW"))
                 .andExpect(jsonPath("$.confidence").value(1.0))
-                .andExpect(jsonPath("$.categories").isEmpty())
+                .andExpect(jsonPath("$.categories.length()").value(Category.values().length))
+                .andExpect(jsonPath("$.categories[*].severity", everyItem(is("NONE"))))
                 .andExpect(jsonPath("$.reasonCodes").isEmpty())
                 .andExpect(jsonPath("$.recommendedAction").value("NONE"))
                 .andExpect(jsonPath("$.versions.lexicon").value(7))
