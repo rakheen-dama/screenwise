@@ -2,7 +2,7 @@
 id: T-026
 title: "Complete the engine: signal aggregation, locale hint, hardening"
 phase: 1
-status: todo
+status: in_progress
 owner: agent
 model: fable
 depends_on: [T-021, T-022, T-023, T-024, T-025, T-047, T-048]
