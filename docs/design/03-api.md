@@ -30,13 +30,17 @@ Two endpoints carry the core flow: `POST /v1/screen` for the synchronous first c
   "verdict": "ALLOW",
   "confidence": 0.97,
   "categories": [
-    { "category": "HATE_SPEECH", "target": "NATIONALITY", "score": 0.02, "severity": "NONE" }
+    { "category": "PROFANITY", "score": 0.0, "severity": "NONE" },
+    { "category": "HATE_SPEECH", "target": "NATIONALITY", "score": 0.02, "severity": "NONE" },
+    { "category": "INSULT", "score": 0.0, "severity": "NONE" }
   ],
   "reasonCodes": [],
   "recommendedAction": "NONE",
   "versions": { "lexicon": 412, "model": "ngram-2026.09.1", "policy": 17 }
 }
 ```
+
+Abridged: `categories` continues with one entry for each remaining category, through `RESTRICTED_NAME` (see *Every category is reported*). `docs/api/openapi.yaml` is the full contract.
 
 **Design choices**
 

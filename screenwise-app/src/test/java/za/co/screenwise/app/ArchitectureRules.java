@@ -118,7 +118,9 @@ final class ArchitectureRules {
     private static final List<String> CONTROLLER_LIBRARIES = List.of(
             "java.lang",
             "java.util",
-            "org.springframework.web",
+            // Annotations, binding and ResponseStatusException; not web.client, which would be network I/O.
+            "org.springframework.web.bind",
+            "org.springframework.web.server",
             "org.springframework.http",
             "org.jspecify",
             "io.swagger.v3.oas.annotations");

@@ -75,6 +75,7 @@ class ApiAccessTest {
     @ParameterizedTest(name = "{0} {1} reaches the application for any client, which answers 405")
     @CsvSource({
         "GET, /v1/screen",
+        "HEAD, /v1/screen",
         "PUT, /v1/screen",
         "DELETE, /v1/decisions/0199a7c2-5b1e-7c3a-9f10-2d4e6a8b0c12",
         "POST, /v1/decisions/0199a7c2-5b1e-7c3a-9f10-2d4e6a8b0c12",

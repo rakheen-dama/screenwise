@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -24,12 +25,15 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import za.co.screenwise.app.decision.DecisionFixture;
+import za.co.screenwise.app.decision.DecisionVerdict;
+import za.co.screenwise.app.decision.RecommendedAction;
 import za.co.screenwise.app.platform.StandaloneMvc;
 import za.co.screenwise.app.security.ClientId;
 import za.co.screenwise.core.ScreeningEngine;
 import za.co.screenwise.core.engine.ReasonCode;
 import za.co.screenwise.core.taxonomy.Category;
 import za.co.screenwise.core.taxonomy.Severity;
+import za.co.screenwise.core.taxonomy.TargetGroup;
 import za.co.screenwise.core.testsupport.ExampleData;
 import za.co.screenwise.core.testsupport.goldenset.ExpectedCategory;
 import za.co.screenwise.core.testsupport.goldenset.GoldenItem;
@@ -47,6 +51,25 @@ class ScreenContractTest {
             Set.of("decisionId", "verdict", "confidence", "categories", "reasonCodes", "recommendedAction", "versions");
     private static final Set<String> CATEGORY_FIELDS = Set.of("category", "target", "score", "severity");
     private static final Set<String> VERSION_FIELDS = Set.of("lexicon", "model", "policy");
+    /** Every word the response can hold by itself: its field names and enum constants, split at underscores. */
+    private static final Set<String> RESPONSE_VOCABULARY = Stream.of(
+                    RESPONSE_FIELDS.stream(),
+                    CATEGORY_FIELDS.stream(),
+                    VERSION_FIELDS.stream(),
+                    Stream.of(
+                                    Category.values(),
+                                    TargetGroup.values(),
+                                    Severity.values(),
+                                    ReasonCode.values(),
+                                    DecisionVerdict.values(),
+                                    RecommendedAction.values())
+                            .flatMap(Arrays::stream)
+                            .map(Enum::name))
+            .flatMap(names -> names)
+            .flatMap(name ->
+                    WORD_BREAK.splitAsStream(name.toLowerCase(Locale.ROOT).replace('_', ' ')))
+            .collect(Collectors.toUnmodifiableSet());
+
     private static final Map<String, String> ACTION_FOR_VERDICT =
             Map.of("ALLOW", "NONE", "BLOCK", "NONE", "REVIEW", "DEEP_REVIEW");
 
@@ -137,12 +160,13 @@ class ScreenContractTest {
     void noAnswerContainsTheInputAMatchedTermAnEntryIdOrEvidence(GoldenItem item) throws Exception {
         String body = screen(item).toLowerCase(Locale.ROOT);
 
-        // Whole words: "fan" is in "profanity", a category name.
+        // Whole words ("fan" is in "profanity"), and not the response's own vocabulary: an input word such as
+        // "high" or "race" may appear as a severity or a target group without being echoed.
         assertThat(WORD_BREAK.splitAsStream(body))
                 .as(item.id())
                 .doesNotContainAnyElementsOf(WORD_BREAK
                         .splitAsStream(item.text().toLowerCase(Locale.ROOT))
-                        .filter(word -> word.length() >= 3)
+                        .filter(word -> word.length() >= 3 && !RESPONSE_VOCABULARY.contains(word))
                         .toList());
         // Every synthetic lexicon term and restricted name starts with "zz".
         assertThat(body)
