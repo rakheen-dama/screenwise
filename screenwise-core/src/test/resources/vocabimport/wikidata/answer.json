@@ -1,0 +1,12 @@
+{
+  "head" : { "vars" : [ "name", "kind", "bearers" ] },
+  "results" : { "bindings" : [
+    { "name" : { "xml:lang" : "zu", "type" : "literal", "value" : "Nomvula" }, "kind" : { "type" : "literal", "value" : "given" }, "bearers" : { "datatype" : "http://www.w3.org/2001/XMLSchema#integer", "type" : "literal", "value" : "3" } },
+    { "name" : { "xml:lang" : "st", "type" : "literal", "value" : "Thabo" }, "kind" : { "type" : "literal", "value" : "given" }, "bearers" : { "type" : "literal", "value" : "12" } },
+    { "name" : { "xml:lang" : "en", "type" : "literal", "value" : "Mary-Jane" }, "kind" : { "type" : "literal", "value" : "given" }, "bearers" : { "type" : "literal", "value" : "1" } },
+    { "name" : { "xml:lang" : "af", "type" : "literal", "value" : "Van der Merwe" }, "kind" : { "type" : "literal", "value" : "family" }, "bearers" : { "type" : "literal", "value" : "40" } },
+    { "name" : { "xml:lang" : "en", "type" : "literal", "value" : "O’Reilly" }, "kind" : { "type" : "literal", "value" : "family" }, "bearers" : { "type" : "literal", "value" : "2" } },
+    { "name" : { "xml:lang" : "en", "type" : "literal", "value" : "Zzbadword" }, "kind" : { "type" : "literal", "value" : "family" }, "bearers" : { "type" : "literal", "value" : "1" } },
+    { "name" : { "xml:lang" : "zu", "type" : "literal", "value" : "Ndlovu" }, "kind" : { "type" : "literal", "value" : "family" }, "bearers" : { "type" : "literal", "value" : "9" } }
+  ] }
+}
