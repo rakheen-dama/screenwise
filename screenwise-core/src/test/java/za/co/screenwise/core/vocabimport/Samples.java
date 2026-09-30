@@ -6,6 +6,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.net.URI;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -140,6 +142,48 @@ final class Samples {
     private static void put(byte[] header, int offset, String value) {
         byte[] bytes = value.getBytes(StandardCharsets.US_ASCII);
         System.arraycopy(bytes, 0, header, offset, bytes.length);
+    }
+
+    /**
+     * A dBase table as Geofabrik writes one (osm_id, code, fclass, name), with one record per name.
+     * A name starting with {@code *} becomes a deleted record, without the star.
+     */
+    static byte[] dbf(List<String> names) {
+        String[][] fields = {{"osm_id", "10"}, {"code", "4"}, {"fclass", "28"}, {"name", "100"}};
+        int recordLength = 1 + 10 + 4 + 28 + 100;
+        int headerLength = 32 + 32 * fields.length + 1;
+        ByteBuffer out = ByteBuffer.allocate(headerLength + recordLength * names.size() + 1)
+                .order(ByteOrder.LITTLE_ENDIAN);
+        out.put((byte) 0x03).put(new byte[] {126, 1, 1});
+        out.putInt(names.size()).putShort((short) headerLength).putShort((short) recordLength);
+        out.put(new byte[20]);
+        for (String[] field : fields) {
+            byte[] descriptor = new byte[32];
+            byte[] name = field[0].getBytes(StandardCharsets.US_ASCII);
+            System.arraycopy(name, 0, descriptor, 0, name.length);
+            descriptor[11] = 'C';
+            descriptor[16] = (byte) Integer.parseInt(field[1]);
+            out.put(descriptor);
+        }
+        out.put((byte) 0x0D);
+        for (int i = 0; i < names.size(); i++) {
+            boolean deleted = names.get(i).startsWith("*");
+            out.put((byte) (deleted ? '*' : ' '));
+            out.put(padded(String.valueOf(1000 + i), 10));
+            out.put(padded("1001", 4));
+            out.put(padded("city", 28));
+            out.put(padded(deleted ? names.get(i).substring(1) : names.get(i), 100));
+        }
+        out.put((byte) 0x1A);
+        return out.array();
+    }
+
+    private static byte[] padded(String value, int width) {
+        byte[] field = new byte[width];
+        Arrays.fill(field, (byte) ' ');
+        byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+        System.arraycopy(bytes, 0, field, 0, Math.min(bytes.length, width));
+        return field;
     }
 
     /** A directory's files as text, by name, for byte-identity checks. */
