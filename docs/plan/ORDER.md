@@ -81,6 +81,14 @@ Last revised: 2026-09-27 (T-024 done).
 | --- | --- | --- | --- | --- |
 | 22 | **T-040** Phase 1 gate review | fable | everything above | **Human gate:** you merge the gate report. |
 
+### After the gate: Phase 1 debt (proposed by the gate report)
+
+| # | Task | Model | After | Why here |
+| --- | --- | --- | --- | --- |
+| 23 | **T-049** Golden-set baseline limits and mismatch triage by cause | opus | T-026, T-040 merged | First. The curated golden set gates nothing while `baseline.json` has no limits (gate criterion 1b); the triage tells H-002 and H-005 where the gaps are. Set after the T-022 and T-047 inbox answers if they have landed. |
+| 24 | **T-050** Phase 1 gate housekeeping: docs drift, build guards, dependency check | opus | T-040 | Keeps the definition of done true before Phase 2 code lands on the docs. |
+| 25 | **T-051** Timing and scale tests out of `verify --fast` | opus | T-026 | Inner loop: 78 s of an 87 s suite are timing tests. Any time; cheapest last. |
+
 **Critical path:** T-020 → T-021 → T-022 → T-026 → T-033 → T-035 → T-040, with T-020 and T-021 done; T-047 joins at T-026 off the critical path. The second chain, T-032 → T-034 → T-038 → T-039, joins at T-040, with T-032 done. The critical path is where effort shortens Phase 1.
 
 ## Human inputs and when each is needed

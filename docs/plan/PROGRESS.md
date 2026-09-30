@@ -2,6 +2,15 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-10-01: T-040 Phase 1 gate review (human gate)
+
+- **What:** `docs/plan/gates/phase-1-gate.md`, recommendation **PASS WITH CONDITIONS**. Seven of eight Phase 1 exit criteria MET with re-runnable evidence (tests, spec titles, CI run and job ids, the `main` ruleset); criterion 1b NOT MET in substance: `data/golden-set/baseline.json` has no limits, so the curated golden set gates nothing. On the 735 curated items the engine reaches verdict accuracy 78%, recall 0.63, resolution 0.84, false-allow 0.42, false-block 0.04 (aggregates from the report `verify` writes). Phase 0's "H-006 answered" is NOT MET: two of nine questions open. Zero SKELETON markers remain; every skeleton-gate enforcement gap is closed; five sampled PRs (#57, #61, #42, #35, #56) have their criteria proven by tests that exist today; no threshold was ever lowered; no skipped tests; dependencies justified. Docs drift found in eight places (security.md OIDC claim, design 13 retention, design README decisions table, core CLAUDE.md packages, design 08 rule names, e2e README paths, golden-set README, ci.yml comment) and ADR 0009 still `proposed` while implemented.
+- **Proposed tasks:** T-049 (ratchet limits into `baseline.json` plus a mismatch triage by cause for H-002 and H-005; first after the gate), T-050 (docs drift, enforcer guards for `jacoco.check.skip` and `spotless.check.skip`, one suppression comment, jackson-databind check, ADR 0009 status on the owner's word), T-051 (timing tests tagged out of `verify --fast`, measurements kept). Listed in `ORDER.md` after the gate.
+- **Bookkeeping:** T-036's criterion 3 ticked (its inbox item was answered 2026-09-27, ADR 0010 accepted).
+- **Decisions:** none taken; section 8 of the report lists seven for the owner (runbooks and console-less shadow mode, accepting the gate with the golden-set numbers, H-006, ADR 0009, the T-022 and T-047 inbox items, hosting target).
+- **Gate:** `./scripts/verify.sh` passed (2 min 23 s; 651 app tests, core suite, 0 skipped). Docker hangs locally (probe timed out once); e2e evidence is CI's `e2e` job on `main`, runs 36772578999, 36770234272, 36719547481, with the End-to-end step at 7 min 17 s to 9 min 27 s.
+- **Follow-ups:** in the task file; the human-edited workflow items (ci.yml comment, `perf.yml`, image-build cache) cannot be done by an agent.
+
 ## 2026-09-30: T-044 Benign vocabulary importers for the approved sources
 
 - **What:**
