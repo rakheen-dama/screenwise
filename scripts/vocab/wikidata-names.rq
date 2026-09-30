@@ -1,0 +1,12 @@
+# Given names (P735) and family names (P734) borne by people (Q5) with South African citizenship
+# (P27 Q258), as each name item writes itself (native label, P1705). Used by the Wikidata importer
+# (T-044); pins.tsv holds this query URL-encoded, and a test keeps the two in step.
+SELECT ?name ?kind (COUNT(DISTINCT ?person) AS ?bearers) WHERE {
+  VALUES (?property ?kind) { (wdt:P735 "given") (wdt:P734 "family") }
+  ?person wdt:P27 wd:Q258 ;
+          wdt:P31 wd:Q5 ;
+          ?property ?item .
+  ?item wdt:P1705 ?name .
+}
+GROUP BY ?name ?kind
+ORDER BY ?kind ?name

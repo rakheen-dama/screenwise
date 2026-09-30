@@ -1,0 +1,35 @@
+# Pinned inputs of the benign-vocabulary importers (T-044, scripts/vocab/README.md).
+# One tab-separated row per download: id, url, sha256 of the exact file, the day it was retrieved.
+# An import refuses a file whose hash differs; `run.sh <source> --refresh` re-pins what is served today.
+# Every source here is marked Use in data/benign-vocab/SOURCES.md; add nothing that is not.
+geonames-za	https://download.geonames.org/export/dump/ZA.zip	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+osm-za	https://download.geofabrik.de/africa/south-africa-260101-free.shp.zip	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+wikidata-names-za	https://query.wikidata.org/sparql?format=json&query=%23%20Given%20names%20%28P735%29%20and%20family%20names%20%28P734%29%20borne%20by%20people%20%28Q5%29%20with%20South%20African%20citizenship%0A%23%20%28P27%20Q258%29%2C%20as%20each%20name%20item%20writes%20itself%20%28native%20label%2C%20P1705%29.%20Used%20by%20the%20Wikidata%20importer%0A%23%20%28T-044%29%3B%20pins.tsv%20holds%20this%20query%20URL-encoded%2C%20and%20a%20test%20keeps%20the%20two%20in%20step.%0ASELECT%20%3Fname%20%3Fkind%20%28COUNT%28DISTINCT%20%3Fperson%29%20AS%20%3Fbearers%29%20WHERE%20%7B%0A%20%20VALUES%20%28%3Fproperty%20%3Fkind%29%20%7B%20%28wdt%3AP735%20%22given%22%29%20%28wdt%3AP734%20%22family%22%29%20%7D%0A%20%20%3Fperson%20wdt%3AP27%20wd%3AQ258%20%3B%0A%20%20%20%20%20%20%20%20%20%20wdt%3AP31%20wd%3AQ5%20%3B%0A%20%20%20%20%20%20%20%20%20%20%3Fproperty%20%3Fitem%20.%0A%20%20%3Fitem%20wdt%3AP1705%20%3Fname%20.%0A%7D%0AGROUP%20BY%20%3Fname%20%3Fkind%0AORDER%20BY%20%3Fkind%20%3Fname%0A	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+nchlt-af	https://repo.sadilar.org/server/api/core/bitstreams/00da4073-600d-4a78-b6c9-b0043577700d/content	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+nchlt-en	https://repo.sadilar.org/server/api/core/bitstreams/ec76b98c-83d1-403e-93f9-72ba8b6aba15/content	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+nchlt-nr	https://repo.sadilar.org/server/api/core/bitstreams/c131a6c3-1544-49f1-bebf-a7fabb54279b/content	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+nchlt-xh	https://repo.sadilar.org/server/api/core/bitstreams/ba0400d5-6976-407f-86e5-169bf8ba4468/content	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+nchlt-zu	https://repo.sadilar.org/server/api/core/bitstreams/ef1ff6be-caad-4280-aa51-9bf30bccda91/content	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+nchlt-nso	https://repo.sadilar.org/server/api/core/bitstreams/597b7ccf-5eb1-44b1-a4d5-5020235e8263/content	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+nchlt-st	https://repo.sadilar.org/server/api/core/bitstreams/fbf055d9-0960-4964-b7ab-18b6f9f26287/content	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+nchlt-tn	https://repo.sadilar.org/server/api/core/bitstreams/d9061817-abc9-4c95-a7b3-f4be6d363731/content	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+nchlt-ss	https://repo.sadilar.org/server/api/core/bitstreams/87b4abea-8fed-4833-a721-e5ea357c8bda/content	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+nchlt-ve	https://repo.sadilar.org/server/api/core/bitstreams/0cd31365-1a9f-422d-8de2-a0ca6faa31ed/content	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+nchlt-ts	https://repo.sadilar.org/server/api/core/bitstreams/7e27872e-e98c-4cf1-bc53-d9949e785176/content	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+leipzig-afr	https://downloads.wortschatz-leipzig.de/corpora/afr_mixed_2019_1M.tar.gz	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+leipzig-eng-za	https://downloads.wortschatz-leipzig.de/corpora/eng-za_web_2019_1M.tar.gz	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+leipzig-zul	https://downloads.wortschatz-leipzig.de/corpora/zul_mixed_2014_100K.tar.gz	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+leipzig-xho	https://downloads.wortschatz-leipzig.de/corpora/xho_mixed_2016_30K.tar.gz	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+leipzig-nso	https://downloads.wortschatz-leipzig.de/corpora/nso_mixed_2013_10K.tar.gz	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+hunspell-af-dic	https://raw.githubusercontent.com/LibreOffice/dictionaries/32b006a2c22a4ac7e8ed3f03346f7b3d85a970a4/af_ZA/af_ZA.dic	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+hunspell-af-aff	https://raw.githubusercontent.com/LibreOffice/dictionaries/32b006a2c22a4ac7e8ed3f03346f7b3d85a970a4/af_ZA/af_ZA.aff	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+hunspell-af-readme	https://raw.githubusercontent.com/LibreOffice/dictionaries/32b006a2c22a4ac7e8ed3f03346f7b3d85a970a4/af_ZA/README_af_ZA.txt	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+hunspell-zu	https://addons.mozilla.org/firefox/downloads/file/4270288/zulu_spell_checker-20110323.3resigned1.xpi	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+hunspell-xh	https://addons.mozilla.org/firefox/downloads/file/4270286/xhosa_spell_checker-20110323.3resigned1.xpi	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+hunspell-st	https://addons.mozilla.org/firefox/downloads/file/4270284/southern_sotho_spell_checker-20110323.3resigned1.xpi	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+hunspell-nso	https://addons.mozilla.org/firefox/downloads/file/4270287/northern_sotho_spell_checker-20110323.3resigned1.xpi	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+hunspell-tn	https://addons.mozilla.org/firefox/downloads/file/4270280/tswana_spell_checker-20150904.2resigned1.xpi	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+hunspell-ss	https://addons.mozilla.org/firefox/downloads/file/4270281/swati_spell_checker-20110323.3resigned1.xpi	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+hunspell-ve	https://addons.mozilla.org/firefox/downloads/file/4270285/venda_spell_checker-20110323.3resigned1.xpi	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+hunspell-ts	https://addons.mozilla.org/firefox/downloads/file/4270282/tsonga_spell_checker-20110323.3resigned1.xpi	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
+hunspell-nr	https://addons.mozilla.org/firefox/downloads/file/4270283/ndebele_south_spell_checker-20110323.3resigned1.xpi	0000000000000000000000000000000000000000000000000000000000000000	2026-09-30
