@@ -38,4 +38,20 @@ The remaining Phase 1 endpoints: `GET /v1/decisions/{id}` reporting a decision's
 
 ## Plan
 
+**Current state (`decision`).** `StoredDecision` gains `createdAt`. `DecisionRepository.laterStages(id, clientId)` reads the `deep_review` row and the latest `human_review` row, both scoped by `client_id`, into `LaterStages`. A pending decision has neither, because deep review and appeals need the stored row, so the lookup skips that query. A pure `DecisionResponse.current(decision, laterStages)` derives the response: the human verdict wins over deep review, and deep review wins over the first call. It adds an `outcome` object (`stage`: `SCREEN`, `DEEP_REVIEW` or `HUMAN_REVIEW`, and `decidedAt`). `recommendedAction` follows the verdict, so a human's ALLOW or BLOCK gives `NONE`. The deep-review `rationale` stays as history. Only `GET` carries `outcome`; screen and deep-review responses are unchanged.
+
+**Taxonomy (`screening`).** `Taxonomy` service builds the body once from the core enums (`categories`, `targetGroups`, `severities` as string lists in declaration order) and a strong `ETag` (SHA-256 of the body's JSON). `TaxonomyController` answers `304` through `WebRequest.checkNotModified`, with `Cache-Control: no-cache` so a client revalidates rather than never storing.
+
+**Appeals (`decision`).** `AppealController` handles `POST /v1/decisions/{id}/appeal` with an optional body `{reason}` (`Redacted`, at most 500 code points, no control characters; a blank reason counts as absent). `AppealService` runs `DecisionLookup.findStored`, which gives 404 for another client's decision and 503 while a decision is pending. A decision whose text is hashed gets 409. `AppealStore.open(...)` does `insert ... on conflict do nothing` against a new partial unique index (one OPEN `APPEAL` item per client and decision), and on conflict returns the existing item. The response is 202 `{appealId, decisionId, status: OPEN}`, the same for a repeat. The shared printable check moves to `platform.PrintableText`.
+
+**Migration.** `review_queue_item.appeal_reason text` plus the partial unique index. Retention (`RetentionStore.clearAppealReasons`) nulls reasons on items older than the period, which is the same rule as the decision text (security standard: storage follows retention).
+
+**Console.** `QueueRow` carries the appeal reason, and `queue.html` shows it under the reason code (`data-testid="appeal-reason"`), blurred like severe text. Remove both SKELETON markers.
+
+**Docs and contract.** `03-api.md` (current-state shape, taxonomy, appeal rules, 409 wording), `10-data-model.md`, `13-privacy-security.md`, `OpenApiConfiguration.ERRORS` and the 409 description, `docs/api/openapi.yaml` (hand-written, then confirmed against the served copy that CI's e2e job leaves).
+
+**Tests.** `DecisionResponseTest` (Tier 1 only, after deep, after human, human without deep), `DecisionLookupTest`/`JdbcDecisionRepositoryTest` (client scoping of `laterStages`), `TaxonomyTest` and `TaxonomyControllerTest` (ETag, 304, HEAD), `AppealServiceTest` (creation, idempotence, tenant 404, hashed 409, validation), `JdbcAppealStoreTest` (client id passed, conflict path), retention tests, queue template test. e2e: new `api/decisions.spec.ts`, an extended `feedback-loop.spec.ts`, and path lists in `openapi.spec.ts`.
+
+**Risks.** OpenAPI drift can only be confirmed by e2e, which here means CI (local Docker needs approval in headless runs). The appeal-insert race is covered by the unique index.
+
 ## Follow-ups
