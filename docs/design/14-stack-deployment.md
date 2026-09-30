@@ -66,3 +66,5 @@ The decision row is written asynchronously after the response, so database laten
 - Polling reads a decision from the queue until its row lands. Deep review waits for the row, so nothing is stored that points at a missing decision.
 
 **Deployment.** The service is stateless apart from its in-memory structures, so it scales horizontally behind a load balancer. Hosting in an SA region keeps first-call data in the country. Two instances minimum; each loads lexicon and model versions at start and on notification.
+
+The unit of deployment is one OCI image, configured by the environment, with profile `prod` (T-039). The load balancer terminates TLS and routes only the client API. Probes reach the instances directly. The console is not routed until Phase 2 brings OIDC login. Nothing depends on a particular host; the owner chooses the provider. `docs/runbook/deploy.md` is the procedure. `prof-staging` rehearses it on every full e2e run.

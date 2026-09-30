@@ -161,8 +161,8 @@ management:
       percentiles-histogram:
         "[http.server.requests]": true
   # Tracing (T-037) puts traceId and spanId on every log line written inside a request. There is
-  # no exporter on the classpath, so spans stay in the process; T-039 adds OTLP where the hosting
-  # target has a collector. The only attribute we add is the decision id (ScreeningService).
+  # no exporter on the classpath, so spans stay in the process, and SpanExportTest keeps it so until
+  # a span scrubber exists (docs/runbook/operations.md). The only attribute we add is the decision id.
   tracing:
     # Every trace starts here: no upstream tracer exists, and a client-chosen trace id could collide
     # with another client's in the logs or force sampling once spans are exported. Outgoing calls

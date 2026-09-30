@@ -1,6 +1,6 @@
 # Operations
 
-What an operator sees while the service runs, and what to do about it. Importing data is in `import.md`; T-039 adds deployment and rollback.
+What an operator sees while the service runs, and what to do about it. Importing data is in `import.md`; starting an environment, probes, releases and rollback in `deploy.md`; every setting in `configuration.md`.
 
 ## Snapshot reload
 
@@ -8,7 +8,7 @@ Every instance serves screening from an in-memory snapshot of the lexicon, restr
 
 ### States
 
-`/actuator/health` (details shown on prof-test only) and `/actuator/info`, both behind a `screenwise.ops` token (see API tokens and limits), report the reload state under `snapshot`.
+`/actuator/health` and `/actuator/info`, both behind a `screenwise.ops` token (the two probes are open, and show details to that token only) (see API tokens and limits), report the reload state under `snapshot`.
 
 | State | Meaning | Action |
 | --- | --- | --- |
@@ -70,9 +70,9 @@ Afterwards `/actuator/info` lists the new version under `screenwise.versions.pol
 
 Logs are one ECS JSON object per line on standard output. Screened text, normalised text and matched terms never appear at INFO or above (`e2e/tests/api/redaction.spec.ts` proves it against the real log on every run); they are wrapped in `Redacted`, which prints only a code-point count. Exceptions on the request path are logged by class at ERROR, with the stack only at DEBUG.
 
-A line written inside a request carries `traceId` and `spanId`. At DEBUG, `za.co.screenwise.app.screening.ScreeningService` writes `Decision <id>: <verdict> in <n> µs` for every first call, so a decision id from a client complaint finds its trace id and every other line of that request. The decision id is the only attribute the app adds to a span (`screenwise.decision.id`, on whichever observation is current in the controller, so it may sit on a child of the HTTP server span in the same trace). No exporter is configured, so spans stay in the process; T-039 adds OTLP where the hosting target has a collector.
+A line written inside a request carries `traceId` and `spanId`. At DEBUG, `za.co.screenwise.app.screening.ScreeningService` writes `Decision <id>: <verdict> in <n> µs` for every first call, so a decision id from a client complaint finds its trace id and every other line of that request. The decision id is the only attribute the app adds to a span (`screenwise.decision.id`, on whichever observation is current in the controller, so it may sit on a child of the HTTP server span in the same trace). No exporter is configured, so spans stay in the process.
 
-Spans are not yet safe to export as they stand: the tracing bridge records a failed observation's exception message and stack trace on its span, and framework messages can quote input; server spans carry the request path, which for console routes includes lexicon draft ids. Before any exporter is switched on, the follow-up in T-037 (a span scrubber with a marker test) must land.
+Spans are not yet safe to export as they stand: the tracing bridge records a failed observation's exception message and stack trace on its span, and framework messages can quote input; server spans carry the request path, which for console routes includes lexicon draft ids. No hosting target with a collector is chosen yet, so T-039 left export off: `SpanExportTest` fails if an exporter library or an OTLP endpoint appears. The task that adds a collector first builds the span scrubber (drop exception events, status descriptions and console paths, proven by a marker test; T-037 follow-up 1), then changes that test.
 
 Every trace starts in the app: incoming `traceparent`, `b3` and `X-B3-*` headers are ignored (`management.tracing.propagation.consume: []`), so a client cannot choose the trace id our logs carry or force sampling, and baggage is off, so nothing a client sends is forwarded to a provider. `redaction.spec.ts` proves the first.
 
@@ -85,7 +85,7 @@ Client calls carry OAuth2 client-credentials JWTs, validated in the process (`sc
 - **401 or 403 for a client that should work:** 401 `invalid_token` is a token the service rejected (expired, wrong issuer or audience, no `client_id` claim, unknown key); the reason is deliberately not in the response, so decode the token and compare with the configuration. 403 `insufficient_scope` is a valid token without the call's scope (`03-api.md`).
 - **Actuator:** only `/actuator/health/liveness` and `/readiness` are open; `info`, `prometheus` and the rest need a token with `screenwise.ops`, so the metrics scraper needs a client-credentials client of its own. Readiness reuses the Postgres extension check for 5 s.
 - **Rate limits** (`screenwise.api.rate-limits`): a token bucket per client for each of screening, deep review and appeals (`appeal`, default a burst of 10 at 1 per second), per instance, so N instances allow a client N times the configured rate. `clients.<id>` overrides one client. Over the limit is 429 with `Retry-After`. The limiter holds at most 10,000 buckets; at the cap it drops full ones (which loses nothing) and refuses clients without a bucket if none is full, logging `Rate limiter holds ... active buckets`.
-- **Body cap** (`screenwise.api.max-request-size`, 8 KB): over it is 413, whether declared in `Content-Length` or found while reading a chunked body. Two neighbours are Tomcat's: `server.max-http-request-header-size` (8 KB; a large JWT lives in a header, and typical ones are 1 to 2 KB) and `server.tomcat.max-swallow-size` (2 MB of a refused body drained before the connection closes; T-039 may lower it).
+- **Body cap** (`screenwise.api.max-request-size`, 8 KB): over it is 413, whether declared in `Content-Length` or found while reading a chunked body. Two neighbours are Tomcat's: `server.max-http-request-header-size` (8 KB; a large JWT lives in a header, and typical ones are 1 to 2 KB) and `server.tomcat.max-swallow-size` (2 MB of a refused body drained before the connection closes). Behind the proxy, which refuses bodies over 16 KB (`deploy/staging/nginx.conf`), neither needs lowering.
 
 ## Connection pool
 
