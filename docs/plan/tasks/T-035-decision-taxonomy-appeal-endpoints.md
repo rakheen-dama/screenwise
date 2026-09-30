@@ -2,7 +2,7 @@
 id: T-035
 title: "Decision current state, taxonomy and appeal endpoints"
 phase: 1
-status: in_progress
+status: done
 owner: agent
 model: opus
 depends_on: [T-033]
@@ -31,10 +31,10 @@ The remaining Phase 1 endpoints: `GET /v1/decisions/{id}` reporting a decision's
 
 ## Acceptance criteria
 
-- [ ] Unit contract tests for the derived current state (Tier 1 only, after deep review, after human review), the taxonomy `ETag`, and appeal creation, idempotence and tenant scoping.
-- [ ] `e2e/tests/console/feedback-loop.spec.ts` extended: after the reviewer allows or blocks an escalated item, `GET /v1/decisions/{id}` as client A shows the human outcome with `recommendedAction: NONE`.
-- [ ] `e2e/tests/api/decisions.spec.ts`: taxonomy with `ETag` and `304`; an appeal creates one queue row (checked with `sql`); a second appeal creates none; client B appealing client A's decision is 404.
-- [ ] The `SKELETON` markers on `DecisionController` and `ReviewQueueService` are removed; `docs/design/03-api.md` and `docs/api/openapi.yaml` match; `./scripts/verify.sh` and `./scripts/e2e.sh` pass.
+- [x] Unit contract tests for the derived current state (Tier 1 only, after deep review, after human review), the taxonomy `ETag`, and appeal creation, idempotence and tenant scoping.
+- [x] `e2e/tests/console/feedback-loop.spec.ts` extended: after the reviewer allows or blocks an escalated item, `GET /v1/decisions/{id}` as client A shows the human outcome with `recommendedAction: NONE`.
+- [x] `e2e/tests/api/decisions.spec.ts`: taxonomy with `ETag` and `304`; an appeal creates one queue row (checked with `sql`); a second appeal creates none; client B appealing client A's decision is 404.
+- [x] The `SKELETON` markers on `DecisionController` and `ReviewQueueService` are removed; `docs/design/03-api.md` and `docs/api/openapi.yaml` match; `./scripts/verify.sh` and `./scripts/e2e.sh` pass.
 
 ## Plan
 
@@ -55,3 +55,11 @@ The remaining Phase 1 endpoints: `GET /v1/decisions/{id}` reporting a decision's
 **Risks.** OpenAPI drift can only be confirmed by e2e, which here means CI (local Docker needs approval in headless runs). The appeal-insert race is covered by the unique index.
 
 ## Follow-ups
+
+Proposed, not yet task files:
+
+1. **Queue priority (Phase 2, design 12.1).** The console lists open items oldest first. The design puts LLM escalations first and appeals high. `review_queue_item.priority` exists but nothing sets it.
+2. **An appeal's reason on an escalated item.** An appeal of a decision whose escalation is still open answers with the escalation's item and drops the user's reason. Copying it onto the item when that item has none would show reviewers why the user objects.
+3. **The real deep-review provider** (security review): `GET /v1/decisions/{id}` now returns deep review's `rationale` to any `screenwise.read` token. The provider task should enforce, not only document, that a rationale never quotes the input or a lexicon term.
+4. **OpenAPI detail:** document the taxonomy's `ETag` and `Cache-Control` response headers and `maxLength: 500` on the appeal reason. Both were left out to keep the hand-written document predictable until CI's copy could be diffed.
+5. **`docs/standards/security.md` (human call):** it asks for an inbox question before a new personal-data column. `appeal_reason` was added under the owner's guidance to decide non-core questions, with its retention rule recorded in design 14. The standard could say that recording the rule there is enough.

@@ -107,6 +107,7 @@ screenwise:
       # clients:
       #   <client id>:
       #     screen: { capacity: 200, per-second: 100 }
+      #     appeal: { capacity: 20, per-second: 2 }
   # Admin console users (T-013 skeleton; OIDC has no task yet). None by default, so nobody can sign
   # in. Passwords name their encoding; {noop} is refused outside the e2e profile. For prof-dev, see
   # docs/runbook/prerequisites.md.
