@@ -37,7 +37,7 @@ Replace the skeleton's static tokens with real authentication, keep the isolatio
 
 - [x] Unit tests for the security components called directly: no token 401, expired token, wrong issuer or audience, wrong scope 403, claim mapping, the rate limiter's bucket arithmetic.
 - [x] `e2e/tests/api/security.spec.ts`: client A cannot read client B's decision (404, not 403; the case moves here from `screen.spec.ts` or stays and is cited); the rate limit trips with 429 and `Retry-After` and recovers; security headers present; an oversized body is 413; `/actuator/info` needs authentication while the probes do not.
-- [ ] `security-reviewer` verdict APPROVE recorded in the PR; the human gate is the identity-provider answer plus review. (Agent part done: APPROVE in round 2, in the PR. Open until the owner answers the T-036 inbox item and merges.)
+- [x] `security-reviewer` verdict APPROVE recorded in the PR; the human gate is the identity-provider answer plus review. (APPROVE in round 2, in PR #42. The inbox item was answered on 2026-09-27: Keycloak as issuer, JWKS validation, ADR 0010 accepted; T-046 built it. Ticked at the Phase 1 gate, T-040.)
 - [x] Every `SKELETON` marker naming T-036 is removed; `docs/design/03-api.md` and `docs/api/openapi.yaml` (if T-033 has landed) match; `./scripts/verify.sh` and `./scripts/e2e.sh` pass.
 
 ## Plan
