@@ -2,7 +2,7 @@
 id: T-039
 title: Shadow mode, production image hardening and runtime configuration
 phase: 1
-status: in_progress
+status: done
 owner: agent
 model: opus
 depends_on: [T-036, T-037, T-038]
@@ -37,11 +37,11 @@ Something a first client can call in shadow mode, deployed the same way every ti
 
 ## Acceptance criteria
 
-- [ ] The image builds and is scanned in CI; a critical advisory fails the job (shown once with a deliberately old base digest in the PR, then fixed).
-- [ ] `prof-staging` starts with production-like settings; `@smoke` and the `@staging` spec pass with `E2E_BASE_URL` pointed at it; the `@staging` spec proves the `Secure` cookie flag and HSTS behind the forwarded-proto header and that `/admin` is not reachable through the proxy.
-- [ ] The configuration reference lists every property the app binds (checked by a test over the `@ConfigurationProperties` classes).
-- [ ] No span exporter is enabled unless the T-037 follow-up 1 scrubber is in and its marker test passes.
-- [ ] Runbooks reviewed by a human, who also confirms the shadow-mode console decision (this is the gate).
+- [x] The image builds and is scanned in CI; a critical advisory fails the job (shown once with a deliberately old base digest in the PR, then fixed). (Grype in `scripts/lib/prof-staging.sh`, run by CI's `e2e` job through `scripts/e2e.sh`, because workflow files cannot be written headless. The advisory shown was a deliberately old jar rather than a base digest, because the scan's point is the jars. Commit `d7128b8` added commons-text 1.9, and run 36691116577 failed e2e on GHSA-599f-7c49-w659 (Critical). `a05fea4` reverts it. SBOM: CycloneDX in the jar, `META-INF/sbom/application.cdx.json`.)
+- [x] `prof-staging` starts with production-like settings; `@smoke` and the `@staging` spec pass with `E2E_BASE_URL` pointed at it; the `@staging` spec proves the `Secure` cookie flag and HSTS behind the forwarded-proto header and that `/admin` is not reachable through the proxy. (`e2e/tests/api/staging.spec.ts`; CI run 36689965954: 3 `@smoke` and 5 `@staging` passed against prof-staging.)
+- [x] The configuration reference lists every property the app binds (checked by a test over the `@ConfigurationProperties` classes). (`ConfigurationReferenceTest` over `docs/runbook/configuration.md`, both directions, with the environment variable Spring derives.)
+- [x] No span exporter is enabled unless the T-037 follow-up 1 scrubber is in and its marker test passes. (No collector, so export stays off. `SpanExportTest` fails on an exporter library, an app-defined `SpanExporter`, or an OTLP or Zipkin key in any profile.)
+- [ ] Runbooks reviewed by a human, who also confirms the shadow-mode console decision (this is the gate). (Agent part done: `docs/runbook/deploy.md`, `configuration.md`, `docs/api/shadow-mode.md`; both reviewers APPROVE. Open until the owner reviews and merges.)
 
 ## Plan
 
@@ -75,3 +75,10 @@ Risks:
 - Compose `--wait` cannot cover the import step, so the staging start is sequenced in the script.
 
 ## Follow-ups
+
+1. **jackson-databind High.** CI's first scan (run 36689965954) lists GHSA-q4xh-88c3-wmh7 (High) and two Mediums in jackson-databind 2.21.5 and 3.1.5, fixed in 2.21.6 and 3.1.6. The gate fails on critical only. Bump them through Boot, or through a documented `jackson-bom.version`-style override like `tomcat.version`, when Dependabot offers it. The base image's libexpat and coreutils Mediums go with the next digest bump.
+2. **Grype pin.** `scripts/lib/prof-staging.sh` pins `anchore/grype:v0.119.0-nonroot` by digest, and no bot watches it. Bump it by hand when Boot moves.
+3. **Workflow.** The owner may want the scan as its own CI step with a SHA-pinned action instead of inside `scripts/e2e.sh`, which needs an interactive session. e2e now takes 9m39s of its 30-minute limit, so caching the image build is not yet needed.
+4. **Console behind the proxy (Phase 2, with console OIDC).** Before `/admin` is routed, the proxy needs a fixed host name and must reject any other `Host`, because the login redirect is built from it (`deploy.md`).
+5. **Retiring lexicon rows.** A bad row that an import added can be removed only by a reviewed database change until the importer can retire rows (`deploy.md`, rollback). That follow-up already exists in `import.md`.
+6. **Hosting target.** It is the owner's call at this gate. When it brings a collector, the span scrubber (T-037 follow-up 1) lands before any exporter, and `SpanExportTest` changes with it.
