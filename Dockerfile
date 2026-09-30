@@ -26,6 +26,11 @@ WORKDIR /app
 USER screenwise
 COPY --from=build /app.jar /app/app.jar
 EXPOSE 8080
+# Heap sized from the container's memory limit (the rest is metaspace, threads, direct buffers and
+# the snapshot rebuild's peak), and an OutOfMemoryError ends the process so the orchestrator restarts
+# it rather than leave a half-working JVM in traffic. Replace the whole variable to change it and
+# keep both flags (docs/runbook/deploy.md).
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"
 # Exec form: java is PID 1 and receives SIGTERM itself, so server.shutdown=graceful drains requests
 # and the decision writer flushes before the JVM exits.
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

@@ -6,7 +6,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/lib/prof-test.sh
-trap prof_test_down EXIT
+source scripts/lib/prof-staging.sh
+trap 'prof_test_down; prof_staging_down' EXIT
 
 prof_test_up e2e
 
@@ -16,10 +17,21 @@ if [[ ! -d node_modules || package-lock.json -nt node_modules ]]; then npm ci --
 npx playwright install --with-deps chromium > "$OUT/playwright-install.log" 2>&1 || npx playwright install chromium
 npx playwright test "$@"
 
-# A full run on a stack this script started ends with the capacity profile's burst (T-038): 50 requests a second
-# for a minute, zero failures and the API latency limits of perf/thresholds.json. Never against a system named by
-# E2E_BASE_URL, and not for a filtered run. The whole profile is ./scripts/perf.sh api. CI passes no arguments on
-# purpose: adding any (a reporter flag, say) would drop this gate.
+# A full run on a stack this script started goes on to three more gates. Never against a system named
+# by E2E_BASE_URL, and not for a filtered run. CI passes no arguments on purpose: adding any (a
+# reporter flag, say) would drop all three.
 if [[ -n "$STARTED_STACK" && $# -eq 0 ]]; then
+  # The capacity profile's burst (T-038): 50 requests a second for a minute, zero failures and the API
+  # latency limits of perf/thresholds.json. The whole profile is ./scripts/perf.sh api.
   node load/load.mjs --phases burst --out "$OUT/perf/api-burst.json"
+
+  # The image's advisory scan (T-039): a critical advisory with a fix fails the run.
+  scan_image screenwise-app:e2e
+
+  # The same image as a deployment runs it (T-039): prof-staging, profile prod, behind the proxy.
+  # The full suite needs the e2e profile's fixtures, so only @smoke and @staging run here. The list
+  # reporter keeps the full run's HTML report in playwright-report.
+  prof_staging_up screenwise-app:e2e
+  E2E_BASE_URL=http://localhost:8082 E2E_KEYCLOAK_URL=http://localhost:8182 E2E_PROXY_URL=http://localhost:8092 \
+    npx playwright test --project api --grep "@smoke|@staging" --reporter list
 fi

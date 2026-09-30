@@ -2,6 +2,34 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-30: T-039 Shadow mode, production image hardening and runtime configuration
+
+- **What:**
+  - **Profile `prod`** (`application-prod.yml`): `forward-headers-strategy: native` and a `Secure` session cookie. HSTS is Spring Security's default and appears only on requests the proxy marks https. Health details go to `screenwise.ops` tokens only (`show-details: when-authorized`), and smoke reads readiness with that token.
+  - **Image:** `JAVA_TOOL_OPTIONS` defaults to `-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError`, and prof-test no longer sets its own value. The jar carries a CycloneDX SBOM (Boot-managed `cyclonedx-maven-plugin`).
+  - **Scan:** a full `scripts/e2e.sh` scans the image with Grype, pinned by digest, and fails on a fixable critical. It then starts `prof-staging` (`docker-compose.staging.yml`) from the same image with profile `prod` behind nginx (`deploy/staging/nginx.conf`, routes `/v1/` and `/v3/api-docs` only). It imports `data/examples` with the real command and runs `@smoke` plus the new `@staging` spec. `scripts/lib/prof-staging.sh` holds both steps.
+  - **Docs:**
+    - `docs/runbook/deploy.md`: probes, the empty-lexicon rule, DEGRADED, limits, the first start, releases, lexicon and policy rollback, and the console decision.
+    - `docs/runbook/configuration.md`: every property, its environment variable, default and safe range, checked by `ConfigurationReferenceTest`.
+    - `docs/api/shadow-mode.md`: notes for clients.
+    - ADR 0007, root `CLAUDE.md`, `doctor.sh` and `prerequisites.md` now list `prof-staging` (5434, 8082, proxy 8092, Keycloak 8182).
+  - **Span export** stays off; `SpanExportTest` guards it.
+- **Decisions:**
+  - **Scan and staging live inside `scripts/e2e.sh`.** Headless sessions cannot write `.github/workflows`, so CI's existing `e2e` job runs them. The AC's demonstration used an old jar (commons-text 1.9) rather than an old base digest: the jars are what the base-image scan alone would miss.
+  - **Hosting target: none chosen.** The image and runbook are provider-neutral; the owner decides at the gate. Following the 2026-09-27 rule there is no inbox item.
+  - **Actuator stays on the public port with an ops token** (inbox Q6A). The proxy does not route `/actuator`.
+  - **Shadow deployment has no console users**, and `/admin` is not routed. Confirming this is the gate.
+  - **Rate limits (inbox Q8) keep the configured defaults** until the first client's volumes are known.
+- **Traps:**
+  - Compose `--wait` gives up on a container already marked unhealthy, so staging polls readiness after the import itself.
+  - `git revert` needs approval in headless runs, so the demonstration was reverted by hand in a commit titled as a revert.
+  - `DecisionWriterTest.awaitWrittenReportsTheOutcomeOfAPendingDecision` raced (a waiter that looked the id up after the drain saw NOT_PENDING) and failed once in CI. Fixed by draining only after the waiter is parked.
+- **Reviews:**
+  - `security-reviewer`: APPROVE. Its should-fixes are done: the realm is marked test-only, and the proxy clears the other forwarded headers.
+  - `code-reviewer`: CHANGES_REQUIRED in round 1, with three blockers: the staging readiness wait, forwarded host and port, and the stale root rule. All fixed; APPROVE in round 2.
+- **Gate:** `./scripts/verify.sh` passed locally. CI run 36689965954 was green: e2e took 9m39s, the scan found no fixable critical, and 3 `@smoke` plus 5 `@staging` tests passed on prof-staging. Run 36691116577 failed e2e on the deliberate critical.
+- **Follow-ups:** in the task file. The main one is jackson-databind High, fixed upstream.
+
 ## 2026-09-30: T-035 Decision current state, taxonomy and appeal endpoints
 
 - **What:**

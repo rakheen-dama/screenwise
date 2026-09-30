@@ -68,8 +68,8 @@
     </dependency>
     <!--
       Trace and span ids in every log line (T-037). Boot 4's tracing auto-configuration plus the
-      OpenTelemetry bridge; no exporter is on the classpath, so spans never leave the process until
-      T-039 adds one for a hosting target with a collector.
+      OpenTelemetry bridge. No exporter is on the classpath, so spans never leave the process;
+      SpanExportTest keeps it so until a span scrubber exists (T-037 follow-up 1, T-039).
     -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -138,6 +138,15 @@
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+      <!--
+        SBOM at build (T-039): the Boot parent manages the version and puts a CycloneDX document of
+        every runtime dependency in the jar at META-INF/sbom/application.cdx.json, so the image
+        carries the list of what it runs. scripts/e2e.sh scans the built image for advisories.
+      -->
+      <plugin>
+        <groupId>org.cyclonedx</groupId>
+        <artifactId>cyclonedx-maven-plugin</artifactId>
       </plugin>
     </plugins>
   </build>
