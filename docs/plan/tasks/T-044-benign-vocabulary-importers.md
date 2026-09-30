@@ -27,6 +27,8 @@ Turn the sources the owner approved in `data/benign-vocab/SOURCES.md` into benig
 - Tokens are lower-cased with `Locale.ROOT` and deduplicated. Tokens that are also lexicon terms are reported by the T-024 cross-dataset rule and left out.
 - Report coverage before and after on the synthetic golden set, and on H-005's golden set once it exists.
 
+**Owner's lists (2026-09-30, PR #66).** `data/benign-vocab/` already holds `places-za-cities`, `places-za-curated`, `places-za-nature`, `names-first-za`, `names-surnames-za`, `words-af-hunspell`, `words-staples-groups-2`, `words-traps` and `words-en-profanitybench`, built by the owner's own generator (kept outside the repo because it holds lexicon spellings). An importer for a source those files already cover either reproduces the file from its pinned input or replaces it, and the PR says which. Sources approved in H-004 (inbox, 2026-09-30).
+
 ## Out of scope
 
 - Group-name staples such as stokvel and burial society: the owner or consultants write those (`data/CLAUDE.md`).

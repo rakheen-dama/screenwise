@@ -15,6 +15,10 @@ Template:
 
 ---
 
+### [ANSWERED] Which benign vocabulary sources may the importers use? (H-004, 2026-09-30)
+**Context:** H-004 asked the owner to approve the sources and licence checks in `data/benign-vocab/SOURCES.md` and to review the ProfanityBench literal-translation list, before agents write the importers (T-044).
+**Answer:** (owner, 2026-09-30) Sources approved, including the 2026-09-30 additions; the 379 ProfanityBench words approved (now `data/benign-vocab/words-en-profanitybench.txt`). T-044 may import every source marked **Use** in `SOURCES.md` and nothing else. The owner already added lists for GeoNames-derived places, first names and surnames, and the Afrikaans Hunspell word forms (PR #66); T-044 decides whether its importers reproduce or replace them.
+
 ### [OPEN] Can a lexicon entry say its marks matter? (from T-047, 2026-09-29)
 **Context:** T-047 matches every curated spelling also without its marks, so `zzrôot` blocks `zzroot`, as a derived hit (0.9). That is what Tshivenda, Sepedi and Afrikaans input needs when marks are dropped inconsistently. Where a mark is the only thing between a term and an innocent word, the innocent word now blocks too. Validation lists every benign token that collides this way (by file, line and entry id), but a curator cannot fix it: an allow-phrase must contain the term, and one without marks also cancels the marked term. Real data has one such collision today: `LEX-af-0134` (LOW, whole word, spelled with a mark) against line 65 of `candidates/profanitybench/benign-vocab.candidates.txt`, a candidate file, not curated vocabulary. The real golden set (96 items) gets the same verdicts before and after T-047.
 **Options:** A) keep mark-free matching for every entry and accept the over-block, answering collisions by changing the entry; B) add a column (for example `marks_significant`) so that entry matches only input that keeps its marks; a format change people fill by hand; C) keep mark-free matching but send hits that need the stripped reading to REVIEW for flagged entries.
