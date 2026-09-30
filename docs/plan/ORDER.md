@@ -12,7 +12,7 @@ Last revised: 2026-09-27 (T-024 done).
 | --- | --- |
 | Phase 0: foundations (T-001 to T-006) | Done |
 | Phase 1: walking skeleton (T-010 to T-015) | Done (skeleton gate merged, PR #30) |
-| Phase 1: thickening (T-020 to T-048) | Done (every task merged by PR #67) |
+| Phase 1: thickening (T-020 to T-039 and T-041 to T-048) | Done; the last, T-044, merged in PR #67 |
 | **Phase 1 gate (T-040)** | **Report open in PR #68**, recommendation PASS WITH CONDITIONS; the owner signs off by merging |
 | Phase 1 debt after the gate (T-049 to T-051) | Proposed by the gate report; T-049 first. Order below |
 | Phases 2 to 4 | Planned by `/plan-phase` after each gate |
@@ -42,39 +42,39 @@ Last revised: 2026-09-27 (T-024 done).
 | --- | --- | --- | --- | --- |
 | 10 | **T-021** Lexicon matcher: match modes, allow-phrases, spans | fable | T-020 | **Done, PR #44.** Critical path. |
 | 11 | **T-024** Tokeniser and benign-vocabulary coverage | opus | T-020 | **Done, PR #46.** Unlocks T-044 (with H-004), the biggest lever on the 90% target, and T-031 follow-up 2. |
-| 12 | **T-023** Restricted-name matcher | opus | T-020 | **Next.** |
-| 13 | **T-034** Decision writer durability, cache, idempotency | fable | T-032 | **Human gate:** its durability ADR needs your acceptance. Unlocks T-038. |
-| 14 | **T-043** Policy profiles as data | opus | T-025 | |
+| 12 | **T-023** Restricted-name matcher | opus | T-020 | **Done, PR #47.** |
+| 13 | **T-034** Decision writer durability, cache, idempotency | fable | T-032 | **Done, PR #49.** **Human gate:** its durability ADR needs your acceptance. Unlocks T-038. |
+| 14 | **T-043** Policy profiles as data | opus | T-025 | **Done, PR #51.** |
 
 ### Wave 3
 
 | # | Task | Model | After | Why here |
 | --- | --- | --- | --- | --- |
-| 15 | **T-022** Bounded fuzzy matching for severe terms | fable | T-021 | Critical path. |
+| 15 | **T-022** Bounded fuzzy matching for severe terms | fable | T-021 | **Done, PR #52.** Critical path. |
 | 15b | **T-047** Lexicon spellings in their derived readings (marks, run-together multi-word terms) | opus | T-021 | From T-021's review. Small, and runs alongside T-022. T-026 waits for it so that the golden-set baselines include marked spellings, which matter for Tshivenda, Sepedi and Afrikaans. |
 | 15c | **T-048** Universal lexicon: one file for terms blocked in every language | opus | T-021, T-022 | Owner's request, 2026-09-27. Small. T-026 waits for it because its locale-hint rule must never weaken a universal entry. |
-| 16 | **T-044** Benign vocabulary importers for the approved sources | opus | T-024, **H-004** | Needs H-004 marked done: its source list is merged, so the task can be closed. |
+| 16 | **T-044** Benign vocabulary importers for the approved sources | opus | T-024, **H-004** | **Done, PR #67.** Needs H-004 marked done: its source list is merged, so the task can be closed. |
 | 16a | **T-045** Starter data drafted by the model for the owner to edit | fable | none (owner's instruction, 2026-09-26) | **Done, PR #36** (ADR 0006 amended). Gave H-002, H-003 and H-005 a starting point: 105 lexicon rows, 18 restricted names, 96 golden-set items, all marked unreviewed. |
 
 ### Wave 4
 
 | # | Task | Model | After | Why here |
 | --- | --- | --- | --- | --- |
-| 17 | **T-026** Complete the engine | fable | T-021 to T-025, T-047, T-048 | Critical path. Runs every golden-set file at its committed baseline, so H-005 should land around here. |
+| 17 | **T-026** Complete the engine | fable | T-021 to T-025, T-047, T-048 | **Done, PR #56.** Critical path. Runs every golden-set file at its committed baseline, so H-005 should land around here. |
 
 ### Wave 5
 
 | # | Task | Model | After | Why here |
 | --- | --- | --- | --- | --- |
-| 18 | **T-033** Screen endpoint completion | opus | T-026 | Critical path. |
-| 19 | **T-038** Latency benchmark and capacity profile | opus | T-026, T-034 | Tests the capacity assumptions (10 requests/s sustained, 50/s bursts). |
+| 18 | **T-033** Screen endpoint completion | opus | T-026 | **Done, PR #57.** Critical path. |
+| 19 | **T-038** Latency benchmark and capacity profile | opus | T-026, T-034 | **Done, PR #61.** Tests the capacity assumptions (10 requests/s sustained, 50/s bursts). |
 
 ### Wave 6
 
 | # | Task | Model | After | Why here |
 | --- | --- | --- | --- | --- |
-| 20 | **T-035** Decision current state, taxonomy, appeals | opus | T-033 | Critical path. |
-| 21 | **T-039** Shadow mode and deployment | opus | T-036, T-037, T-038 | **Human gate:** hosting target. Needs the real lexicon and restricted names live (H-002, H-003). |
+| 20 | **T-035** Decision current state, taxonomy, appeals | opus | T-033 | **Done, PR #62.** Critical path. |
+| 21 | **T-039** Shadow mode and deployment | opus | T-036, T-037, T-038 | **Done, PR #63.** **Human gate:** hosting target. Needs the real lexicon and restricted names live (H-002, H-003). |
 
 ### Wave 7
 

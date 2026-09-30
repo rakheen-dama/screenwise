@@ -35,6 +35,7 @@ Make the curated golden set a real gate. `data/golden-set/baseline.json` commits
 - [ ] Tightening any committed limit by 0.01 in a scratch copy (raising a minimum, lowering a maximum) makes `CuratedGoldenSetTest` fail (shown once in the PR, then reverted).
 - [ ] `target/golden-set/triage.md` is written by the curated run with counts per cause and the ids per cause, each mismatched item under exactly one cause; a unit test over synthetic items proves each cause is classified correctly and that the causes are exclusive; no text or term appears in it.
 - [ ] `data/golden-set/README.md` describes the ratchet and the triage report.
+- [ ] If the T-022 or T-047 inbox item is still open when the limits are set, the PR names the golden items its answer would move (GS-EV-0006 for T-022; the T-047 collision) and a follow-up task to re-ratchet after the answer is written into `## Follow-ups`.
 - [ ] `./scripts/verify.sh` passes.
 
 ## Plan
