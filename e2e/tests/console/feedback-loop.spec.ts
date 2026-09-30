@@ -20,6 +20,22 @@ async function escalated(request: import("@playwright/test").APIRequestContext):
   return r.decisionId;
 }
 
+/** GET /v1/decisions/{id} as client A reports a reviewer's verdict as final. */
+async function expectHumanOutcome(
+  request: import("@playwright/test").APIRequestContext,
+  decisionId: string,
+  verdict: "ALLOW" | "BLOCK",
+) {
+  const res = await request.get(`/v1/decisions/${decisionId}`, {
+    headers: { Authorization: `Bearer ${CLIENTS.a.token}` },
+  });
+  expect(res.status()).toBe(200);
+  const current = await res.json();
+  expect(current.verdict).toBe(verdict);
+  expect(current.recommendedAction).toBe("NONE");
+  expect(current.outcome.stage).toBe("HUMAN_REVIEW");
+}
+
 test.describe("admin console", () => {
   test("reviewer clears an escalated item", async ({ page, request }) => {
     const decisionId = await escalated(request);
@@ -43,6 +59,9 @@ test.describe("admin console", () => {
       ).toBe("ALLOW");
       expect(sql(`select count(*) from audit_log where action = 'queue.resolve' and after ->> 'decisionId' = '${id}'`)).toBe("1");
     });
+
+    // The client polling the decision now sees the human outcome, with nothing left to do (T-035).
+    await expectHumanOutcome(request, decisionId, "ALLOW");
   });
 
   test("reviewer blocks an escalated item", async ({ page, request }) => {
@@ -54,6 +73,35 @@ test.describe("admin console", () => {
     await expect(row).toBeHidden();
     await onProfTestDb(() => {
       expect(sql(`select verdict from human_review where decision_id = '${uuid(decisionId)}'`)).toBe("BLOCK");
+    });
+    await expectHumanOutcome(request, decisionId, "BLOCK");
+  });
+
+  test("an appeal joins the queue with its reason, and the reviewer's verdict overturns the first call", async ({
+    page,
+    request,
+  }) => {
+    const blocked = await (await screen(request, FIXTURE.highTerm)).json();
+    expect(blocked.verdict).toBe("BLOCK");
+    const appeal = await request.post(`/v1/decisions/${blocked.decisionId}/appeal`, {
+      headers: { Authorization: `Bearer ${CLIENTS.a.token}` },
+      data: { reason: "zzappeal a surname, not a word" },
+    });
+    expect(appeal.status()).toBe(202);
+
+    await login(page, "reviewer");
+    await page.goto("/admin/queue");
+    const row = page.getByTestId(`queue-item-${blocked.decisionId}`);
+    await expect(row.getByTestId("queue-reason")).toHaveText("APPEAL");
+    await expect(row.getByTestId("appeal-reason")).toHaveText("zzappeal a surname, not a word");
+    await row.getByRole("button", { name: "Allow" }).click();
+    await expect(row).toBeHidden();
+
+    await expectHumanOutcome(request, blocked.decisionId, "ALLOW");
+    await onProfTestDb(() => {
+      expect(
+        sql(`select status from review_queue_item where decision_id = '${uuid(blocked.decisionId)}' and reason = 'APPEAL'`),
+      ).toBe("DONE");
     });
   });
 

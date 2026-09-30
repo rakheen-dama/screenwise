@@ -110,7 +110,7 @@ Review rows (`deep_review`, `human_review`, `review_queue_item`) carry `decision
 
 ## Retention
 
-`RetentionJob` replaces `decision.original_text` with `hmac-sha256:<hex>` once a decision is older than `screenwise.retention.period`, and sets `original_text_hashed_at`; it also clears `client_ref`, which clients may fill with identifiers (ADR 0011). Verdicts, signals and `normalised_text` stay. It is off by default. To turn it on, set:
+`RetentionJob` replaces `decision.original_text` with `hmac-sha256:<hex>` once a decision is older than `screenwise.retention.period`, and sets `original_text_hashed_at`; it also clears `client_ref`, which clients may fill with identifiers (ADR 0011). In the same run it clears `review_queue_item.appeal_reason` on appeals queued before the cutoff (T-035), because that is what a user wrote. Verdicts, signals and `normalised_text` stay, and so do the queue items. It is off by default. To turn it on, set:
 
 - `screenwise.retention.enabled=true`
 - `screenwise.retention.period`, the period the information officer confirmed (for example `365d`); there is no default

@@ -10,11 +10,7 @@ import za.co.screenwise.app.platform.Redacted;
  *
  * @param reason why the user disputes the decision, as the client passes it on
  */
-@Schema(description = "An appeal against a decision. The body and the reason are optional.")
+@Schema(description = "An optional appeal body. The reason is at most 500 code points.")
 record AppealRequestBody(
-        @Schema(
-                type = "string",
-                example = "Our club is named after the river.",
-                maxLength = AppealService.REASON_MAX_CODE_POINTS)
-        @Nullable
+        @Schema(type = "string", example = "Our club is named after the river.") @Nullable
         Redacted reason) {}

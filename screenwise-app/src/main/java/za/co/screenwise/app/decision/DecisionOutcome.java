@@ -10,10 +10,9 @@ import java.util.Objects;
  * @param stage the stage that produced the current verdict
  * @param decidedAt when that stage decided
  */
-@Schema(description = "The stage that produced the current verdict, and when.")
+@Schema(description = "The stage that produced the current verdict.")
 public record DecisionOutcome(
-        @Schema(example = "HUMAN_REVIEW") DecisionStage stage,
-        @Schema(example = "2026-09-30T08:15:00Z") Instant decidedAt) {
+        @Schema(example = "HUMAN_REVIEW") DecisionStage stage, Instant decidedAt) {
 
     public DecisionOutcome {
         Objects.requireNonNull(stage, "stage");

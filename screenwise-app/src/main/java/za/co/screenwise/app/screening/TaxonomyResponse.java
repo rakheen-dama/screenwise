@@ -14,7 +14,7 @@ import za.co.screenwise.core.taxonomy.TargetGroup;
  * @param targetGroups every target group
  * @param severities every severity, least serious first
  */
-@Schema(description = "The categories, target groups and severities decisions can report.")
+@Schema(description = "What the categories of a decision can name.")
 record TaxonomyResponse(List<Category> categories, List<TargetGroup> targetGroups, List<Severity> severities) {
 
     TaxonomyResponse {

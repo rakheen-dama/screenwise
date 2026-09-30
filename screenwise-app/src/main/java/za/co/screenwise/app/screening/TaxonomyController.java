@@ -21,7 +21,7 @@ class TaxonomyController {
     }
 
     @GetMapping(path = "/v1/taxonomy", produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<TaxonomyResponse> get() {
+    ResponseEntity<TaxonomyResponse> taxonomy() {
         return ResponseEntity.ok()
                 .eTag(taxonomy.etag())
                 .cacheControl(CacheControl.noCache())

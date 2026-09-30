@@ -78,9 +78,8 @@ class OpenApiConfiguration {
             new ErrorResponse(
                     409,
                     "Conflict",
-                    "The decision is not in a state that allows the call: only a REVIEW decision can be"
-                            + " deep-reviewed, and a decision past its retention period can be neither deep-reviewed"
-                            + " nor appealed.",
+                    "Only a REVIEW decision can be deep-reviewed; a decision past its retention period can be"
+                            + " neither deep-reviewed nor appealed.",
                     List.of()),
             new ErrorResponse(413, "ContentTooLarge", "The request body is over the cap (8 KB).", List.of()),
             new ErrorResponse(415, "UnsupportedMediaType", "The request body is not application/json.", List.of()),
@@ -109,8 +108,8 @@ class OpenApiConfiguration {
     /** Calls that answer with an ETag and 304 when {@code If-None-Match} names it. */
     static final Set<String> REVALIDATED = Set.of("GET /v1/taxonomy");
 
-    private static final ApiResponse NOT_MODIFIED = new ApiResponse()
-            .description("If-None-Match names the current ETag: the client's copy is current. No body.");
+    private static final ApiResponse NOT_MODIFIED =
+            new ApiResponse().description("If-None-Match names the current ETag. No body.");
 
     @Bean
     OpenAPI screenwiseOpenApi() {
