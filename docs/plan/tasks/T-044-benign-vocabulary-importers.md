@@ -2,7 +2,7 @@
 id: T-044
 title: "Benign vocabulary importers for the approved sources"
 phase: 1
-status: todo
+status: in_progress
 owner: agent
 model: opus
 depends_on: [T-024, H-004]
