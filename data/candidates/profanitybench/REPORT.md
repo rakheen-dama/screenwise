@@ -31,6 +31,8 @@ At the owner's request, 1,130 of the 1,316 candidates moved into `../../lexicon/
 - 85 promoted rows are multi-word phrases with `match_mode` `ANYWHERE`, as the importer set them. They match inside longer words, so check the short ones first.
 - Result: 1,035 new lexicon rows (SEVERE 106, HIGH 189, MEDIUM 235, LOW 505).
 
+**Second promotion (2026-09-30).** At the owner's request, the held-back rows below that are not already in the lexicon were promoted the same way: 69 `ACTIVE` rows, including the short terms and the affectionate teases, provenance ending `promoted by Claude (claude-opus-5-5), 2026-09-30, unreviewed`, notes starting `promoted from <candidate id>`. The 117 rows still here have a term or variant already `ACTIVE` in `../../lexicon/` (in any language file or `all.csv`), so promoting them would only duplicate a spelling; the table below is the original hold-back list.
+
 These stay here as `DRAFT` for review:
 
 | Reason | Rows | Ids |
