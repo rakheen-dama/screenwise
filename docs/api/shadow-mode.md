@@ -9,7 +9,7 @@ In Phase 1 you call Screenwise on real traffic, but you do not act on its answer
    ```json
    { "text": "<the name as typed>", "textType": "GROUP_NAME", "clientRef": "<your id for this name>" }
    ```
-   - `clientRef` is your own reference for the thing being named: a group id, or a request id. Send it every time. A retry with the same `clientRef` and text returns the same decision rather than recording a second one, so retries are safe. Do not put personal data in it; an opaque id is enough.
+   - `clientRef` is your own reference for the thing being named: a group id, or a request id. Send it every time. A retry with the same `clientRef` and text returns the same `decisionId` and records nothing new, as long as the answer's versions have not changed in between, so retries are safe. After a lexicon or policy update, the same call is a new decision with a new id. Keep every id you receive, rather than one per `clientRef`. Do not put personal data in it; an opaque id is enough.
    - Leave out `policyProfile` (you get `default`) unless we agree another profile with you.
    - Set a client timeout of about 500 ms, and do not retry more than once. The service answers in tens of milliseconds, and in shadow mode a missing answer costs nothing.
 3. **Ignore the verdict.** Do what you do today, whatever `verdict` and `recommendedAction` say. Do not show them to users. Do not call deep review or appeal: shadow mode needs no reviewer, and the REVIEW queue is not staffed yet.

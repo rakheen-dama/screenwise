@@ -75,6 +75,9 @@ class ConfigurationReferenceTest {
     }
 
     private static void components(String path, Class<?> record, Set<String> names) {
+        assertThat(record.isRecord())
+                .as("%s binds %s but is not a record; walk its properties here", record.getName(), path)
+                .isTrue();
         for (RecordComponent component : record.getRecordComponents()) {
             property(path + "." + kebab(component.getName()), component.getGenericType(), names);
         }

@@ -8,7 +8,7 @@ Every instance serves screening from an in-memory snapshot of the lexicon, restr
 
 ### States
 
-`/actuator/health` and `/actuator/info`, both behind a `screenwise.ops` token (the two probes are open, and show details to that token only) (see API tokens and limits), report the reload state under `snapshot`.
+`/actuator/health` and `/actuator/info`, both behind a `screenwise.ops` token (see API tokens and limits; the two probes are open, and show details to that token only), report the reload state under `snapshot`.
 
 | State | Meaning | Action |
 | --- | --- | --- |

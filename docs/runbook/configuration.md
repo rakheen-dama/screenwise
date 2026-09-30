@@ -6,7 +6,7 @@ Every setting the service reads, with the environment variable that sets it, its
 
 **Profiles.** `SPRING_PROFILES_ACTIVE=prod` on every deployed instance, staging included (`application-prod.yml`: forwarded headers from the proxy, `Secure` session cookie). No profile on prof-dev. `e2e` only on prof-test: the app refuses it unless `SCREENWISE_STACK=prof-test` is set too and `e2e` is the only profile (`TestProfileGuard`). Never set `SCREENWISE_STACK` anywhere else.
 
-Start-up validates every `screenwise.*` record: a value out of range stops the service with a message naming the property, never its value.
+Start-up checks every `screenwise.*` record for what would break the service: required values, signs, and ordering (for example `retry-max` at least `retry-initial`). A failed check stops the service with a message naming the property, never its value. The safe ranges below are recommendations; the code does not enforce them.
 
 ## Required
 

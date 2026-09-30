@@ -62,14 +62,20 @@ prof_staging_up() {
   STAGING_STARTED=1
   "${STAGING_COMPOSE[@]}" up -d --wait --wait-timeout 180 postgres keycloak || staging_failed "postgres or keycloak did not start"
   "${STAGING_COMPOSE[@]}" up -d --no-build app proxy || staging_failed "app did not start"
-  # Live means Flyway has run; ready waits for data.
-  local tries=0
-  until curl -fsS -o /dev/null http://localhost:8082/actuator/health/liveness; do
-    tries=$((tries + 1))
-    [[ $tries -lt 90 ]] || staging_failed "app not live after 180 s"
-    sleep 2
-  done
+  # Live means Flyway has run; ready waits for data. Polled here rather than with compose --wait,
+  # which gives up once the container's healthcheck has called it unhealthy, as readiness is DOWN
+  # by design until the import.
+  staging_poll liveness "app not live after 180 s"
   "${STAGING_COMPOSE[@]}" run --rm --no-deps app --screenwise.import=/data --operator=e2e-staging \
     --revision="$(git -C "$ROOT" rev-parse HEAD)" || staging_failed "import failed"
-  "${STAGING_COMPOSE[@]}" up -d --no-build --wait --wait-timeout 120 || staging_failed "app not ready after the import"
+  staging_poll readiness "app not ready 180 s after the import"
+}
+
+staging_poll() {
+  local tries=0
+  until curl -fsS -o /dev/null "http://localhost:8082/actuator/health/$1"; do
+    tries=$((tries + 1))
+    [[ $tries -lt 90 ]] || staging_failed "$2"
+    sleep 2
+  done
 }
