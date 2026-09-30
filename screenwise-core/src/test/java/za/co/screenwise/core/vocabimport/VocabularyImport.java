@@ -31,7 +31,7 @@ final class VocabularyImport {
         derived.warnings().forEach(warning -> log.add("warning: " + warning));
         Files.createDirectories(directory);
         for (VocabularyFile file : derived.vocabularies()) {
-            LexiconCollisions.Screened screened = lexicon.screen(file, source.folder());
+            LexiconCollisions.Screened screened = lexicon.screen(file);
             if (screened.kept().tokens().isEmpty()) {
                 throw new IllegalStateException(file.name() + " has no tokens left; the loader refuses an empty file");
             }

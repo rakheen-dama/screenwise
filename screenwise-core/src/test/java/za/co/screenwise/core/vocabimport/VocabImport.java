@@ -24,12 +24,7 @@ import za.co.screenwise.core.testsupport.DataDirectory;
 public final class VocabImport {
 
     static final List<VocabularySource> SOURCES = List.of(
-            new GeoNamesSource(),
-            new OsmSource(),
-            new WikidataNamesSource(),
-            new NchltSource(),
-            new LeipzigSource(),
-            new HunspellSource());
+            new GeoNamesSource(), new OsmSource(), new WikidataNamesSource(), new NchltSource(), new HunspellSource());
 
     private VocabImport() {}
 
@@ -51,8 +46,7 @@ public final class VocabImport {
     /**
      * Imports each source in turn. With {@code refreshOn}, each of a source's inputs is downloaded
      * again and re-pinned with that day, and {@code pins.tsv} is rewritten only once the source's
-     * files are written, so the pins never name inputs the committed lists did not come from. Each
-     * source writes into its {@link VocabularySource#folder()} under {@code data}.
+     * files are written, so the pins never name inputs the committed lists did not come from.
      */
     static List<String> run(
             List<VocabularySource> sources,
@@ -77,7 +71,7 @@ public final class VocabImport {
                 files.put(id, fetcher.fetch(pin));
             }
             List<String> written = VocabularyImport.run(
-                    source, new VocabularySource.Inputs(used, files), lexicon, data.resolve(source.folder()));
+                    source, new VocabularySource.Inputs(used, files), lexicon, data.resolve("benign-vocab"));
             if (refreshOn.isPresent()) {
                 Files.writeString(pinsFile, pins.render(), StandardCharsets.UTF_8);
             }

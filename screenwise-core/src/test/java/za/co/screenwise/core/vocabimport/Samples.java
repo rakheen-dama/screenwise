@@ -3,7 +3,6 @@ package za.co.screenwise.core.vocabimport;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.ByteBuffer;
@@ -17,7 +16,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.zip.GZIPOutputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import za.co.screenwise.core.testsupport.DataDirectory;
@@ -104,44 +102,6 @@ final class Samples {
             }
         }
         return target;
-    }
-
-    static Path tarGz(Path target, Map<String, byte[]> members) throws IOException {
-        try (OutputStream out = new GZIPOutputStream(Files.newOutputStream(target))) {
-            for (Map.Entry<String, byte[]> member : new TreeMap<>(members).entrySet()) {
-                out.write(tarHeader(member.getKey(), member.getValue().length));
-                out.write(member.getValue());
-                out.write(new byte[(512 - member.getValue().length % 512) % 512]);
-            }
-            out.write(new byte[1024]);
-        }
-        return target;
-    }
-
-    /** A ustar header: the name, a size in octal and a checksum, the rest zero. */
-    private static byte[] tarHeader(String name, int size) {
-        byte[] header = new byte[512];
-        byte[] nameBytes = name.getBytes(StandardCharsets.UTF_8);
-        System.arraycopy(nameBytes, 0, header, 0, nameBytes.length);
-        put(header, 100, "0000644");
-        put(header, 124, String.format("%011o", size));
-        put(header, 136, "00000000000");
-        header[156] = '0';
-        put(header, 257, "ustar");
-        put(header, 263, "00");
-        Arrays.fill(header, 148, 156, (byte) ' ');
-        int checksum = 0;
-        for (byte b : header) {
-            checksum += b & 0xff;
-        }
-        put(header, 148, String.format("%06o", checksum));
-        header[154] = 0;
-        return header;
-    }
-
-    private static void put(byte[] header, int offset, String value) {
-        byte[] bytes = value.getBytes(StandardCharsets.US_ASCII);
-        System.arraycopy(bytes, 0, header, offset, bytes.length);
     }
 
     /**

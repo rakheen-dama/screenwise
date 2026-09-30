@@ -16,11 +16,6 @@ nchlt-tn	https://repo.sadilar.org/server/api/core/bitstreams/d9061817-abc9-4c95-
 nchlt-ss	https://repo.sadilar.org/server/api/core/bitstreams/87b4abea-8fed-4833-a721-e5ea357c8bda/content	a3b2476dc81490c41b77bf193c83181a3402d7099e6a61fb761a53d92c6f959b	2026-09-30
 nchlt-ve	https://repo.sadilar.org/server/api/core/bitstreams/0cd31365-1a9f-422d-8de2-a0ca6faa31ed/content	15d6106a7467bbc4effde1da099cbaffade87f5b809056fc5a7b863a43a05c07	2026-09-30
 nchlt-ts	https://repo.sadilar.org/server/api/core/bitstreams/7e27872e-e98c-4cf1-bc53-d9949e785176/content	88772fbded20f01ac18c92b6799d5a87feec5d0a256eb1065cd53c5f97b95063	2026-09-30
-leipzig-afr	https://downloads.wortschatz-leipzig.de/corpora/afr_mixed_2019_1M.tar.gz	6f720b70cac285ffbd9563f3395c2d67d66239f9685e6c550c5b4d023da9384e	2026-09-30
-leipzig-eng-za	https://downloads.wortschatz-leipzig.de/corpora/eng-za_web_2019_1M.tar.gz	4e68675313e98a5e5c4a432eacf56a643167cb2c0c16bb0fc5fe4ab477adc0a8	2026-09-30
-leipzig-zul	https://downloads.wortschatz-leipzig.de/corpora/zul_mixed_2014_100K.tar.gz	63695f809bf3b68eed2169aad9e6f92014b23ad5fa3f9be2d782de4b989a894a	2026-09-30
-leipzig-xho	https://downloads.wortschatz-leipzig.de/corpora/xho_mixed_2016_30K.tar.gz	abaf9b8d68f926f3d70f41c82d8cf561b22a18154ab81aac50ae3cef09eb7c9b	2026-09-30
-leipzig-nso	https://downloads.wortschatz-leipzig.de/corpora/nso_mixed_2013_10K.tar.gz	4f9b862bb2a05fb41c0976ad5ad97ccd2e66c5b0cf9a083715a4b404a99e6b3f	2026-09-30
 hunspell-af-dic	https://raw.githubusercontent.com/LibreOffice/dictionaries/32b006a2c22a4ac7e8ed3f03346f7b3d85a970a4/af_ZA/af_ZA.dic	8d806f90146059ea18b49c2352d188bd27dcc571a06815794facaa176aa5a5de	2026-09-30
 hunspell-af-aff	https://raw.githubusercontent.com/LibreOffice/dictionaries/32b006a2c22a4ac7e8ed3f03346f7b3d85a970a4/af_ZA/af_ZA.aff	fdfcdd04d700fc4ac94be63930167fa942ee5ffb471b52a6f4e0c68362dd63d2	2026-09-30
 hunspell-af-readme	https://raw.githubusercontent.com/LibreOffice/dictionaries/32b006a2c22a4ac7e8ed3f03346f7b3d85a970a4/af_ZA/README_af_ZA.txt	e00c86cb0a1c0499380770750f545b5d0308d6cb35d25014cef6891c2fe5f255	2026-09-30

@@ -20,14 +20,6 @@ interface VocabularySource {
     /** The ids in {@code pins.tsv} this source reads. */
     List<String> pins();
 
-    /**
-     * Where the files go, relative to {@code data/}: {@code benign-vocab} (loaded by the engine) unless
-     * the owner has kept a source's lists back as candidates, which the engine never loads.
-     */
-    default String folder() {
-        return "benign-vocab";
-    }
-
     /** Derives the files from the pinned inputs, before lexicon spellings are left out. */
     Derived derive(Inputs inputs) throws IOException;
 
