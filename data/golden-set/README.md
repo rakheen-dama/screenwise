@@ -1,6 +1,6 @@
 # Golden set (format confirmed in T-005)
 
-Labelled items that gate every lexicon, policy and model change (`docs/design/12-measurement.md`). JSONL files named in lower-case letters, digits and hyphens, one item per line, grouped by theme: `en-core.jsonl`, `af-core.jsonl`, `traps.jsonl`, `evasion.jsonl`, `restricted.jsonl`, `injection.jsonl`. UTF-8; blank lines are ignored. Synthetic examples live in `../examples/golden-set-synthetic.jsonl`.
+Labelled items that gate every lexicon, policy and model change (`docs/design/12-measurement.md`). JSONL files named in lower-case letters, digits and hyphens, one item per line, grouped by theme or language: `en-core.jsonl`, `af-core.jsonl`, `zu.jsonl`, `traps.jsonl`, `evasion.jsonl`, `restricted.jsonl`, `injection.jsonl`. UTF-8; blank lines are ignored. Synthetic examples live in `../examples/golden-set-synthetic.jsonl`.
 
 ```json
 {"id":"GS-000123","text":"...","textType":"GROUP_NAME","profile":"default","expectedVerdict":"ALLOW","expectedCategories":[],"languages":["af"],"tags":["trap"],"note":"innocent word containing a lexicon term"}
@@ -22,7 +22,7 @@ Validation runs in `./scripts/verify.sh` and CI; `./mvnw -pl screenwise-core tes
 | `expectedCategories` | yes, may be `[]` | `[{"category": ..., "target": ..., "minSeverity": ...}]` | `[{"category":"HATE_SPEECH","target":"NATIONALITY","minSeverity":"HIGH"}]` | Curator | `category` from the taxonomy; `target` required for `HATE_SPEECH`, optional otherwise; `minSeverity` `LOW` to `SEVERE`, default `LOW`. One entry per category and target. |
 | `languages` | yes, at least one | language tags: two or three letters with an optional region (`zu`, `nso`, `en-ZA`), `tsotsitaal`, `fanagalo`, `und` (undetermined) or `zxx` (no linguistic content, such as an injection string) | `["af","en"]` | Curator | Labels for per-language reporting, not a hint to the engine. |
 | `localeHint` | no | one BCP 47 tag that Java keeps as written: two or three letters with an optional region, `und`, `zxx` or `fanagalo` | `zu-ZA` | Curator | Sent to the engine as the client's locale hint. `tsotsitaal` is refused here because Java cannot carry it as a locale; it would silently become `und`. |
-| `tags` | yes, may be `[]` | `trap`, `evasion`, `codeswitch`, `injection`, `restricted`, `regression`, `uncertainty` | `["trap"]` | Curator | Why the item is in the set. |
+| `tags` | yes, may be `[]` | `trap`, `evasion`, `codeswitch`, `codeswitch-af`, `codeswitch-en`, `injection`, `restricted`, `regression`, `uncertainty`, `agglutination`, `context`, `kaaps`, `mild`, `political`, `scam`, `slang`, `spacing`, `targeted`, `unicode` | `["trap"]` | Curator | Why the item is in the set. |
 | `note` | no | text | `innocent word containing a lexicon term` | Curator | Context for curators. Never printed. A whole item line may be at most 4096 characters. |
 
 Unknown fields and repeated keys are refused.

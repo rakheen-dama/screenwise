@@ -27,7 +27,7 @@ Recheck each licence at download time; terms change. Each vocabulary file record
 | **Hunspell dictionaries for isiZulu, isiXhosa, Sesotho, Setswana, Sepedi** and others (Translate.org.za / LibreOffice) | Word lists | Not confirmed; usually GPL or LGPL, per each dictionary's licence file | **Use** (rule 1 if LGPL, rule 3 if unstated) | Read each dictionary's licence file at download. If one is GPL, using the words as data is generally fine, but confirm before copying files verbatim. |
 | OpenTaal | Dutch word lists | n/a | **Not applicable** | No Afrikaans list exists. |
 | VivA *Afrikaanse speltoetser* word list | Afrikaans word list | Not found; no download found | **Skip** | Covered by the Hunspell `af_ZA` list. |
-| **ProfanityBench** literal-translation list (`../candidates/profanitybench/benign-vocab.candidates.txt`) | 379 innocent English words, also useful as golden-set trap words | **MIT** (file header) | **Use** | Already in the repo; H-004 asks for a human review of its rows. |
+| **ProfanityBench** literal-translation list (now `words-en-profanitybench.txt`) | 379 innocent English words, also useful as golden-set trap words | **MIT** (file header) | **Use** | Reviewed and approved by the owner on 2026-09-30 (H-004); phrases split into words. |
 | Hand-curated group-name staples (stokvel, burial society, church, school and sports terms) | The words group names are built from | Owner's own | **Use** | Written by the owner or consultants, not by agents (`data/CLAUDE.md`). |
 | `staples-groups.txt` (T-045) | Group-name staples in four languages, plus the innocent words the golden-set traps rely on | Owner's own | **In use, unreviewed** | LLM draft (Claude), 2026-09-26, under ADR 0006 as amended; the owner extends or replaces it. |
 | `names-za.txt` (T-045) | Common South African first names and surnames | Owner's own | **Stand-in** | LLM draft (Claude), 2026-09-26, unreviewed; replaced by the Wikidata import (T-044). |
@@ -47,5 +47,14 @@ No independently documented South African hate-speech dataset (Afrikaans, Sesoth
 
 ## Who does what
 
-- **The owner** approves this table by merging the PR. The Stats SA row was approved on 2026-09-25.
+- **The owner** approves this table by merging the PR. The Stats SA row was approved on 2026-09-25. Every source and licence check in this file, including the 2026-09-30 additions, was approved by the owner on 2026-09-30 (H-004).
 - **Agents** write the importers for approved rows (T-024 onwards): download, derive word lists, and write files with the source and licence in the header. They never scrape a source that is not approved here.
+
+## Added 2026-09-30 (Claude; approved by the owner the same day)
+
+| Source | What it gives | Licence (where found) | Status | Notes |
+| --- | --- | --- | --- | --- |
+| **lutangar/cities.json** (GitHub) | 975 South African populated places, GeoNames-derived | **CC BY 4.0** (repository README) | **Use** | Tokenised into `places-za-cities.txt`; credit GeoNames and the repository. GeoNames itself was unreachable from the build environment. |
+| **datasets/world-cities** (GitHub, Open Knowledge Foundation) | 304 South African cities with province names | **CC BY 4.0** data (README); code MIT | **Use** | Merged into `places-za-cities.txt`; credit GeoNames. |
+| **LibreOffice `af_ZA` Hunspell dictionary** (Translate.org.za) | 100,636 Afrikaans word forms after stripping affix flags | **LGPL**, parts BSD and public domain (`README_af_ZA.txt`, kept as `LICENCE-af_ZA-hunspell.md`) | **Use** | `words-af-hunspell.txt`. A general dictionary lists vulgar words too; validation reports those as expected lexicon findings and the lexicon wins. Contains place and surname forms such as bafokeng and mofokeng. |
+| `places-za-curated.txt`, `places-za-nature.txt`, `names-first-za.txt`, `names-surnames-za.txt`, `words-traps.txt`, `words-staples-groups-2.txt` | Knowledge-drafted lists: 1,080 place tokens incl. townships and suburbs, 238 nature names, 687 first names, 607 surnames, 286 Scunthorpe-type trap words, 680 group-name staples and function words | Owner's own | **In use, unreviewed** | LLM draft (Claude), 2026-09-30. Regenerate from `scripts/vocab/curated.py`. Stand-ins until the Wikidata, GeoNames and SADiLaR imports (T-044). |
