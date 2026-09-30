@@ -12,8 +12,9 @@ Last revised: 2026-09-27 (T-024 done).
 | --- | --- |
 | Phase 0: foundations (T-001 to T-006) | Done |
 | Phase 1: walking skeleton (T-010 to T-015) | Done (skeleton gate merged, PR #30) |
-| **Phase 1: thickening (T-020 to T-048)** | **In progress: 13 of 24 done** (T-041, T-020, T-025, T-032, T-042, T-030, T-031, T-037, T-036, T-046, T-021, T-045, T-024). Next is T-023. Order below |
-| Phase 1 gate (T-040) | Last |
+| Phase 1: thickening (T-020 to T-048) | Done (every task merged by PR #67) |
+| **Phase 1 gate (T-040)** | **Report open in PR #68**, recommendation PASS WITH CONDITIONS; the owner signs off by merging |
+| Phase 1 debt after the gate (T-049 to T-051) | Proposed by the gate report; T-049 first. Order below |
 | Phases 2 to 4 | Planned by `/plan-phase` after each gate |
 
 ## Phase 1 thickening, in recommended order
