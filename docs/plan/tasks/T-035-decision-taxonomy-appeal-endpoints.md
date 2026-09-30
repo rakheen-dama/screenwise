@@ -2,7 +2,7 @@
 id: T-035
 title: "Decision current state, taxonomy and appeal endpoints"
 phase: 1
-status: todo
+status: in_progress
 owner: agent
 model: opus
 depends_on: [T-033]
