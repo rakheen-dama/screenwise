@@ -18,7 +18,8 @@ npx playwright test "$@"
 
 # A full run on a stack this script started ends with the capacity profile's burst (T-038): 50 requests a second
 # for a minute, zero failures and the API latency limits of perf/thresholds.json. Never against a system named by
-# E2E_BASE_URL, and not for a filtered run. The whole profile is ./scripts/perf.sh api.
+# E2E_BASE_URL, and not for a filtered run. The whole profile is ./scripts/perf.sh api. CI passes no arguments on
+# purpose: adding any (a reporter flag, say) would drop this gate.
 if [[ -n "$STARTED_STACK" && $# -eq 0 ]]; then
   node load/load.mjs --phases burst --out "$OUT/perf/api-burst.json"
 fi

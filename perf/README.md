@@ -19,7 +19,7 @@
 ./scripts/perf.sh          # both
 ```
 
-Neither runs in `verify.sh`. Every full `./scripts/e2e.sh` run, and so CI's `e2e` job, ends with the `burst` phase, so a change that fails requests at 50 a second, or passes the API's limits, fails the e2e gate. Set `PERF_MACHINE` to label the results with the machine they came from.
+Neither runs in `verify.sh`. Every full `./scripts/e2e.sh` run, and so CI's `e2e` job, ends with the `burst` phase, so a change that fails requests at 50 a second, or exceeds the API's limits, fails the e2e gate. Set `PERF_MACHINE` to label the results with the machine they came from.
 
 ## Reference machines
 
