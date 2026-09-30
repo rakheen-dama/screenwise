@@ -2,6 +2,39 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-30: T-044 Benign vocabulary importers for the approved sources
+
+- **What:**
+  - **Importers** in core's test tree (`za.co.screenwise.core.vocabimport`), one per approved source, each with a script in `scripts/vocab/`:
+    - GeoNames ZA and the OSM extract (Geofabrik's shapefile, read from its DBF tables) give places.
+    - Wikidata gives first names and surnames of South African citizens.
+    - NCHLT (eleven languages) and Leipzig (five corpora) give common words, counted by us, with a cut-off per corpus.
+    - Hunspell gives dictionary words: LibreOffice `af_ZA`, and nine Translate.org.za dictionaries from their Mozilla packages.
+  - **Runner:** a `vocab` Maven profile, like `perf`. Pins (URL, SHA-256, day) are in `scripts/vocab/pins.tsv`; downloads are cached outside the repo and refused on a hash mismatch; `--refresh` re-pins.
+  - **Rules shared with the engine:** tokens follow `Words` and the primary normaliser. Lexicon spellings are left out by running `DataSetValidator.findings()` itself, and the log names entry ids only.
+  - **Data:** 30 files, 665,232 tokens indexed (was 103,735).
+    - `words-af-hunspell.txt` is reproduced from its pinned dictionary, less 228 lexicon spellings.
+    - `places-za-cities.txt` and the T-045 stand-ins `places-za.txt` and `names-za.txt` are replaced; the imports hold all their tokens.
+    - Cross-dataset findings: 326 before, 92 after, none from an import.
+  - `scripts/vocab/coverage.sh` prints golden-set coverage by language, aggregates only.
+- **Coverage (curated golden set, 735 items):**
+  - Known tokens 46.9% to 74.9%; items fully known 95 to 253.
+  - Verdicts ALLOW/BLOCK/REVIEW 100/448/187 to 173/447/115.
+  - Expected BLOCK answered ALLOW: 17 to 45. These are 28 items of ordinary words that only unknown words had sent to REVIEW. Inbox item with options A to D; the PR ships A.
+- **Decisions:**
+  - **Java, not Python.** The two rules that matter (token shape, lexicon collision) are Java, and tests must run in `verify` (ADR 0007).
+  - **Test tree,** because core main does no I/O.
+  - **Stats SA not imported:** statssa.gov.za serves a JavaScript bot check. The Leipzig download page has one too; its corpora were found by file name.
+  - **The owner's generator** moved to `scripts/vocab/local/`, git-ignored, because it holds lexicon spellings.
+- **Traps:**
+  - One NCHLT zip has non-UTF-8 member names, so `ZipFile` needs ISO 8859-1.
+  - The English NCHLT corpus sits in `1.Corpus/`.
+  - Older Leipzig archives have no folder.
+  - Hunspell `SET ISO8859-1` is not a Java charset name.
+  - `git stash` with nothing to stash followed by `git stash pop` pops someone else's stash. It happened once here and was pushed back as a stash with the same content.
+- **Gate:** `./scripts/verify.sh` passed locally. No request path, persistence, console, security or LLM change, so no e2e spec; CI runs e2e as usual.
+- **Follow-ups:** in the task file.
+
 ## 2026-09-30: T-039 Shadow mode, production image hardening and runtime configuration
 
 - **What:**

@@ -2,7 +2,7 @@
 id: T-044
 title: "Benign vocabulary importers for the approved sources"
 phase: 1
-status: in_progress
+status: done
 owner: agent
 model: opus
 depends_on: [T-024, H-004]
@@ -36,11 +36,18 @@ Turn the sources the owner approved in `data/benign-vocab/SOURCES.md` into benig
 
 ## Acceptance criteria
 
-- [ ] Every generated file validates in `./scripts/verify.sh` (`DataDirectoryValidationTest`) and names its source and licence in its header.
-- [ ] Each script is rerunnable and produces byte-identical output from the same pinned input (a test over a small checked-in sample).
-- [ ] A unit test shows a lexicon-term collision is reported by entry id and left out, never printed.
-- [ ] Coverage on the golden set is reported in the PR, before and after.
-- [ ] `./scripts/verify.sh` passes.
+- [x] Every generated file validates in `./scripts/verify.sh` (`DataDirectoryValidationTest`) and names its source and licence in its header.
+- [x] Each script is rerunnable and produces byte-identical output from the same pinned input (a test over a small checked-in sample).
+- [x] A unit test shows a lexicon-term collision is reported by entry id and left out, never printed.
+- [x] Coverage on the golden set is reported in the PR, before and after.
+- [x] `./scripts/verify.sh` passes.
+
+**Evidence.**
+1. `DataDirectoryValidationTest` passes over the 30 imported vocabulary files, and the loader refuses a file whose `source` or `licence` is missing. `VocabularyFile` refuses blank header values, and `VocabularyFileTest.theRenderingLoadsWithoutProblems` loads a rendering. Imported files add no cross-dataset findings: 326 on `main`, 92 now, all in the owner's hand-made lists.
+2. `GeoNamesSourceTest`, `OsmSourceTest`, `WikidataNamesSourceTest`, `NchltSourceTest`, `LeipzigSourceTest` and `HunspellSourceTest` each import a checked-in sample twice and compare both runs with a checked-in expected file. On the real inputs, `run.sh all` twice gave identical SHA-256 sums for every file.
+3. `LexiconCollisionsTest.leavesOutALexiconTermAndReportsItsEntryIdNeverTheToken` and `VocabularyImportTest.aLexiconCollisionIsLeftOutAndLoggedByEntryIdNeverByToken`. Variants, universal entries and mark-free spellings are in `leavesOutVariantsUniversalTermsAndSpellingsThatDifferOnlyByMarks`.
+4. `scripts/vocab/coverage.sh` before and after, in the PR and in `PROGRESS.md`.
+5. `./scripts/verify.sh` passed locally (2m17s).
 
 ## Plan
 
@@ -64,4 +71,11 @@ Turn the sources the owner approved in `data/benign-vocab/SOURCES.md` into benig
 
 ## Follow-ups
 
-(Proposed new tasks discovered while working.)
+- **Activate which lists** (inbox, 2026-09-30): more coverage lets 28 expected-BLOCK golden items through as ALLOW. The PR ships every list; the owner chooses A to D.
+- **Lexicon gaps behind the 28 ids** (H-002 curators): the items are listed by id in the inbox item. A phrase or term closes each.
+- **Stats SA census place names** (proposed task): a human downloads the Census 2011 main-place and sub-place names (statssa.gov.za has a bot check), then an importer reads that file, pinned like the others.
+- **Wikidata names without a native label** (proposed task): items without P1705 are missed. A fallback on `mul` and `en` labels timed out as one query, so split it by kind or by batches of items.
+- **More Leipzig corpora** (proposed task): only five South African corpora were found by name. Add the others (sot, tsn, tso, ven, ssw, nbl) if Leipzig publishes a listing that a script may read.
+- **Hunspell affix expansion** (proposed task, needs a dependency decision): the lists hold stems. Expanding affixes would add the prefixed forms of the Bantu languages, which need an affix engine.
+- **App import of the full vocabulary** (proposed task): T-031's importer has not been timed with 665,000 tokens (`docker-compose.data.yml`). Check the import time and the snapshot build on prof-test with the real data.
+- **Owner's drafted name and place lists**: `names-first-za.txt` (102 tokens) and `names-surnames-za.txt` (60) hold names that Wikidata lacks. They stay until a human reviews them.
