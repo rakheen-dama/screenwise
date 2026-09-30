@@ -29,8 +29,10 @@ class QueueControllerTest {
 
     @Test
     void thePageListsOpenItemsWithTheirActionsAndBlursSevereText() throws Exception {
-        store.rows.add(new QueueRow(ITEM, DECISION, "client-a", "DEEP_REVIEW_ESCALATED", AT, "zzslur club", true));
-        store.rows.add(new QueueRow(UUID.randomUUID(), PENDING, "client-b", "DEEP_REVIEW_ESCALATED", AT, null, false));
+        store.rows.add(
+                new QueueRow(ITEM, DECISION, "client-a", "DEEP_REVIEW_ESCALATED", AT, "zzslur club", null, true));
+        store.rows.add(
+                new QueueRow(UUID.randomUUID(), PENDING, "client-b", "DEEP_REVIEW_ESCALATED", AT, null, null, false));
 
         mvc.perform(get("/admin/queue"))
                 .andExpect(status().isOk())
@@ -47,13 +49,28 @@ class QueueControllerTest {
 
     @Test
     void theFragmentHasOnlyTheRows() throws Exception {
-        store.rows.add(new QueueRow(ITEM, DECISION, "client-a", "DEEP_REVIEW_ESCALATED", AT, "qwxv plonk", false));
+        store.rows.add(
+                new QueueRow(ITEM, DECISION, "client-a", "DEEP_REVIEW_ESCALATED", AT, "qwxv plonk", null, false));
 
         mvc.perform(get("/admin/queue/items"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("queue-item-" + DECISION)))
                 .andExpect(content().string(not(containsString("<html"))))
-                .andExpect(content().string(not(containsString("class=\"severe\""))));
+                .andExpect(content().string(not(containsString("class=\"severe\""))))
+                .andExpect(content().string(not(containsString("data-testid=\"appeal-reason\""))));
+    }
+
+    @Test
+    void anAppealShowsItsReasonCodeAndTheUsersReasonBlurredWhenTheTextIsSevere() throws Exception {
+        store.rows.add(
+                new QueueRow(ITEM, DECISION, "client-a", "APPEAL", AT, "zzslur club", "Named after a river.", true));
+
+        mvc.perform(get("/admin/queue/items"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<span data-testid=\"queue-reason\">APPEAL</span>")))
+                .andExpect(content()
+                        .string(containsString(
+                                "<p data-testid=\"appeal-reason\" class=\"severe\">Named after a river.</p>")));
     }
 
     @Test
@@ -87,7 +104,8 @@ class QueueControllerTest {
 
     @Test
     void rowsPrintWithoutTheirText() {
-        assertThat(new QueueRow(ITEM, DECISION, "client-a", "R", AT, "zzbadword", false).toString())
-                .doesNotContain("zzbadword");
+        assertThat(new QueueRow(ITEM, DECISION, "client-a", "R", AT, "zzbadword", "zzslur", false).toString())
+                .doesNotContain("zzbadword")
+                .doesNotContain("zzslur");
     }
 }

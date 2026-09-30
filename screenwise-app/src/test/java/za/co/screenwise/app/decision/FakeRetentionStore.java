@@ -23,6 +23,10 @@ final class FakeRetentionStore implements RetentionStore {
     }
 
     final List<Row> rows = new ArrayList<>();
+    /** When each appeal still holding a reason was queued. */
+    final List<Instant> appealReasons = new ArrayList<>();
+
+    final List<Instant> appealCutoffs = new ArrayList<>();
     final List<Instant> cutoffs = new ArrayList<>();
     final List<Integer> limits = new ArrayList<>();
     boolean fail;
@@ -49,5 +53,16 @@ final class FakeRetentionStore implements RetentionStore {
             row.hashed = true;
         }
         return expired.size();
+    }
+
+    @Override
+    public int clearAppealReasons(Instant cutoff) {
+        if (fail) {
+            throw new IllegalStateException("database unavailable");
+        }
+        appealCutoffs.add(cutoff);
+        int before = appealReasons.size();
+        appealReasons.removeIf(queuedAt -> queuedAt.isBefore(cutoff));
+        return before - appealReasons.size();
     }
 }

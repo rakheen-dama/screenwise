@@ -60,7 +60,12 @@ class OpenApiConfigurationTest {
 
     @Test
     void everyCallGetsItsDocumentedErrorsAsProblemDetailsBesideItsAnswer() {
-        OpenAPI api = withPaths("POST /v1/screen", "POST /v1/decisions/{id}/deep-review", "GET /v1/decisions/{id}");
+        OpenAPI api = withPaths(
+                "POST /v1/screen",
+                "POST /v1/decisions/{id}/deep-review",
+                "GET /v1/decisions/{id}",
+                "POST /v1/decisions/{id}/appeal",
+                "GET /v1/taxonomy");
 
         OpenApiConfiguration.addProblemResponses(api);
 
@@ -73,6 +78,14 @@ class OpenApiConfigurationTest {
                 .containsOnlyKeys("200", "400", "401", "403", "404", "406", "409", "429", "503");
         assertThat(responses(api, "GET", "/v1/decisions/{id}"))
                 .containsOnlyKeys("200", "400", "401", "403", "404", "406", "503");
+        assertThat(responses(api, "POST", "/v1/decisions/{id}/appeal"))
+                .containsOnlyKeys("200", "400", "401", "403", "404", "406", "409", "413", "415", "503");
+        assertThat(responses(api, "GET", "/v1/taxonomy"))
+                .containsOnlyKeys("200", "304", "401", "403", "406")
+                .hasEntrySatisfying("304", response -> {
+                    assertThat(response.getDescription()).contains("If-None-Match");
+                    assertThat(response.getContent()).isNull();
+                });
     }
 
     @Test

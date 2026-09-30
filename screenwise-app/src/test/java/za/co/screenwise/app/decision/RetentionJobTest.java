@@ -8,6 +8,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class RetentionJobTest {
@@ -33,7 +34,20 @@ class RetentionJobTest {
         job(false, 500).run();
 
         assertThat(store.cutoffs).isEmpty();
+        assertThat(store.appealCutoffs).isEmpty();
         assertThat(store.rows.getFirst().hashed).isFalse();
+    }
+
+    @Test
+    void onItClearsTheReasonsOfAppealsOlderThanThePeriodAfterHashing() {
+        Instant old = NOW.minus(PERIOD).minusSeconds(1);
+        Instant recent = NOW.minus(PERIOD).plusSeconds(1);
+        store.appealReasons.addAll(List.of(old, recent));
+
+        job(true, 500).run();
+
+        assertThat(store.appealCutoffs).containsExactly(NOW.minus(PERIOD));
+        assertThat(store.appealReasons).containsExactly(recent);
     }
 
     @Test

@@ -5,8 +5,11 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import za.co.screenwise.app.platform.ApiProblem;
 
-/** Lists the human review queue and applies a reviewer's verdict. */
-// SKELETON: completed by T-035 (appeals join the queue; the decision's current state shows the human outcome)
+/**
+ * Lists the human review queue and applies a reviewer's verdict. Items come from deep-review
+ * escalations and client appeals; a verdict on either becomes the decision's current state, which
+ * the client reads from {@code GET /v1/decisions/{id}}.
+ */
 @Service
 class ReviewQueueService {
 

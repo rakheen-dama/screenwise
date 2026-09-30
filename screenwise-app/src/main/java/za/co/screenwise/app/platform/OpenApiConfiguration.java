@@ -16,6 +16,7 @@ import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -74,7 +75,13 @@ class OpenApiConfiguration {
                     "No decision with that id for this client, whether or not another has one.",
                     List.of()),
             new ErrorResponse(406, "NotAcceptable", "The Accept header does not allow application/json.", List.of()),
-            new ErrorResponse(409, "Conflict", "Only a REVIEW decision can be deep-reviewed.", List.of()),
+            new ErrorResponse(
+                    409,
+                    "Conflict",
+                    "The decision is not in a state that allows the call: only a REVIEW decision can be"
+                            + " deep-reviewed, and a decision past its retention period can be neither deep-reviewed"
+                            + " nor appealed.",
+                    List.of()),
             new ErrorResponse(413, "ContentTooLarge", "The request body is over the cap (8 KB).", List.of()),
             new ErrorResponse(415, "UnsupportedMediaType", "The request body is not application/json.", List.of()),
             new ErrorResponse(
@@ -95,7 +102,15 @@ class OpenApiConfiguration {
     static final Map<String, List<Integer>> ERRORS = Map.of(
             "POST /v1/screen", List.of(400, 401, 403, 406, 413, 415, 429, 503),
             "POST /v1/decisions/{id}/deep-review", List.of(400, 401, 403, 404, 406, 409, 429, 503),
-            "GET /v1/decisions/{id}", List.of(400, 401, 403, 404, 406, 503));
+            "GET /v1/decisions/{id}", List.of(400, 401, 403, 404, 406, 503),
+            "POST /v1/decisions/{id}/appeal", List.of(400, 401, 403, 404, 406, 409, 413, 415, 503),
+            "GET /v1/taxonomy", List.of(401, 403, 406));
+
+    /** Calls that answer with an ETag and 304 when {@code If-None-Match} names it. */
+    static final Set<String> REVALIDATED = Set.of("GET /v1/taxonomy");
+
+    private static final ApiResponse NOT_MODIFIED = new ApiResponse()
+            .description("If-None-Match names the current ETag: the client's copy is current. No body.");
 
     @Bean
     OpenAPI screenwiseOpenApi() {
@@ -145,6 +160,9 @@ class OpenApiConfiguration {
                                 .addApiResponse(
                                         String.valueOf(status),
                                         new ApiResponse().$ref("#/components/responses/" + nameOf(status)));
+                    }
+                    if (REVALIDATED.contains(method.name() + " " + path)) {
+                        operation.getResponses().addApiResponse("304", NOT_MODIFIED);
                     }
                 }));
     }

@@ -15,8 +15,9 @@ import org.springframework.stereotype.Component;
 /**
  * Replaces {@code decision.original_text} with a salted hash once the decision is older than the
  * retention period (docs/design/13-privacy-security.md). Verdicts, signals and
- * {@code normalised_text} are kept for metrics, as the owner decided (inbox, 2026-09-25). Exemplars
- * are not touched: their rule is an open inbox question (T-030).
+ * {@code normalised_text} are kept for metrics, as the owner decided (inbox, 2026-09-25). An
+ * appeal's reason, which a user wrote, is cleared once the appeal is older than the same period.
+ * Exemplars are not touched: their rule is an open inbox question (T-030).
  *
  * <p>Off unless {@code screenwise.retention.enabled}; see {@link RetentionProperties}. Each run
  * hashes in batches until none are left. Metrics: {@code screenwise.retention.hashed} and
@@ -56,6 +57,7 @@ class RetentionJob {
         }
         Instant cutoff = clock.instant().minus(period);
         int total = 0;
+        int cleared = 0;
         try {
             int batch;
             do {
@@ -63,6 +65,7 @@ class RetentionJob {
                 total += batch;
                 hashed.increment(batch);
             } while (batch == batchSize);
+            cleared = store.clearAppealReasons(cutoff);
         } catch (RuntimeException e) {
             failures.increment();
             log.warn(
@@ -73,6 +76,9 @@ class RetentionJob {
         }
         if (total > 0) {
             log.info("Retention hashed the original text of {} decisions created before {}", total, cutoff);
+        }
+        if (cleared > 0) {
+            log.info("Retention cleared the reasons of {} appeals queued before {}", cleared, cutoff);
         }
     }
 }

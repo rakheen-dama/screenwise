@@ -17,6 +17,7 @@ import za.co.screenwise.app.decision.DecisionResponse;
 import za.co.screenwise.app.decision.DecisionWriter;
 import za.co.screenwise.app.decision.StoredDecision;
 import za.co.screenwise.app.platform.ApiProblem;
+import za.co.screenwise.app.platform.PrintableText;
 import za.co.screenwise.app.platform.Redacted;
 import za.co.screenwise.app.security.ClientId;
 import za.co.screenwise.core.EngineSnapshot;
@@ -126,7 +127,7 @@ public class ScreeningService {
             }
             // Stored with the decision: a character the database refuses would leave an answered
             // decision without a record (ADR 0011).
-            requirePrintable(clientRef, "clientRef");
+            PrintableText.require(clientRef, "clientRef");
         }
         return new ScreeningRequest(text, textType, localeHint, profile);
     }
@@ -148,7 +149,7 @@ public class ScreeningService {
             throw ApiProblem.badRequest("text is required.");
         }
         String text = value.reveal();
-        if (text.codePoints().allMatch(ScreeningService::isSpace)) {
+        if (text.codePoints().allMatch(PrintableText::isSpace)) {
             throw ApiProblem.badRequest("text must not be blank.");
         }
         int max = switch (textType) {
@@ -157,27 +158,8 @@ public class ScreeningService {
         if (text.codePointCount(0, text.length()) > max) {
             throw ApiProblem.badRequest("text must be at most " + max + " code points for " + textType + ".");
         }
-        requirePrintable(text, "text");
+        PrintableText.require(text, "text");
         return text;
-    }
-
-    /** Refuses control characters, which mean nothing in a name or a reference, and lone surrogates. */
-    private static void requirePrintable(String value, String field) {
-        for (int i = 0; i < value.length(); ) {
-            int codePoint = value.codePointAt(i);
-            if (Character.getType(codePoint) == Character.CONTROL) {
-                throw ApiProblem.badRequest(field + " must not contain control characters.");
-            }
-            if (Character.getType(codePoint) == Character.SURROGATE) {
-                throw ApiProblem.badRequest(field + " must not contain unpaired surrogates.");
-            }
-            i += Character.charCount(codePoint);
-        }
-    }
-
-    /** Whitespace, including the no-break spaces {@link String#isBlank()} does not count. */
-    private static boolean isSpace(int codePoint) {
-        return Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint);
     }
 
     private static Optional<Locale> localeHint(@Nullable String value) {

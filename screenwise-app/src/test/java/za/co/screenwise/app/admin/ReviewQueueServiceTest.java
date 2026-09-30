@@ -15,7 +15,8 @@ class ReviewQueueServiceTest {
 
     @Test
     void openReturnsTheStoresRowsAtOnePage() {
-        QueueRow row = new QueueRow(UUID.randomUUID(), UUID.randomUUID(), "client-a", "R", Instant.EPOCH, null, false);
+        QueueRow row =
+                new QueueRow(UUID.randomUUID(), UUID.randomUUID(), "client-a", "R", Instant.EPOCH, null, null, false);
         store.rows.add(row);
 
         assertThat(service.open()).containsExactly(row);
