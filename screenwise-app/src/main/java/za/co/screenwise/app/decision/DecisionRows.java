@@ -103,7 +103,19 @@ final class DecisionRows {
                 reasonCodes,
                 new Versions(row.lexiconVersion(), row.modelVersion(), row.policyVersion()),
                 signals.stream().map(signal -> signal(signal, where)).toList(),
+                row.createdAt().toInstant(),
                 row.textHashed());
+    }
+
+    /**
+     * A deep or human review's stored verdict. Both tables hold names of {@link DecisionVerdict}
+     * constants (their check constraints); an unknown one fails naming the decision, never the value.
+     */
+    static StageVerdict stage(UUID decisionId, String table, StageRow row) {
+        return new StageVerdict(
+                constant(DecisionVerdict.class, row.verdict(), "decision " + decisionId, table + ".verdict"),
+                row.rationale(),
+                row.createdAt().toInstant());
     }
 
     private static Signal signal(SignalRow row, String where) {
@@ -162,7 +174,11 @@ final class DecisionRows {
             long lexiconVersion,
             String modelVersion,
             long policyVersion,
+            OffsetDateTime createdAt,
             boolean textHashed) {}
+
+    /** One {@code deep_review} or {@code human_review} row; only deep review has a rationale. */
+    record StageRow(String verdict, @Nullable String rationale, OffsetDateTime createdAt) {}
 
     /**
      * One {@code decision_signal} row as {@link JdbcDecisionRepository} selects it; the evidence

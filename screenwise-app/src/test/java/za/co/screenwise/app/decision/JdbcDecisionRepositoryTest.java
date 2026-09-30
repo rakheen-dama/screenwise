@@ -9,6 +9,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -34,6 +36,7 @@ class JdbcDecisionRepositoryTest {
     private final JdbcClient.StatementSpec statement = mock(JdbcClient.StatementSpec.class);
     private final JdbcClient.MappedQuerySpec<DecisionRows.DecisionRow> decisionQuery = mockQuery();
     private final JdbcClient.MappedQuerySpec<DecisionRows.SignalRow> signalQuery = mockQuery();
+    private final JdbcClient.MappedQuerySpec<DecisionRows.StageRow> stageQuery = mockQuery();
     private final NamedParameterJdbcTemplate batch = mock(NamedParameterJdbcTemplate.class);
     private final JdbcDecisionRepository repository =
             new JdbcDecisionRepository(jdbc, batch, new TransactionTemplate(mock(PlatformTransactionManager.class)));
@@ -49,6 +52,7 @@ class JdbcDecisionRepositoryTest {
         when(jdbc.sql(anyString())).thenReturn(statement);
         when(statement.param(anyString(), any())).thenReturn(statement);
         when(statement.query(DecisionRows.DecisionRow.class)).thenReturn(decisionQuery);
+        when(statement.query(DecisionRows.StageRow.class)).thenReturn(stageQuery);
         when(statement.query(ArgumentMatchers.<RowMapper<DecisionRows.SignalRow>>any()))
                 .thenReturn(signalQuery);
         when(statement.query()).thenReturn(mock(JdbcClient.ResultQuerySpec.class));
@@ -106,7 +110,17 @@ class JdbcDecisionRepositoryTest {
     void findFiltersTheDecisionAndItsSignalsByClient() {
         when(decisionQuery.optional())
                 .thenReturn(Optional.of(new DecisionRows.DecisionRow(
-                        id, "client-a", "qwxv", "REVIEW", 0.0, "UNCERTAIN", 3, "none", 1, false)));
+                        id,
+                        "client-a",
+                        "qwxv",
+                        "REVIEW",
+                        0.0,
+                        "UNCERTAIN",
+                        3,
+                        "none",
+                        1,
+                        OffsetDateTime.ofInstant(Decisions.AT, ZoneOffset.UTC),
+                        false)));
         when(signalQuery.list()).thenReturn(List.of());
 
         Optional<StoredDecision> found = repository.find(id, "client-a");
@@ -115,6 +129,25 @@ class JdbcDecisionRepositoryTest {
         verify(jdbc).sql(contains("from decision\n"));
         verify(jdbc).sql(contains("original_text_hashed_at is not null as text_hashed"));
         verify(jdbc).sql(contains("from decision_signal"));
+        verify(statement, Mockito.times(2)).param("clientId", "client-a");
+        verify(statement, Mockito.times(2)).param("id", id);
+    }
+
+    @Test
+    void laterStagesReadsDeepAndHumanReviewForTheClientOnlyTakingTheLatestHumanVerdict() {
+        OffsetDateTime at = OffsetDateTime.ofInstant(Decisions.AT, ZoneOffset.UTC);
+        when(stageQuery.optional())
+                .thenReturn(Optional.of(new DecisionRows.StageRow("ESCALATED", "Sent on.", at)))
+                .thenReturn(Optional.of(new DecisionRows.StageRow("ALLOW", null, at.plusHours(1))));
+
+        LaterStages later = repository.laterStages(id, "client-a");
+
+        assertThat(later.deepReview()).contains(new StageVerdict(DecisionVerdict.ESCALATED, "Sent on.", Decisions.AT));
+        assertThat(later.humanReview())
+                .contains(new StageVerdict(DecisionVerdict.ALLOW, null, Decisions.AT.plusSeconds(3600)));
+        verify(jdbc).sql(contains("from deep_review"));
+        verify(jdbc).sql(contains("from human_review"));
+        verify(jdbc).sql(contains("order by created_at desc, id desc\nlimit 1"));
         verify(statement, Mockito.times(2)).param("clientId", "client-a");
         verify(statement, Mockito.times(2)).param("id", id);
     }

@@ -35,14 +35,21 @@ public class DecisionLookup {
         this.writeWait = writeWait;
     }
 
-    /** The decision with this id if it belongs to {@code client}, pending or stored. */
-    public Optional<StoredDecision> find(UUID id, ClientId client) {
+    /**
+     * The current state of the decision with this id if it belongs to {@code client}, pending or
+     * stored: its verdict after any deep or human review (docs/design/03-api.md).
+     */
+    Optional<DecisionResponse> current(UUID id, ClientId client) {
         Optional<DecisionRecord> pending = writer.pending(id);
         if (pending.isPresent()) {
+            // Deep review and appeals wait for the row (findStored), so a pending decision has no
+            // later stage, and it is answered without the database.
             return pending.filter(record -> record.clientId().equals(client.value()))
-                    .map(StoredDecision::of);
+                    .map(record -> DecisionResponse.current(StoredDecision.of(record), LaterStages.NONE));
         }
-        return repository.find(id, client.value());
+        return repository
+                .find(id, client.value())
+                .map(decision -> DecisionResponse.current(decision, repository.laterStages(id, client.value())));
     }
 
     /**

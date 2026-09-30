@@ -8,6 +8,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.ZoneOffset;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -30,22 +31,30 @@ class DecisionLookupTest {
     private final DecisionLookup lookup = new DecisionLookup(writer, repository);
 
     @Test
-    void findsADecisionTheWriterStillHolds() {
+    void aDecisionTheWriterStillHoldsIsAnsweredFromTheFirstCallWithoutTheDatabase() {
         DecisionRecord decision = Decisions.blocked(A.value());
         writer.submit(decision);
 
-        assertThat(lookup.find(decision.id(), A)).contains(StoredDecision.of(decision));
+        assertThat(lookup.current(decision.id(), A))
+                .contains(DecisionResponse.current(StoredDecision.of(decision), LaterStages.NONE));
         assertThat(repository.findClientIds).isEmpty();
+        assertThat(repository.laterStagesClientIds).isEmpty();
     }
 
     @Test
-    void findsAStoredDecisionPassingTheClientIdToTheRepository() {
-        DecisionRecord decision = Decisions.blocked(A.value());
+    void aStoredDecisionIsReadWithItsLaterStagesPassingTheClientIdToEveryQuery() {
+        DecisionRecord decision = Decisions.review(A.value());
         writer.submit(decision);
         writer.drainOnce();
+        StageVerdict human = new StageVerdict(DecisionVerdict.BLOCK, null, Decisions.AT.plusSeconds(60));
+        repository.laterStages.put(decision.id(), new LaterStages(Optional.empty(), Optional.of(human)));
 
-        assertThat(lookup.find(decision.id(), A)).contains(StoredDecision.of(decision));
+        assertThat(lookup.current(decision.id(), A)).hasValueSatisfying(current -> {
+            assertThat(current.verdict()).isEqualTo(DecisionVerdict.BLOCK);
+            assertThat(current.outcome()).isEqualTo(new DecisionOutcome(DecisionStage.HUMAN_REVIEW, human.decidedAt()));
+        });
         assertThat(repository.findClientIds).containsExactly(A.value());
+        assertThat(repository.laterStagesClientIds).containsExactly(A.value());
     }
 
     @Test
@@ -56,14 +65,15 @@ class DecisionLookupTest {
         writer.drainOnce();
         writer.submit(pending);
 
-        assertThat(lookup.find(pending.id(), B)).isEmpty();
-        assertThat(lookup.find(stored.id(), B)).isEmpty();
+        assertThat(lookup.current(pending.id(), B)).isEmpty();
+        assertThat(lookup.current(stored.id(), B)).isEmpty();
         assertThat(repository.findClientIds).containsExactly(B.value());
+        assertThat(repository.laterStagesClientIds).isEmpty();
     }
 
     @Test
     void anUnknownIdIsNotFound() {
-        assertThat(lookup.find(UUID.randomUUID(), A)).isEmpty();
+        assertThat(lookup.current(UUID.randomUUID(), A)).isEmpty();
     }
 
     @Test

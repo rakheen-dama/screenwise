@@ -16,4 +16,7 @@ interface DecisionRepository {
 
     /** The stored decision with this id, if it belongs to {@code clientId}. */
     Optional<StoredDecision> find(UUID id, String clientId);
+
+    /** The deep review and the latest human review of decision {@code id}, both of {@code clientId}. */
+    LaterStages laterStages(UUID id, String clientId);
 }

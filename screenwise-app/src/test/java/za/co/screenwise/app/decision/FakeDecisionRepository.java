@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -23,6 +24,10 @@ final class FakeDecisionRepository implements DecisionRepository {
     final List<LocalDate> partitionDays = new ArrayList<>();
     final List<String> findClientIds = Collections.synchronizedList(new ArrayList<>());
     final Set<UUID> hashedTexts = ConcurrentHashMap.newKeySet();
+    /** Deep and human reviews by decision, as their tables would hold them for the decision's client. */
+    final Map<UUID, LaterStages> laterStages = new ConcurrentHashMap<>();
+
+    final List<String> laterStagesClientIds = Collections.synchronizedList(new ArrayList<>());
     volatile boolean failNext;
     volatile boolean failPartitions;
     /** Inserts fail as if the database were unreachable, this many times. */
@@ -75,6 +80,14 @@ final class FakeDecisionRepository implements DecisionRepository {
                     StoredDecision stored = StoredDecision.of(record);
                     return hashedTexts.contains(record.id()) ? stored.withTextHashed() : stored;
                 });
+    }
+
+    @Override
+    public LaterStages laterStages(UUID id, String clientId) {
+        laterStagesClientIds.add(clientId);
+        boolean owned = written().stream()
+                .anyMatch(record -> record.id().equals(id) && record.clientId().equals(clientId));
+        return owned ? laterStages.getOrDefault(id, LaterStages.NONE) : LaterStages.NONE;
     }
 
     List<DecisionRecord> written() {

@@ -26,6 +26,27 @@ import za.co.screenwise.core.taxonomy.TargetGroup;
 
 class DecisionRowsTest {
 
+    private static final OffsetDateTime CREATED = OffsetDateTime.ofInstant(Decisions.AT, ZoneOffset.UTC);
+
+    @Test
+    void aStageRowReadsBackAsTheVerdictItsTableHolds() {
+        UUID id = UUID.randomUUID();
+        var row = new DecisionRows.StageRow("ESCALATED", "Sent on.", CREATED);
+
+        assertThat(DecisionRows.stage(id, "deep_review", row))
+                .isEqualTo(new StageVerdict(DecisionVerdict.ESCALATED, "Sent on.", Decisions.AT));
+    }
+
+    @Test
+    void anUnknownStageVerdictFailsNamingTheDecisionAndTableNotTheValue() {
+        UUID id = UUID.randomUUID();
+        var row = new DecisionRows.StageRow("ZZBADWORD", null, CREATED);
+
+        assertThatIllegalStateException()
+                .isThrownBy(() -> DecisionRows.stage(id, "human_review", row))
+                .withMessage("decision " + id + ": human_review.verdict is not a known DecisionVerdict");
+    }
+
     @Test
     void theDecisionRowCarriesTheClientIdTheRecordWasMadeFor() {
         DecisionRecord decision = Decisions.blocked("client-b");
@@ -206,7 +227,7 @@ class DecisionRowsTest {
     }
 
     private static DecisionRows.DecisionRow row(UUID id) {
-        return new DecisionRows.DecisionRow(id, "client-a", "x", "BLOCK", 1.0, "", 3, "none", 1, false);
+        return new DecisionRows.DecisionRow(id, "client-a", "x", "BLOCK", 1.0, "", 3, "none", 1, CREATED, false);
     }
 
     @Test
@@ -229,6 +250,7 @@ class DecisionRowsTest {
                 3,
                 "none",
                 1,
+                CREATED,
                 false);
         var signal = new DecisionRows.SignalRow("LEXICON", "PROFANITY", null, "HIGH", 1.0, "LEX-zz-0001", 0, 9, null);
 
@@ -247,6 +269,7 @@ class DecisionRowsTest {
                 3,
                 "none",
                 1,
+                CREATED,
                 false);
         var signal =
                 new DecisionRows.SignalRow("LEXICON", "HATE_SPEECH", "RACE", "SEVERE", 1.0, "LEX-zz-0002", 0, 1, null);
@@ -260,15 +283,25 @@ class DecisionRowsTest {
     @Test
     void aRowWhoseTextWasHashedSaysSo() {
         var row = new DecisionRows.DecisionRow(
-                UUID.randomUUID(), "client-a", "hmac-sha256:00", "REVIEW", 0.0, "UNCERTAIN", 3, "none", 1, true);
+                UUID.randomUUID(),
+                "client-a",
+                "hmac-sha256:00",
+                "REVIEW",
+                0.0,
+                "UNCERTAIN",
+                3,
+                "none",
+                1,
+                CREATED,
+                true);
 
         assertThat(DecisionRows.stored(row, List.of()).textHashed()).isTrue();
     }
 
     @Test
     void anAllowWithoutReasonCodesReadsAsAnEmptyList() {
-        var row =
-                new DecisionRows.DecisionRow(UUID.randomUUID(), "client-a", "x", "ALLOW", 0.9, "", 3, "none", 1, false);
+        var row = new DecisionRows.DecisionRow(
+                UUID.randomUUID(), "client-a", "x", "ALLOW", 0.9, "", 3, "none", 1, CREATED, false);
 
         assertThat(DecisionRows.stored(row, List.of()).reasonCodes()).isEmpty();
     }
@@ -276,9 +309,9 @@ class DecisionRowsTest {
     @Test
     void anUnknownStoredConstantFailsNamingTheDecisionAndColumnNotTheValue() {
         UUID id = UUID.randomUUID();
-        var row = new DecisionRows.DecisionRow(id, "client-a", "x", "ZZBADWORD", 1.0, "", 3, "none", 1, false);
+        var row = new DecisionRows.DecisionRow(id, "client-a", "x", "ZZBADWORD", 1.0, "", 3, "none", 1, CREATED, false);
         var signal = new DecisionRows.SignalRow("LEXICON", "ZZSLUR", null, "HIGH", 1.0, "LEX-zz-0001", 0, 1, null);
-        var goodRow = new DecisionRows.DecisionRow(id, "client-a", "x", "ALLOW", 1.0, "", 3, "none", 1, false);
+        var goodRow = new DecisionRows.DecisionRow(id, "client-a", "x", "ALLOW", 1.0, "", 3, "none", 1, CREATED, false);
 
         assertThatIllegalStateException()
                 .isThrownBy(() -> DecisionRows.stored(row, List.of()))
