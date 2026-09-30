@@ -1,8 +1,9 @@
 package za.co.screenwise.core.vocabimport;
 
 import java.io.IOException;
-import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import za.co.screenwise.core.data.VocabularyKind;
 
 /**
@@ -46,7 +47,8 @@ final class OsmSource implements VocabularySource {
     @Override
     public Derived derive(Inputs inputs) throws IOException {
         Pin pin = inputs.pin(PIN);
-        List<String> tokens = new ArrayList<>();
+        // A set: the same street and place names recur hundreds of thousands of times.
+        Set<String> tokens = new HashSet<>();
         for (String layer : LAYERS) {
             String member = "gis_osm_" + layer + "_free_1.dbf";
             Archives.zipMember(
@@ -63,7 +65,7 @@ final class OsmSource implements VocabularySource {
                 "ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/; © OpenStreetMap contributors,"
                         + " https://www.openstreetmap.org/copyright",
                 VocabularySource.provenance("import-osm.sh", pin),
-                tokens)));
+                List.copyOf(tokens))));
     }
 
     private static String fileName(Pin pin) {

@@ -21,7 +21,12 @@ final class VocabularyImport {
     static List<String> run(
             VocabularySource source, VocabularySource.Inputs inputs, LexiconCollisions lexicon, Path directory)
             throws IOException {
-        VocabularySource.Derived derived = source.derive(inputs);
+        VocabularySource.Derived derived;
+        try {
+            derived = source.derive(inputs);
+        } catch (IOException e) {
+            throw new IOException(source.id() + ": " + e.getMessage(), e);
+        }
         List<String> log = new ArrayList<>();
         Files.createDirectories(directory);
         for (VocabularyFile file : derived.vocabularies()) {

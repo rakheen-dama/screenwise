@@ -34,27 +34,34 @@ final class LexiconCollisions {
      *
      * @param source the file as validation names it, {@code benign-vocab/<name>}
      */
-    record Screened(String source, VocabularyFile kept, List<Collision> leftOut) {
+    record Screened(String source, VocabularyFile kept, int tokensLeftOut, List<Collision> leftOut) {
 
         Screened {
             leftOut = List.copyOf(leftOut);
         }
 
-        /** One line for the import log: entry ids and rules with their counts, never a token. */
+        /**
+         * One line for the import log: how many tokens were left out, the findings by rule, and the
+         * entry ids, never a token.
+         */
         String report() {
             if (leftOut.isEmpty()) {
                 return source + ": no lexicon spellings left out";
             }
-            Map<String, Long> counts = leftOut.stream()
-                    .collect(Collectors.groupingBy(
-                            collision -> "[" + collision.entryId() + "] " + collision.rule(),
-                            TreeMap::new,
-                            Collectors.counting()));
-            return source + ": left out " + leftOut.size() + " token(s) that are lexicon spellings: "
-                    + counts.entrySet().stream()
-                            .map(entry ->
-                                    entry.getValue() == 1 ? entry.getKey() : entry.getKey() + " x" + entry.getValue())
-                            .collect(Collectors.joining("; "));
+            Map<String, Long> byRule = leftOut.stream()
+                    .collect(Collectors.groupingBy(Collision::rule, TreeMap::new, Collectors.counting()));
+            Map<String, Long> byEntry = leftOut.stream()
+                    .collect(Collectors.groupingBy(Collision::entryId, TreeMap::new, Collectors.counting()));
+            return source + ": left out " + tokensLeftOut + " token(s) that are lexicon spellings ("
+                    + byRule.entrySet().stream()
+                            .map(entry -> entry.getValue() + " x " + entry.getKey())
+                            .collect(Collectors.joining("; "))
+                    + "); entries "
+                    + byEntry.entrySet().stream()
+                            .map(entry -> entry.getValue() == 1
+                                    ? entry.getKey()
+                                    : entry.getKey() + " (" + entry.getValue() + ")")
+                            .collect(Collectors.joining(", "));
         }
     }
 
@@ -122,6 +129,6 @@ final class LexiconCollisions {
                 kept.add(tokens.get(i));
             }
         }
-        return new Screened(source, file.withTokens(kept), leftOut);
+        return new Screened(source, file.withTokens(kept), lines.size(), leftOut);
     }
 }

@@ -2,8 +2,9 @@ package za.co.screenwise.core.vocabimport;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import za.co.screenwise.core.data.VocabularyKind;
 
 /**
@@ -34,7 +35,8 @@ final class GeoNamesSource implements VocabularySource {
     @Override
     public Derived derive(Inputs inputs) throws IOException {
         Pin pin = inputs.pin(PIN);
-        List<String> tokens = new ArrayList<>();
+        // A set: the same street and place names recur hundreds of thousands of times.
+        Set<String> tokens = new HashSet<>();
         Archives.zipMember(inputs.file(PIN), "ZA.txt"::equals, member -> {
             Lines.forEach(member, StandardCharsets.UTF_8, line -> {
                 String[] columns = line.split("\t", -1);
@@ -52,6 +54,6 @@ final class GeoNamesSource implements VocabularySource {
                         + "), name and ASCII name of every feature",
                 "CC BY 4.0, https://creativecommons.org/licenses/by/4.0/; credit GeoNames, https://www.geonames.org",
                 VocabularySource.provenance("import-geonames.sh", pin),
-                tokens)));
+                List.copyOf(tokens))));
     }
 }

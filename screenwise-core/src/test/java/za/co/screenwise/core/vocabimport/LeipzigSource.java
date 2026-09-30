@@ -20,6 +20,10 @@ final class LeipzigSource implements VocabularySource {
         String file() {
             return "words-" + language + "-leipzig.txt";
         }
+
+        String sentences() {
+            return name + "-sentences.txt";
+        }
     }
 
     /**
@@ -62,7 +66,8 @@ final class LeipzigSource implements VocabularySource {
             FrequencyList counted = new FrequencyList();
             Archives.tarGzMember(
                     inputs.file(corpus.pin()),
-                    member -> member.endsWith("/" + corpus.name() + "-sentences.txt"),
+                    // Newer archives put the files in a folder named after the corpus, older ones do not.
+                    member -> member.equals(corpus.sentences()) || member.endsWith("/" + corpus.sentences()),
                     member -> Lines.forEach(member, StandardCharsets.UTF_8, line -> {
                         int tab = line.indexOf('\t');
                         counted.add(tab < 0 ? line : line.substring(tab + 1));

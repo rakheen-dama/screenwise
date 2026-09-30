@@ -35,8 +35,8 @@ class VocabularyImportTest {
         assertThat(log)
                 .containsExactly(
                         "wrote places-za-geonames.txt: 9 tokens",
-                        "  benign-vocab/places-za-geonames.txt: left out 1 token(s) that are lexicon spellings:"
-                                + " [LEX-zz-0001] token is also the term of this lexicon entry");
+                        "  benign-vocab/places-za-geonames.txt: left out 1 token(s) that are lexicon spellings"
+                                + " (1 x token is also the term of this lexicon entry); entries LEX-zz-0001");
         assertThat(String.join("\n", log)).doesNotContainIgnoringCase("zzbadword");
         assertThat(Files.readString(out.resolve(GeoNamesSource.FILE), StandardCharsets.UTF_8))
                 .doesNotContainIgnoringCase("zzbadword")

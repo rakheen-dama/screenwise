@@ -30,7 +30,9 @@ final class Archives {
      * @throws IOException if none or more than one member matches
      */
     static void zipMember(Path zip, Predicate<String> wanted, MemberReader reader) throws IOException {
-        try (ZipFile file = new ZipFile(zip.toFile())) {
+        // Names without the UTF-8 flag are in the zip's legacy code page; some corpora have such names, and
+        // the members we want are ASCII, so reading them as ISO 8859-1 never fails and never misreads one.
+        try (ZipFile file = new ZipFile(zip.toFile(), StandardCharsets.ISO_8859_1)) {
             ZipEntry found = null;
             for (ZipEntry entry : file.stream().toList()) {
                 if (!entry.isDirectory() && wanted.test(entry.getName())) {

@@ -55,7 +55,14 @@ class LexiconCollisionsTest {
         assertThat(screened.leftOut())
                 .extracting(LexiconCollisions.Collision::entryId)
                 .containsExactlyInAnyOrder("LEX-zz-0001", "LEX-all-0001", "LEX-zz-0005");
-        assertThat(screened.report()).doesNotContain("zzbadwerd", "zzeverywhere", "zzmark");
+        assertThat(screened.tokensLeftOut()).isEqualTo(3);
+        assertThat(screened.report())
+                .isEqualTo("benign-vocab/words-zz-sample.txt: left out 3 token(s) that are lexicon spellings"
+                        + " (1 x token is also a variant of this lexicon entry;"
+                        + " 1 x token is also the term of this lexicon entry once marks are dropped;"
+                        + " 1 x token is also the term of this universal lexicon entry; expected, the term is blocked"
+                        + " in every language); entries LEX-all-0001, LEX-zz-0001, LEX-zz-0005")
+                .doesNotContain("zzbadwerd", "zzeverywhere", "zzmark");
     }
 
     @Test

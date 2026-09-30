@@ -13,6 +13,8 @@ import java.util.Arrays;
 import java.util.Map;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -80,6 +82,23 @@ class ArchivesTest {
 
         assertThatThrownBy(() -> Archives.tarGzMember(cut, "missing.txt"::equals, in -> {}))
                 .isInstanceOf(EOFException.class);
+    }
+
+    @Test
+    void readsAZipWhoseOtherMemberNamesAreNotUtf8() throws IOException {
+        Path zip = work.resolve("legacy.zip");
+        try (var out = new ZipOutputStream(Files.newOutputStream(zip), StandardCharsets.ISO_8859_1)) {
+            out.putNextEntry(new ZipEntry("1.Source/caf\u00e9 notes.txt"));
+            out.write(bytes("x"));
+            out.putNextEntry(new ZipEntry("2.Corpora/CORP.NCHLT.zz.CLEAN.2.0.txt"));
+            out.write(bytes("Umphakathi"));
+        }
+        String[] read = new String[1];
+
+        Archives.zipMember(
+                zip, NchltSource::isCleanCorpus, in -> read[0] = new String(in.readAllBytes(), StandardCharsets.UTF_8));
+
+        assertThat(read[0]).isEqualTo("Umphakathi");
     }
 
     @Test

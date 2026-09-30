@@ -39,6 +39,18 @@ class LeipzigSourceTest {
     }
 
     @Test
+    void findsTheSentencesOfAnOlderArchiveWithoutACorpusFolder(@TempDir Path work) throws IOException {
+        Path flat = Samples.tarGz(
+                work.resolve("flat.tar.gz"),
+                Map.of("zz_mixed_2020_10K-sentences.txt", Samples.resource("leipzig/zz_mixed_2020_10K-sentences.txt")));
+
+        VocabularySource.Derived derived =
+                new LeipzigSource(List.of(SAMPLE)).derive(Samples.inputs("leipzig-zz", flat));
+
+        assertThat(derived.vocabularies().getFirst().tokens()).contains("stokvel", "umphakathi");
+    }
+
+    @Test
     void failsWhenTheArchiveHasNoSentencesFile(@TempDir Path work) throws IOException {
         LeipzigSource.Corpus other = new LeipzigSource.Corpus("leipzig-zz", "zu", "zz_web_2021_10K", SAMPLE.cutoff());
 

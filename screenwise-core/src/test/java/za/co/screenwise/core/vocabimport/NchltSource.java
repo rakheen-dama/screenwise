@@ -91,7 +91,7 @@ final class NchltSource implements VocabularySource {
                     VocabularyKind.WORD,
                     List.of(corpus.language()),
                     "SADiLaR NCHLT " + corpus.name() + " Text Corpora (https://hdl.handle.net/20.500.12185/"
-                            + corpus.handle() + "), CLEAN corpus 2.0, government text; words counted by us",
+                            + corpus.handle() + "), CLEAN corpus, government text; words counted by us",
                     "CC BY 2.5 ZA, https://creativecommons.org/licenses/by/2.5/za/; credit the South African"
                             + " Department of Arts and Culture and CTexT, North-West University (http://www.nwu.ac.za/ctext)",
                     notes,
@@ -100,8 +100,12 @@ final class NchltSource implements VocabularySource {
         return new Derived(files);
     }
 
-    /** {@code <lang>/2.Corpora/CORP.NCHLT.<lang>.CLEAN.2.0.txt}, whatever the language folder is called. */
+    /**
+     * The CLEAN corpus: {@code <lang>/2.Corpora/CORP.NCHLT.<lang>.CLEAN.2.0.txt}, or for English
+     * {@code en/1.Corpus/CORP.NCHLT.eng.CLEAN.1.0.0.txt}.
+     */
     static boolean isCleanCorpus(String member) {
-        return member.contains("2.Corpora/") && member.contains(".CLEAN.") && member.endsWith(".txt");
+        String name = member.substring(member.lastIndexOf('/') + 1);
+        return name.startsWith("CORP.NCHLT.") && name.contains(".CLEAN.") && name.endsWith(".txt");
     }
 }
