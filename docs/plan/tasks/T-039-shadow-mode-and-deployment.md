@@ -45,4 +45,33 @@ Something a first client can call in shadow mode, deployed the same way every ti
 
 ## Plan
 
+This session is headless: `.github/` cannot be written and Docker does not run locally. CI evidence therefore comes from the existing `e2e` job, which runs `scripts/e2e.sh` (the same route T-038 took).
+
+1. **Production-like profile `prod`** (`application-prod.yml`): `server.forward-headers-strategy: native`, so Tomcat's RemoteIpValve trusts `X-Forwarded-Proto` from private-range proxies. `server.servlet.session.cookie.secure: true`. HSTS is Spring Security's default header, and it is written only on secure requests, so it appears only where a trusted proxy says https. A unit test reads the profile (`ApplicationConfigurationTest`).
+2. **Health details for operators:** `management.endpoint.health.show-details: when-authorized` for `SCOPE_screenwise.ops`. Smoke then reads readiness details with an ops token on any stack, not only under `e2e`'s `always`.
+3. **Image:** `JAVA_TOOL_OPTIONS` defaults to `-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError` in the Dockerfile, and operators can override it. Resource limits are set in the staging stack and in the runbook.
+4. **SBOM at build:** declare Boot's managed `cyclonedx-maven-plugin` in `screenwise-app`. The SBOM lands in the jar at `META-INF/sbom/application.cdx.json`.
+5. **Image scan in CI:** after a full `e2e.sh` run, Grype (container pinned by digest) scans the built image, the nested jars included. It fails on a critical advisory that has a fix. To show the gate working, one commit adds a known-critical jar and CI fails on it; the next commit reverts it.
+6. **`docker-compose.staging.yml` (`prof-staging`):**
+   - Ports: Postgres 5434, Keycloak 8182, app 8082 (internal access), and an nginx proxy on 8092 that routes `/v1/` and `/v3/api-docs` only and sets `X-Forwarded-Proto: https`, standing in for the TLS terminator.
+   - Profile `prod` only, no seed. Credentials come from `STAGING_*` environment variables, and no console users are configured.
+   - Data arrives by the real import command as a one-off container, as in the deploy runbook.
+   - `scripts/lib/prof-staging.sh` starts and stops the stack. A full `e2e.sh` run ends by running `@smoke` and `@staging` against it.
+7. **`e2e/tests/api/staging.spec.ts` (`@staging`)** checks four things and is skipped unless `E2E_PROXY_URL` is set:
+   - HSTS through the proxy on `/v1`;
+   - `/admin` and `/actuator` answer 404 through the proxy;
+   - the session cookie is `Secure`;
+   - HSTS on a direct request with `X-Forwarded-Proto: https`.
+8. **`ConfigurationReferenceTest`** finds every `@ConfigurationProperties` record by ArchUnit import and walks its components into property names (map keys as `<name>`, list indices as `[n]`). It adds the `${...}` placeholders of `@Scheduled` and `@ConditionalOnProperty`, then asserts that each name is in `docs/runbook/configuration.md`. It also asserts that every `screenwise.*` row in that table is bound, so the doc cannot go stale.
+9. **`SpanExportTest`:** no OpenTelemetry or Zipkin exporter classes are on the classpath, and no OTLP endpoint is configured. Without a known collector, export stays off and the scrubber is not built (scope bullet 8).
+10. **Docs:**
+    - new: `docs/runbook/deploy.md` (start-up, import, reload, lexicon and policy rollback, readiness failure, probes, limits, proxy, console decision), `docs/runbook/configuration.md` and `docs/api/shadow-mode.md`;
+    - updated: `operations.md`, ADR 0007 (stack list), design section 15 (deployment), the `e2e/README.md` and the pom comments on the missing advisory scan.
+    - The hosting target stays hosting-agnostic: an OCI image plus environment configuration. The provider is recorded as the owner's call at this task's gate, not as an inbox item (owner, 2026-09-27).
+
+Risks:
+- The Grype vulnerability database is downloaded on each CI run.
+- The current image may already carry a fixable critical, which would then have to be fixed here.
+- Compose `--wait` cannot cover the import step, so the staging start is sequenced in the script.
+
 ## Follow-ups
