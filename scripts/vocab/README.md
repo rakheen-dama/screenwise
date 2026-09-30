@@ -1,9 +1,9 @@
 # Benign-vocabulary importers (T-044)
 
-One importer per source that `data/benign-vocab/SOURCES.md` marks **Use**. Each downloads a pinned file, derives tokens, leaves out every token that is a lexicon spelling, and writes `data/benign-vocab/<kind>-<source>.txt` with the header `data/benign-vocab/README.md` asks for. The Leipzig lists go to `data/candidates/leipzig/` instead, which the engine never loads (the owner's choice, 2026-10-01, below). Import nothing that `SOURCES.md` does not approve.
+One importer per source that `data/benign-vocab/SOURCES.md` marks **Use**. Each downloads a pinned file, derives tokens, leaves out every token that is a lexicon spelling, and writes `data/benign-vocab/<kind>-<source>.txt` with the header `data/benign-vocab/README.md` asks for. Import nothing that `SOURCES.md` does not approve.
 
 ```bash
-scripts/vocab/import-geonames.sh          # or import-osm, import-wikidata, import-nchlt, import-leipzig, import-hunspell
+scripts/vocab/import-geonames.sh          # or import-osm, import-wikidata, import-nchlt, import-hunspell
 scripts/vocab/run.sh all                  # every source
 scripts/vocab/import-nchlt.sh --refresh   # download what the source serves today and re-pin it first
 scripts/vocab/coverage.sh                 # golden-set coverage, before and after an import (aggregates only)
@@ -30,10 +30,8 @@ The importers need the network and are never part of `verify.sh`. Their tests ar
 | `import-osm.sh` | `places-za-osm.txt` | Geofabrik `south-africa-260101-free.shp.zip` (Geofabrik keeps each 1 January extract) | `name` of every feature in the places, POI, places-of-worship, road, transport, water, waterway, natural and land-use layers; not buildings, railways or traffic |
 | `import-wikidata.sh` | `names-first-za-wikidata.txt`, `names-surnames-za-wikidata.txt` | the JSON answer to `wikidata-names.rq` | given and family names borne by people with South African citizenship, as each name item writes itself (P1705) |
 | `import-nchlt.sh` | `words-<lang>-nchlt.txt`, eleven languages | SADiLaR NCHLT text corpora (2014 releases; the SHA-256 pins match SADiLaR's own MD5s) | tokens of the CLEAN corpus, counted by us |
-| `import-leipzig.sh` | `../candidates/leipzig/words-{af,en,zu,xh,nso}-leipzig.txt` (candidates, not loaded) | Leipzig downloadable corpora `afr_mixed_2019_1M`, `eng-za_web_2019_1M`, `zul_mixed_2014_100K`, `xho_mixed_2016_30K`, `nso_mixed_2013_10K` | tokens of the sentences file, counted by us; never the `-words.txt` member or the web service's frequency data (CC BY-NC, excluded) |
 | `import-hunspell.sh` | `words-<lang>-hunspell.txt`, ten languages, `LICENCE-<locale>-hunspell.md`, and `LICENCE-zu_ZA-hunspell-gnu-gpl-3.md` | LibreOffice `af_ZA` at commit `32b006a2`; the Translate.org.za dictionaries for the other nine as Mozilla add-on packages | `.dic` stems with affix flags stripped, in the `.aff` file's encoding; affixes are not expanded. The README, which carries the licence, is kept beside the list |
 
-Leipzig has more corpora than these; the five above were the South African ones reachable at `downloads.wortschatz-leipzig.de` on 2026-09-30 (the download page is behind a bot check, so there is no listing to read). Add another by adding a row to `LeipzigSource.CORPORA` and `pins.tsv`.
 
 **Stats SA census place names** are approved but have no importer: `statssa.gov.za` answers with a JavaScript bot check, which an importer should not get round. A human can download the Census 2011 main-place and sub-place names and a follow-up task can import the file (T-044 follow-ups).
 
@@ -44,8 +42,6 @@ A corpus word list keeps a token seen at least `minCount` times, and at most the
 | Corpus | Language | minCount | maxTokens | Why |
 | --- | --- | --- | --- | --- |
 | NCHLT, every language | af, en, nr, xh, zu, nso, st, tn, ss, ve, ts | 3 | 50,000 | A word seen once or twice in government text is as likely a typo or a split word. Only isiZulu reaches the cap. |
-| Leipzig `afr_mixed_2019_1M`, `eng-za_web_2019_1M` | af, en | 3 | 30,000 | A million web sentences: past the 30,000 most frequent words, web text is mostly misspellings, run-together words and names other lists cover better. |
-| Leipzig `zul_mixed_2014_100K`, `xho_mixed_2016_30K`, `nso_mixed_2013_10K` | zu, xh, nso | 3 | 50,000 | Smaller corpora; the count cut-off decides. |
 
 ## The owner's lists
 
@@ -56,15 +52,15 @@ A corpus word list keeps a token seen at least `minCount` times, and at most the
 - The T-045 stand-ins are **replaced**. `places-za.txt`: all 98 of its tokens are in the GeoNames and OSM lists. `names-za.txt`: 98 of its 113 tokens are in the Wikidata name lists; the other 15 are all still listed by other imports, and 13 of them are also in the owner's `names-first-za.txt` and `names-surnames-za.txt`.
 - `places-za-curated.txt`, `places-za-nature.txt`, `names-first-za.txt`, `names-surnames-za.txt`, `words-traps.txt`, `words-staples-groups-2.txt`, `staples-groups.txt` and `words-en-profanitybench.txt` stay: they are not imports of an approved source, and each holds tokens no import has. The owner regenerates the LLM-drafted ones with the generator in `scripts/vocab/local/`, which stays out of git because it holds lexicon spellings (`.gitignore`).
 
-## Which lists are active (owner, 2026-10-01)
+## Leipzig dropped (owner, 2026-10-01)
 
-More coverage also lets through names that are hateful by meaning but made of ordinary words: the golden-set items that should BLOCK and have no lexicon hit used to go to REVIEW only because a word was unknown. The owner chose option D of the T-044 inbox item: every import is active except Leipzig, whose lists add no correct ALLOW on the golden set and three false ones. They wait under `data/candidates/leipzig/` (`LeipzigSource.folder()`); activating them means moving them into `data/benign-vocab/` and changing `LeipzigSource.folder()` to match, so a rerun writes them there.
+More coverage also lets through names that are hateful by meaning but made of ordinary words: golden-set items that should BLOCK and have no lexicon hit used to go to REVIEW only because a word was unknown. T-044 measured each group of lists. The Leipzig Corpora Collection lists added no correct ALLOW and three false ones, so the owner dropped Leipzig from the project: there is no importer for it, and `SOURCES.md` marks it Excluded. Every other import is active.
 
 | Lists active | Expected ALLOW answered ALLOW (of 130) | Expected BLOCK answered ALLOW (of 515) |
 | --- | --- | --- |
 | before T-044 | 65 | 17 |
-| all, Leipzig included | 99 | 45 |
-| **all but Leipzig (active)** | **99** | **42** |
+| all imports, Leipzig included (measured, not kept) | 99 | 45 |
+| **the imports kept** | **99** | **42** |
 
 ## GPL word lists
 

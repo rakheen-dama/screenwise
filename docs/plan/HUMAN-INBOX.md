@@ -27,7 +27,7 @@ Template:
 Whichever you choose, the 28 ids are lexicon gaps a curator can close with phrases or terms (and Phase 2's deep review is meant for meaning), which lowers the cost of A.
 **Recommendation:** C for now: it keeps most of the gain (95 of 99) for 10 fewer false allows. Add the corpus lists once curators have covered the 28 ids. Say which and the PR changes before merge; it is one commit.
 **Blocks:** nothing. T-044's PR is open with A.
-**Answer:** (owner, 2026-10-01) D. Everything but Leipzig is active; the Leipzig lists wait as candidates under `data/candidates/leipzig/`, where the engine does not load them. On the golden set: expected ALLOW answered ALLOW 99, expected BLOCK answered ALLOW 42.
+**Answer:** D, and Leipzig dropped from the project (owner, 2026-10-01). Built in T-044: no Leipzig importer, lists or pins; `SOURCES.md` marks the downloadable corpora Excluded. On the golden set: expected ALLOW answered ALLOW 99, expected BLOCK answered ALLOW 42.
 
 ### [ANSWERED] Which benign vocabulary sources may the importers use? (H-004, 2026-09-30)
 **Context:** H-004 asked the owner to approve the sources and licence checks in `data/benign-vocab/SOURCES.md` and to review the ProfanityBench literal-translation list, before agents write the importers (T-044).
