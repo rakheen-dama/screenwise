@@ -58,6 +58,12 @@ final class Samples {
                 RETRIEVED);
     }
 
+    /** A pin whose URL ends in {@code fileName}, for sources that tell packages from plain files by it. */
+    static Pin pin(String id, String fileName) {
+        Pin pin = pin(id);
+        return new Pin(id, URI.create(pin.url() + "/" + fileName), pin.sha256(), pin.retrieved());
+    }
+
     /** One input pinned as {@code id}. */
     static VocabularySource.Inputs inputs(String id, Path file) {
         return new VocabularySource.Inputs(Map.of(id, pin(id)), Map.of(id, file));
