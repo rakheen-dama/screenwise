@@ -78,9 +78,9 @@ final class HunspellSource implements VocabularySource {
             return "LICENCE-" + locale + "-hunspell.md";
         }
 
-        /** {@code LICENCE-<locale>-hunspell-<pin>.md}. */
-        Optional<String> licenceTextFile() {
-            return licenceText.map(pin -> "LICENCE-" + locale + "-hunspell-" + pin + ".md");
+        /** {@code LICENCE-<locale>-hunspell-<pin>.md}, for the licence text pinned as {@code pin}. */
+        String licenceTextFile(String pin) {
+            return "LICENCE-" + locale + "-hunspell-" + pin + ".md";
         }
 
         List<String> pins() {
@@ -209,12 +209,9 @@ final class HunspellSource implements VocabularySource {
                     new ByteArrayInputStream(dic), charset, line -> TokenExtractor.tokens(stem(line), tokens::add));
             byte[] readme = read(inputs, dictionary.readme(), name -> name.contains("README"));
             documents.put(dictionary.licenceFile(), text(readme));
-            if (dictionary.licenceText().isPresent()
-                    && dictionary.licenceTextFile().isPresent()) {
-                documents.put(
-                        dictionary.licenceTextFile().get(),
-                        text(Archives.readAll(
-                                inputs.file(dictionary.licenceText().get()))));
+            if (dictionary.licenceText().isPresent()) {
+                String pin = dictionary.licenceText().get();
+                documents.put(dictionary.licenceTextFile(pin), text(Archives.readAll(inputs.file(pin))));
             }
             Pin[] pins = dictionary.pins().stream().map(inputs::pin).toArray(Pin[]::new);
             files.add(new VocabularyFile(
