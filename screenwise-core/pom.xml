@@ -66,6 +66,15 @@
       <artifactId>archunit-junit5</artifactId>
       <scope>test</scope>
     </dependency>
+    <!--
+      Test scope only (T-038): the latency benchmarks in core.perf. They compile in every build, so they cannot rot,
+      and run only through the perf profile below (scripts/perf.sh engine). Not in the Boot BOM.
+    -->
+    <dependency>
+      <groupId>org.openjdk.jmh</groupId>
+      <artifactId>jmh-core</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
@@ -95,4 +104,69 @@
       </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <!--
+      Latency benchmarks (T-038): ./scripts/perf.sh engine, which runs
+      ./mvnw -Pperf -pl screenwise-core clean process-test-classes. JMH's annotation processor generates the
+      benchmark harness; the parent names processor paths explicitly (and Java 23+ discovers none), so it is added
+      here, to test compilation only. core.perf.PerfGate then runs the benchmarks on the test class path; JMH's
+      forks inherit that class path. No test runs.
+    -->
+    <profile>
+      <id>perf</id>
+      <properties>
+        <!-- JMH's generated harness sets thread priorities (Error Prone's ThreadPriorityCheck); it is not our code. -->
+        <errorprone.extraArgs>-XepExcludedPaths:.*/generated-test-sources/.*</errorprone.extraArgs>
+      </properties>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-compiler-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>default-testCompile</id>
+                <configuration>
+                  <annotationProcessorPaths combine.children="append">
+                    <path>
+                      <groupId>org.openjdk.jmh</groupId>
+                      <artifactId>jmh-generator-annprocess</artifactId>
+                      <version>${jmh.version}</version>
+                    </path>
+                  </annotationProcessorPaths>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>exec-maven-plugin</artifactId>
+            <version>${exec-maven-plugin.version}</version>
+            <executions>
+              <execution>
+                <id>perf-gate</id>
+                <!-- Right after the tests compile, before any test runs: the benchmarks need no test to pass first. -->
+                <phase>process-test-classes</phase>
+                <goals>
+                  <goal>exec</goal>
+                </goals>
+                <configuration>
+                  <!-- The JDK that runs Maven, not whichever java is first on the PATH. -->
+                  <executable>${java.home}/bin/java</executable>
+                  <classpathScope>test</classpathScope>
+                  <arguments>
+                    <argument>-classpath</argument>
+                    <classpath/>
+                    <argument>za.co.screenwise.core.perf.PerfGate</argument>
+                    <argument>${project.build.directory}/perf</argument>
+                  </arguments>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

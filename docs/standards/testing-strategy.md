@@ -11,7 +11,7 @@ Tests are the contract between humans and agents here. An agent's claim that som
 | Architecture | both modules | ArchUnit, `*ArchitectureTest` and `*TestLayerTest` | `verify.sh` | seconds |
 | Golden set, in-process | core test support through the engine | harness from T-005 | `verify.sh` | under 1 minute |
 | End to end | `e2e/` Playwright: API and console | `prof-test` stack, real image, real Postgres | `./scripts/e2e.sh`, CI `e2e` job | under 10 minutes |
-| Latency | engine JMH and API load against `prof-test` | T-038 | on demand and at gates | |
+| Latency | engine JMH (`core.perf`) and API load (`e2e/load/load.mjs`) against `prof-test`, limits in `perf/thresholds.json` | JMH, Node | `./scripts/perf.sh`, on demand and at gates; the API's one-minute burst also ends every full `e2e.sh` run | engine about 4 minutes, API about 6 |
 
 There are no Spring integration tests, no Testcontainers and no `*IT` classes in the Maven build. ArchUnit rejects all three: no `*IT` names, no Testcontainers, and no Spring context (`@SpringBootTest`, Boot slices, `SpringExtension`).
 

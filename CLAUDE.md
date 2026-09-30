@@ -28,6 +28,7 @@ You are building this largely on your own. Humans steer, review, merge and own t
 ./mvnw spotless:apply               # format everything (palantir-java-format); verify fails on unformatted code
 ./scripts/e2e.sh                    # build image, start prof-test, run Playwright, tear down (request paths, persistence, console, LLM tier)
 ./scripts/e2e.sh --grep @smoke      # quick stack check
+./scripts/perf.sh [engine|api]      # latency gate against perf/thresholds.json: JMH benchmarks, API capacity profile (on demand, at gates)
 ./scripts/doctor.sh                 # can this machine run the stacks?
 ./mvnw -pl screenwise-app -am test  # one module plus what it depends on
 ./mvnw -pl screenwise-core test -Dtest=ClassNameTest

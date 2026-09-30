@@ -50,7 +50,7 @@ The error limits are set per severity tier, because missing a severe racial slur
 
 - **Busiest hour:** about 10 times the hourly average, roughly 400 requests in an hour.
 - **Growth:** ten times the launch volume within the first year, about 10,000 requests a day.
-- **Capacity target:** 10 requests a second sustained, and 50 a second for a minute (a client's bulk backfill). This is several hundred times the expected peak hour. One small instance should meet it: the first call measured under 10 ms p99 with sequential requests on prof-test (T-012, T-013). The concurrent load test belongs to T-038.
+- **Capacity target:** 10 requests a second sustained, and 50 a second for a minute (a client's bulk backfill). This is several hundred times the expected peak hour. One small instance meets it: under this profile on prof-test, CI's runner answered 4,800 distinct names with no failures, p50 2.5 to 4.1 ms and p99 7.2 to 7.7 ms (T-038; `docs/design/14-stack-deployment.md`, limits in `perf/thresholds.json`).
 - **Deep review:** at most 10% of calls reach REVIEW, so about 100 deep reviews a day at launch and 1,000 a day at the first-year volume. That sizes the LLM budget, and it caps the human queue at about 25 escalations a day for each of the four reviewers, even if every review escalates.
 
 Revisit when real traffic shows a different shape, or before any client runs a bulk backfill.

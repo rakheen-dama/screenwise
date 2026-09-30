@@ -2,6 +2,26 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-30: T-038 Latency benchmark and performance gate
+
+- **What:**
+  - **Limits:** `perf/thresholds.json` (explained in `perf/README.md`) holds the engine p99s (whole engine 5 ms, stage budgets from design 14), the repeatability spread, the API's p50 10 ms and p99 50 ms, zero errors, and the capacity profile itself. `PerfThresholds` parses it strictly, and a unit test fails `verify` if the file drifts from the Phase 1 targets.
+  - **Engine:** JMH in core's test scope. `core.perf.EngineBenchmark` times `normalise`, `match`, `coverage`, `policy` and `screen`, one group name per operation, over `testsupport.GroupNameCorpus` (4,096 seeded names, about 78% ALLOW, 15% BLOCK, 7% REVIEW at the reference size). `PerfGate` runs them, writes `screenwise-core/target/perf/`, and exits 1 on a breach.
+    - The reference-size snapshot moved from `EngineSnapshotScaleTest` to `testsupport.ReferenceData`, so both measure the same engine.
+    - `./scripts/perf.sh engine` wraps `./mvnw -Pperf -pl screenwise-core clean process-test-classes`. The benchmarks compile in `verify`, so they cannot rot, but run only through that profile.
+  - **API:** `e2e/load/load.mjs` runs the capacity profile open loop (each request timed from when it was due), with distinct synthetic names so the cache answers none, and checks the thresholds. `./scripts/perf.sh api` starts its own prof-test (`scripts/lib/prof-test.sh`, shared with `e2e.sh`). **Every full `e2e.sh` run, and so CI, ends with the one-minute burst.**
+- **Numbers:** engine on the owner's laptop, whole-engine p50 71 µs and p99 0.17 to 0.19 ms, matching nearly all of it. API on CI's runner (run 36646077105): sustained p50 4.1 ms and p99 7.7 ms, burst p50 2.5 ms and p99 7.2 ms, 0 failures in 4,800. Tables are in design 14.
+- **Decisions:**
+  - **Repeatability compares forks' medians, for benchmarks at or above 1 µs.** On means, `normalise`'s forks were 11.6% apart, carried by a few pauses of up to 6 ms, while the medians were within 4%. Under 1 µs a median is a dozen ticks of the macOS timer, and memory placement moved `coverage` 9 to 11%.
+  - **No perf workflow.** This session may not write `.github/workflows/` (or `.claude/`), so CI evidence of the whole profile came from one temporary commit that ran it in the `e2e` job; the next commit went back to the burst alone.
+  - **Error Prone skips JMH's generated harness in the perf profile only**, through `errorprone.extraArgs`. An enforcer rule refuses any other value.
+  - `load.mjs` ignores `E2E_BASE_URL` (security review), so a leftover variable cannot aim the load elsewhere; `--base` does it on purpose.
+- **Traps:** a Maven incremental compile skips JMH's processor, so the profile always cleans. Java 23+ never discovers processors on the class path. About 69% of prof-test answers are REVIEW, because its seed vocabulary is five words.
+- **Reviews:**
+  - `security-reviewer`: APPROVE, with three low findings: the `E2E_BASE_URL` fallback, the machine label, and the Error Prone knob. All fixed.
+  - `code-reviewer` round 1: CHANGES_REQUIRED, over the design-doc placeholder awaiting CI numbers and the handover. Should-fixes (machine label, criterion wording, a unit test for `millisPer`, the scale test's heap baseline, timing claims) were fixed.
+- **Follow-ups:** in the task file: a human adds the perf workflow (engine numbers on the CI runner class too) and names the latency evidence in `/phase-gate`.
+
 ## 2026-09-29: T-033 Screen endpoint completion
 
 - **What:**
