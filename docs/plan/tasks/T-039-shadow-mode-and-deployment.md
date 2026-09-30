@@ -2,7 +2,7 @@
 id: T-039
 title: Shadow mode, production image hardening and runtime configuration
 phase: 1
-status: todo
+status: in_progress
 owner: agent
 model: opus
 depends_on: [T-036, T-037, T-038]
