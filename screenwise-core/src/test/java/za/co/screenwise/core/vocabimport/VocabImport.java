@@ -18,7 +18,8 @@ import za.co.screenwise.core.testsupport.DataDirectory;
  * [--refresh]}. Reads the pins from {@code scripts/vocab/pins.tsv}, fetches each pinned file into
  * the cache ({@code $SCREENWISE_VOCAB_CACHE}, default {@code ~/.cache/screenwise-vocab}), and writes
  * {@code data/benign-vocab/}. {@code --refresh} downloads what each source serves today and re-pins
- * it first. The log names files, counts and lexicon entry ids, never a token.
+ * it first. {@code $SCREENWISE_VOCAB_CONTACT}, if set, is added to the User-Agent as a contact.
+ * The log names files, counts and lexicon entry ids, never a token.
  */
 public final class VocabImport {
 
@@ -40,9 +41,9 @@ public final class VocabImport {
         List<String> log = run(
                 select(args[0]),
                 pinsFile(data),
-                Fetcher.overHttps(cache()),
+                Fetcher.overHttps(cache(), Optional.ofNullable(System.getenv("SCREENWISE_VOCAB_CONTACT"))),
                 LexiconCollisions.read(data),
-                data.resolve("benign-vocab"),
+                data,
                 args.length == 2 ? Optional.of(LocalDate.now(ZoneOffset.UTC)) : Optional.empty());
         log.forEach(System.out::println);
     }
@@ -50,14 +51,15 @@ public final class VocabImport {
     /**
      * Imports each source in turn. With {@code refreshOn}, each of a source's inputs is downloaded
      * again and re-pinned with that day, and {@code pins.tsv} is rewritten only once the source's
-     * files are written, so the pins never name inputs the committed lists did not come from.
+     * files are written, so the pins never name inputs the committed lists did not come from. Each
+     * source writes into its {@link VocabularySource#folder()} under {@code data}.
      */
     static List<String> run(
             List<VocabularySource> sources,
             Path pinsFile,
             Fetcher fetcher,
             LexiconCollisions lexicon,
-            Path directory,
+            Path data,
             Optional<LocalDate> refreshOn)
             throws IOException {
         List<String> log = new ArrayList<>();
@@ -74,8 +76,8 @@ public final class VocabImport {
                 used.put(id, pin);
                 files.put(id, fetcher.fetch(pin));
             }
-            List<String> written =
-                    VocabularyImport.run(source, new VocabularySource.Inputs(used, files), lexicon, directory);
+            List<String> written = VocabularyImport.run(
+                    source, new VocabularySource.Inputs(used, files), lexicon, data.resolve(source.folder()));
             if (refreshOn.isPresent()) {
                 Files.writeString(pinsFile, pins.render(), StandardCharsets.UTF_8);
             }

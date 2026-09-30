@@ -16,6 +16,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.HexFormat;
+import java.util.Optional;
 
 /**
  * Gets the file a {@link Pin} names: from the cache when a copy with the pinned hash is there,
@@ -38,8 +39,27 @@ final class Fetcher {
         this.downloader = downloader;
     }
 
+    /** The product name every request carries; no person, account or repository. */
+    static final String PRODUCT = "ScreenwiseVocabularyImport/1.0";
+
+    /**
+     * The User-Agent: the product, and the contact the person running the import chose to give
+     * (some services, Wikidata's among them, ask for one), taken from the environment and never
+     * committed.
+     *
+     * @throws IllegalArgumentException if the contact holds a control character, which would break the header
+     */
+    static String userAgent(Optional<String> contact) {
+        Optional<String> given = contact.map(String::strip).filter(value -> !value.isEmpty());
+        if (given.isPresent() && given.get().chars().anyMatch(Character::isISOControl)) {
+            throw new IllegalArgumentException("SCREENWISE_VOCAB_CONTACT must be one line of printable text");
+        }
+        return given.map(value -> PRODUCT + " (" + value + ")").orElse(PRODUCT);
+    }
+
     /** Over https, following redirects, as the importer and not as a browser. */
-    static Fetcher overHttps(Path cache) {
+    static Fetcher overHttps(Path cache, Optional<String> contact) {
+        String userAgent = userAgent(contact);
         HttpClient client = HttpClient.newBuilder()
                 .followRedirects(HttpClient.Redirect.NORMAL)
                 .connectTimeout(Duration.ofSeconds(30))
@@ -47,9 +67,7 @@ final class Fetcher {
         return new Fetcher(cache, (url, target) -> {
             HttpRequest request = HttpRequest.newBuilder(url)
                     .timeout(Duration.ofMinutes(30))
-                    .header(
-                            "User-Agent",
-                            "ScreenwiseVocabularyImport/1.0 (+https://github.com/rakheen-dama/screenwise)")
+                    .header("User-Agent", userAgent)
                     .GET()
                     .build();
             try {

@@ -9,11 +9,11 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.IllegalCharsetNameException;
 import java.nio.charset.StandardCharsets;
 import java.nio.charset.UnsupportedCharsetException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
@@ -43,13 +43,31 @@ final class HunspellSource implements VocabularySource {
      * @param dic pin of the {@code .dic} file, or of the add-on package holding all three files
      * @param aff pin of the {@code .aff} file, or the package
      * @param readme pin of the README, or the package
+     * @param licenceText pin of the full licence text, kept beside the list when the README only
+     *     refers to it
      */
     record Dictionary(
-            String language, String locale, String name, String licence, String dic, String aff, String readme) {
+            String language,
+            String locale,
+            String name,
+            String licence,
+            String dic,
+            String aff,
+            String readme,
+            Optional<String> licenceText) {
+
+        Dictionary(String language, String locale, String name, String licence, String dic, String aff, String readme) {
+            this(language, locale, name, licence, dic, aff, readme, Optional.empty());
+        }
 
         /** A dictionary packed as one add-on. */
         static Dictionary packaged(String language, String locale, String name, String licence, String pin) {
             return new Dictionary(language, locale, name, licence, pin, pin, pin);
+        }
+
+        /** The same dictionary with the full licence text pinned as {@code pin}. */
+        Dictionary withLicenceText(String pin) {
+            return new Dictionary(language, locale, name, licence, dic, aff, readme, Optional.of(pin));
         }
 
         String file() {
@@ -60,8 +78,15 @@ final class HunspellSource implements VocabularySource {
             return "LICENCE-" + locale + "-hunspell.md";
         }
 
+        /** {@code LICENCE-<locale>-hunspell-<pin>.md}. */
+        Optional<String> licenceTextFile() {
+            return licenceText.map(pin -> "LICENCE-" + locale + "-hunspell-" + pin + ".md");
+        }
+
         List<String> pins() {
-            return List.of(dic, aff, readme).stream().distinct().toList();
+            List<String> pins = new ArrayList<>(List.of(dic, aff, readme));
+            licenceText.ifPresent(pins::add);
+            return pins.stream().distinct().toList();
         }
     }
 
@@ -80,12 +105,15 @@ final class HunspellSource implements VocabularySource {
                     "hunspell-af-aff",
                     "hunspell-af-readme"),
             Dictionary.packaged(
-                    "zu",
-                    "zu_ZA",
-                    TRANSLATE + "isiZulu (Mozilla add-on zulu-spell-checker 20110323.3resigned1)",
-                    "GPL (word lists public domain, used with permission or GPL; affix file GPL), per the README kept"
-                            + " as LICENCE-zu_ZA-hunspell.md; used as data, not copied verbatim",
-                    "hunspell-zu"),
+                            "zu",
+                            "zu_ZA",
+                            TRANSLATE + "isiZulu (Mozilla add-on zulu-spell-checker 20110323.3resigned1)",
+                            "GPL-3.0-or-later (README section 5: word lists public domain, used with permission or"
+                                    + " GPL); this list is derived from a GPL work and stays under GPL-3.0-or-later;"
+                                    + " README kept as LICENCE-zu_ZA-hunspell.md, licence text as"
+                                    + " LICENCE-zu_ZA-hunspell-gnu-gpl-3.md; use confirmed by the owner 2026-10-01",
+                            "hunspell-zu")
+                    .withLicenceText("gnu-gpl-3"),
             Dictionary.packaged(
                     "xh",
                     "xh_ZA",
@@ -109,8 +137,9 @@ final class HunspellSource implements VocabularySource {
                     "tn_ZA",
                     "Setswana Hunspell dictionary by Thapelo J. Otlogetswe and Kevin P. Scannell (Mozilla add-on"
                             + " tswana-spell-checker 20150904.2resigned1)",
-                    "GPL 3.0 or later, per the README kept as LICENCE-tn_ZA-hunspell.md; used as data, not copied"
-                            + " verbatim",
+                    "GPL-3.0-or-later; this list is derived from a GPL work and stays under GPL-3.0-or-later; README"
+                            + " with the licence text kept as LICENCE-tn_ZA-hunspell.md; use confirmed by the owner"
+                            + " 2026-10-01",
                     "hunspell-tn"),
             Dictionary.packaged(
                     "ss",
@@ -166,15 +195,27 @@ final class HunspellSource implements VocabularySource {
     public Derived derive(Inputs inputs) throws IOException {
         List<VocabularyFile> files = new ArrayList<>();
         Map<String, String> documents = new TreeMap<>();
+        List<String> warnings = new ArrayList<>();
         for (Dictionary dictionary : dictionaries) {
-            Charset charset = charset(new String(
-                    read(inputs, dictionary.aff(), name -> name.endsWith(".aff")), StandardCharsets.ISO_8859_1));
+            Optional<Charset> declared = declaredCharset(read(inputs, dictionary.aff(), name -> name.endsWith(".aff")));
+            if (declared.isEmpty()) {
+                warnings.add(dictionary.file() + ": the .aff file names no encoding (SET); read as ISO 8859-1, as"
+                        + " Hunspell does. Check the list for garbled letters");
+            }
+            Charset charset = declared.orElse(StandardCharsets.ISO_8859_1);
             byte[] dic = read(inputs, dictionary.dic(), name -> name.endsWith(".dic"));
             List<String> tokens = new ArrayList<>();
             Lines.forEach(
                     new ByteArrayInputStream(dic), charset, line -> TokenExtractor.tokens(stem(line), tokens::add));
             byte[] readme = read(inputs, dictionary.readme(), name -> name.contains("README"));
             documents.put(dictionary.licenceFile(), text(readme));
+            if (dictionary.licenceText().isPresent()
+                    && dictionary.licenceTextFile().isPresent()) {
+                documents.put(
+                        dictionary.licenceTextFile().get(),
+                        text(Archives.readAll(
+                                inputs.file(dictionary.licenceText().get()))));
+            }
             Pin[] pins = dictionary.pins().stream().map(inputs::pin).toArray(Pin[]::new);
             files.add(new VocabularyFile(
                     dictionary.file(),
@@ -185,18 +226,20 @@ final class HunspellSource implements VocabularySource {
                     VocabularySource.provenance("import-hunspell.sh", pins),
                     tokens));
         }
-        return new Derived(files, documents);
+        return new Derived(files, documents, warnings);
     }
 
     /** The pinned file, or its member when the pin is an add-on package. */
     private static byte[] read(Inputs inputs, String pin, Predicate<String> member) throws IOException {
         Path file = inputs.file(pin);
         if (!inputs.pin(pin).url().getPath().endsWith(".xpi")) {
-            return Files.readAllBytes(file);
+            return Archives.readAll(file);
         }
         byte[][] found = new byte[1][];
         Archives.zipMember(
-                file, name -> !name.startsWith("META-INF/") && member.test(name), in -> found[0] = in.readAllBytes());
+                file,
+                name -> !name.startsWith("META-INF/") && member.test(name),
+                in -> found[0] = Archives.readAll(in, Archives.MAX_IN_MEMORY_BYTES));
         return found[0];
     }
 
@@ -224,16 +267,25 @@ final class HunspellSource implements VocabularySource {
         return word.toString();
     }
 
-    /** The encoding a {@code .aff} file's {@code SET} line names; ISO 8859-1 when it names none, as in Hunspell. */
-    static Charset charset(String aff) {
-        Matcher set = SET.matcher(aff);
+    /**
+     * The encoding a {@code .aff} file's {@code SET} line names, if it names one. A UTF-8 byte order
+     * mark is skipped first, so it cannot hide a {@code SET} on the first line.
+     *
+     * @throws IllegalArgumentException if it names an encoding the JDK does not know
+     */
+    static Optional<Charset> declaredCharset(byte[] aff) {
+        int start = aff.length >= 3 && (aff[0] & 0xff) == 0xEF && (aff[1] & 0xff) == 0xBB && (aff[2] & 0xff) == 0xBF
+                ? 3
+                : 0;
+        // SET names are ASCII, so reading the file byte for byte as ISO 8859-1 finds the line whatever the encoding.
+        Matcher set = SET.matcher(new String(aff, start, aff.length - start, StandardCharsets.ISO_8859_1));
         if (!set.find()) {
-            return StandardCharsets.ISO_8859_1;
+            return Optional.empty();
         }
         String name = set.group(1);
         Matcher iso = ISO_8859.matcher(name);
         try {
-            return Charset.forName(iso.matches() ? "ISO-8859-" + iso.group(1) : name);
+            return Optional.of(Charset.forName(iso.matches() ? "ISO-8859-" + iso.group(1) : name));
         } catch (IllegalCharsetNameException | UnsupportedCharsetException e) {
             throw new IllegalArgumentException("the .aff file names an encoding the JDK does not know", e);
         }

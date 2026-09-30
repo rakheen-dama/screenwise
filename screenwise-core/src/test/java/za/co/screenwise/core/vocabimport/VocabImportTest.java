@@ -52,7 +52,8 @@ class VocabImportTest {
         Pin pin = Pins.parse(Files.readString(pinsFile)).get(GeoNamesSource.PIN);
         assertThat(pin.retrieved()).isEqualTo(TODAY);
         assertThat(pin.sha256()).isNotEqualTo("0".repeat(64));
-        assertThat(work.resolve("out").resolve(GeoNamesSource.FILE)).exists();
+        assertThat(work.resolve("out/benign-vocab").resolve(GeoNamesSource.FILE))
+                .exists();
     }
 
     @Test
@@ -71,7 +72,8 @@ class VocabImportTest {
                         Optional.of(TODAY)))
                 .isInstanceOf(IOException.class);
         assertThat(Files.readString(pinsFile)).isEqualTo(before);
-        assertThat(work.resolve("out").resolve(GeoNamesSource.FILE)).doesNotExist();
+        assertThat(work.resolve("out/benign-vocab").resolve(GeoNamesSource.FILE))
+                .doesNotExist();
     }
 
     @Test

@@ -3,6 +3,7 @@ package za.co.screenwise.core.vocabimport;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.ByteArrayInputStream;
 import java.io.EOFException;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -99,6 +100,34 @@ class ArchivesTest {
                 zip, NchltSource::isCleanCorpus, in -> read[0] = new String(in.readAllBytes(), StandardCharsets.UTF_8));
 
         assertThat(read[0]).isEqualTo("Umphakathi");
+    }
+
+    @Test
+    void refusesAMemberLargerThanTheLimitInsteadOfReadingItAll() throws IOException {
+        Path zip = Samples.zip(work.resolve("big.zip"), Map.of("big.txt", bytes("x".repeat(5000))));
+
+        assertThatThrownBy(() -> Archives.zipMember(
+                        zip, "big.txt"::equals, 4096, in -> in.transferTo(OutputStream.nullOutputStream())))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("refused");
+        assertThatThrownBy(() -> Archives.tarGzMember(tar(), "corpus/a-first.txt"::equals, 512, in -> {}))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("refused");
+        assertThatThrownBy(() -> Archives.readAll(new ByteArrayInputStream(new byte[11]), 10))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("refused");
+        assertThat(Archives.readAll(new ByteArrayInputStream(new byte[10]), 10)).hasSize(10);
+    }
+
+    @Test
+    void readsAZipMemberOfExactlyTheLimit() throws IOException {
+        Path zip = Samples.zip(work.resolve("exact.zip"), Map.of("exact.txt", bytes("x".repeat(4096))));
+        long[] read = new long[1];
+
+        Archives.zipMember(
+                zip, "exact.txt"::equals, 4096, in -> read[0] = in.transferTo(OutputStream.nullOutputStream()));
+
+        assertThat(read[0]).isEqualTo(4096);
     }
 
     @Test

@@ -20,7 +20,7 @@ record Pin(String id, URI url, String sha256, LocalDate retrieved) {
 
     Pin {
         if (!ID.matcher(id).matches()) {
-            throw new IllegalArgumentException("pin id must be lower-case words joined by hyphens");
+            throw new IllegalArgumentException("pin id must be lower-case words joined by hyphens or underscores");
         }
         if (!"https".equals(url.getScheme())) {
             throw new IllegalArgumentException("pin " + id + " must use an https URL");

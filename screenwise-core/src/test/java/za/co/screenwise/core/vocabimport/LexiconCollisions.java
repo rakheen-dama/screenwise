@@ -98,7 +98,12 @@ final class LexiconCollisions {
      *     a problem and its spellings would slip through; or if the file itself does not validate
      */
     Screened screen(VocabularyFile file) {
-        String source = "benign-vocab/" + file.name();
+        return screen(file, "benign-vocab");
+    }
+
+    /** As {@link #screen(VocabularyFile)}, for a file that goes into {@code folder} under {@code data/}. */
+    Screened screen(VocabularyFile file, String folder) {
+        String source = folder + "/" + file.name();
         DataSetValidator validator = new DataSetValidator();
         try {
             for (Map.Entry<String, String> entry : lexicon.entrySet()) {

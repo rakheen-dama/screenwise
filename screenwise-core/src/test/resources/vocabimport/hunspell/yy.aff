@@ -1,1 +1,2 @@
-SET UTF-8
+# synthetic affix file without a SET line
+TRY aeiou

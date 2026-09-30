@@ -53,6 +53,15 @@ final class LeipzigSource implements VocabularySource {
         return "leipzig";
     }
 
+    /**
+     * Candidates, not active vocabulary: the owner chose to keep the web-corpus lists out of the engine
+     * (inbox, 2026-10-01, option D). They add no correct ALLOW on the golden set and three false ones.
+     */
+    @Override
+    public String folder() {
+        return "candidates/leipzig";
+    }
+
     @Override
     public List<String> pins() {
         return corpora.stream().map(Corpus::pin).toList();

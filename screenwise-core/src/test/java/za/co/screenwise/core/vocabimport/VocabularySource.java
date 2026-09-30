@@ -20,6 +20,14 @@ interface VocabularySource {
     /** The ids in {@code pins.tsv} this source reads. */
     List<String> pins();
 
+    /**
+     * Where the files go, relative to {@code data/}: {@code benign-vocab} (loaded by the engine) unless
+     * the owner has kept a source's lists back as candidates, which the engine never loads.
+     */
+    default String folder() {
+        return "benign-vocab";
+    }
+
     /** Derives the files from the pinned inputs, before lexicon spellings are left out. */
     Derived derive(Inputs inputs) throws IOException;
 
@@ -49,16 +57,17 @@ interface VocabularySource {
     }
 
     /**
-     * What a source derives: vocabulary files, and documents kept beside them (a licence the source
-     * asks to travel with the list), by file name.
+     * What a source derives: vocabulary files, documents kept beside them (a licence the source asks
+     * to travel with the list), by file name, and warnings for the import log.
      */
-    record Derived(List<VocabularyFile> vocabularies, Map<String, String> documents) {
+    record Derived(List<VocabularyFile> vocabularies, Map<String, String> documents, List<String> warnings) {
 
         private static final Pattern DOCUMENT = Pattern.compile("LICENCE-[A-Za-z0-9_-]+\\.md");
 
         public Derived {
             vocabularies = List.copyOf(vocabularies);
             documents = Map.copyOf(documents);
+            warnings = List.copyOf(warnings);
             for (String name : documents.keySet()) {
                 if (!DOCUMENT.matcher(name).matches()) {
                     throw new IllegalArgumentException("a document kept beside a list is LICENCE-<name>.md");
@@ -66,8 +75,12 @@ interface VocabularySource {
             }
         }
 
+        public Derived(List<VocabularyFile> vocabularies, Map<String, String> documents) {
+            this(vocabularies, documents, List.of());
+        }
+
         public Derived(List<VocabularyFile> vocabularies) {
-            this(vocabularies, Map.of());
+            this(vocabularies, Map.of(), List.of());
         }
     }
 

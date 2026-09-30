@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import za.co.screenwise.core.data.DataFileKind;
 
 class LeipzigSourceTest {
 
@@ -48,6 +49,20 @@ class LeipzigSourceTest {
                 new LeipzigSource(List.of(SAMPLE)).derive(Samples.inputs("leipzig-zz", flat));
 
         assertThat(derived.vocabularies().getFirst().tokens()).contains("stokvel", "umphakathi");
+    }
+
+    @Test
+    void writesItsListsAsCandidatesTheEngineNeverLoads(@TempDir Path work) throws IOException {
+        List<String> log = VocabularyImport.run(
+                new LeipzigSource(List.of(SAMPLE)),
+                Samples.inputs("leipzig-zz", sample(work)),
+                Samples.syntheticLexicon(),
+                work.resolve("out"));
+
+        assertThat(new LeipzigSource().folder()).isEqualTo("candidates/leipzig");
+        assertThat(DataFileKind.classify("candidates/leipzig/words-zu-leipzig.txt"))
+                .isEqualTo(DataFileKind.BENIGN_VOCABULARY_CANDIDATE);
+        assertThat(log).anyMatch(line -> line.startsWith("  candidates/leipzig/words-zu-leipzig.txt: "));
     }
 
     @Test

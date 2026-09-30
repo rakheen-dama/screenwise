@@ -1,8 +1,6 @@
 package za.co.screenwise.core.vocabimport;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import tools.jackson.databind.JsonNode;
@@ -45,10 +43,7 @@ final class WikidataNamesSource implements VocabularySource {
     @Override
     public Derived derive(Inputs inputs) throws IOException {
         Pin pin = inputs.pin(PIN);
-        JsonNode answer;
-        try (InputStream in = Files.newInputStream(inputs.file(PIN))) {
-            answer = JSON.readTree(in);
-        }
+        JsonNode answer = JSON.readTree(Archives.readAll(inputs.file(PIN)));
         List<String> given = new ArrayList<>();
         List<String> family = new ArrayList<>();
         for (JsonNode binding : answer.path("results").path("bindings")) {

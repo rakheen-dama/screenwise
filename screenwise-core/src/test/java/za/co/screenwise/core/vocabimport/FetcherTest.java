@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -80,6 +81,16 @@ class FetcherTest {
         assertThat(refreshed).isEqualTo(new Pin("sample", URL, Fetcher.sha256(served), DAY.plusDays(1)));
         assertThat(Files.readAllBytes(fetcher().fetch(refreshed))).isEqualTo(served);
         assertThat(downloads).hasSize(1);
+    }
+
+    @Test
+    void theUserAgentNamesTheProductAndOnlyTheContactGivenAtRunTime() {
+        assertThat(Fetcher.userAgent(Optional.empty())).isEqualTo("ScreenwiseVocabularyImport/1.0");
+        assertThat(Fetcher.userAgent(Optional.of("  "))).isEqualTo("ScreenwiseVocabularyImport/1.0");
+        assertThat(Fetcher.userAgent(Optional.of("data-team@example.org")))
+                .isEqualTo("ScreenwiseVocabularyImport/1.0 (data-team@example.org)");
+        assertThatThrownBy(() -> Fetcher.userAgent(Optional.of("a\r\nX-Injected: 1")))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
