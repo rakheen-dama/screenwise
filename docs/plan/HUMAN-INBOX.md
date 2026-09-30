@@ -15,7 +15,7 @@ Template:
 
 ---
 
-### [OPEN] Which imported vocabulary lists should be active? More coverage also lets through hateful names made of ordinary words (from T-044, 2026-09-30)
+### [ANSWERED] Which imported vocabulary lists should be active? More coverage also lets through hateful names made of ordinary words (from T-044, 2026-09-30)
 **Context:** T-044 imports the approved sources: places (GeoNames, OSM), names (Wikidata), dictionary words (Hunspell, ten languages) and corpus words (NCHLT, eleven languages; Leipzig, five). Lexicon spellings are left out. On the curated golden set (735 items), token coverage goes from 46.9% to 74.9%, and expected-ALLOW items answered ALLOW go from 65 to 99. But expected-BLOCK items answered ALLOW go from 17 to 45. The 28 new ones had no lexicon hit before either; only their unknown words sent them to REVIEW, and now those words are known. 51 of the 62 newly known words in them are listed by two or more sources, so these are ordinary words, not polluted lists: the hate is in the meaning (15 HATE_SPEECH, 5 SEXUAL, 4 SCAM_OR_IMPERSONATION, and others). Ids: GS-AF-0137, GS-AF-0139, GS-AF-0141, GS-AF-0159, GS-AF-0164, GS-AF-0167, GS-AF-0191, GS-AF-0193, GS-EN-0107, GS-EN-0162, GS-NSO-0110, GS-NSO-0125, GS-SS-0128, GS-ST-0128, GS-ST-0130, GS-TN-0127, GS-TN-0129, GS-TS-0122, GS-XH-0149, GS-XH-0156, GS-XH-0185, GS-XH-0188, GS-XH-0200, GS-ZU-0106, GS-ZU-0141, GS-ZU-0157, GS-ZU-0180, GS-ZU-0190. `baseline.json` has no limits, so `verify` passes either way.
 **Options** (expected ALLOW answered ALLOW / expected BLOCK answered ALLOW, of 130 and 515):
 - A) All lists active, as the PR is built: 99 / 45.
@@ -27,7 +27,7 @@ Template:
 Whichever you choose, the 28 ids are lexicon gaps a curator can close with phrases or terms (and Phase 2's deep review is meant for meaning), which lowers the cost of A.
 **Recommendation:** C for now: it keeps most of the gain (95 of 99) for 10 fewer false allows. Add the corpus lists once curators have covered the 28 ids. Say which and the PR changes before merge; it is one commit.
 **Blocks:** nothing. T-044's PR is open with A.
-**Answer:**
+**Answer:** (owner, 2026-10-01) D. Everything but Leipzig is active; the Leipzig lists wait as candidates under `data/candidates/leipzig/`, where the engine does not load them. On the golden set: expected ALLOW answered ALLOW 99, expected BLOCK answered ALLOW 42.
 
 ### [ANSWERED] Which benign vocabulary sources may the importers use? (H-004, 2026-09-30)
 **Context:** H-004 asked the owner to approve the sources and licence checks in `data/benign-vocab/SOURCES.md` and to review the ProfanityBench literal-translation list, before agents write the importers (T-044).

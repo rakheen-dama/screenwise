@@ -43,11 +43,11 @@ Turn the sources the owner approved in `data/benign-vocab/SOURCES.md` into benig
 - [x] `./scripts/verify.sh` passes.
 
 **Evidence.**
-1. `DataDirectoryValidationTest` passes over the 30 imported vocabulary files, and the loader refuses a file whose `source` or `licence` is missing. `VocabularyFile` refuses blank header values, and `VocabularyFileTest.theRenderingLoadsWithoutProblems` loads a rendering. Imported files add no cross-dataset findings: 326 on `main`, 92 now, all in the owner's hand-made lists.
+1. `DataDirectoryValidationTest` passes over the 30 imported vocabulary files (25 active, 5 Leipzig candidates), and the loader refuses a file whose `source` or `licence` is missing. `VocabularyFile` refuses blank header values, and `VocabularyFileTest.theRenderingLoadsWithoutProblems` loads a rendering. Imported files add no cross-dataset findings: 326 on `main`, 92 now, all in the owner's hand-made lists.
 2. `GeoNamesSourceTest`, `OsmSourceTest`, `WikidataNamesSourceTest`, `NchltSourceTest`, `LeipzigSourceTest` and `HunspellSourceTest` each import a checked-in sample twice and compare both runs with a checked-in expected file. On the real inputs, `run.sh all` twice gave identical SHA-256 sums for every file.
 3. `LexiconCollisionsTest.leavesOutALexiconTermAndReportsItsEntryIdNeverTheToken` and `VocabularyImportTest.aLexiconCollisionIsLeftOutAndLoggedByEntryIdNeverByToken`. Variants, universal entries and mark-free spellings are in `leavesOutVariantsUniversalTermsAndSpellingsThatDifferOnlyByMarks`.
-4. `scripts/vocab/coverage.sh` before and after, in the PR and in `PROGRESS.md`.
-5. `./scripts/verify.sh` passed locally (2m17s).
+4. `scripts/vocab/coverage.sh` before and after, in the PR and in `PROGRESS.md`. With the owner's option D (2026-10-01): known tokens 46.9% to 73.2%, items fully known 95 to 232, verdicts ALLOW/BLOCK/REVIEW 100/448/187 to 170/447/118.
+5. `./scripts/verify.sh` passed locally (2m17s), and again after round 1 of review.
 
 ## Plan
 
@@ -71,8 +71,8 @@ Turn the sources the owner approved in `data/benign-vocab/SOURCES.md` into benig
 
 ## Follow-ups
 
-- **Activate which lists** (inbox, 2026-09-30): more coverage lets 28 expected-BLOCK golden items through as ALLOW. The PR ships every list; the owner chooses A to D.
-- **Lexicon gaps behind the 28 ids** (H-002 curators): the items are listed by id in the inbox item. A phrase or term closes each.
+- **Activate which lists:** answered D by the owner on 2026-10-01. Everything but Leipzig is active; the Leipzig lists are candidates under `data/candidates/leipzig/`. Expected-BLOCK items answered ALLOW go from 17 to 42 (45 with Leipzig).
+- **Lexicon gaps behind the new false allows** (H-002 curators): the items are listed by id in the inbox item (28 with Leipzig; 25 of them stay under D). A phrase or term closes each.
 - **Stats SA census place names** (proposed task): a human downloads the Census 2011 main-place and sub-place names (statssa.gov.za has a bot check), then an importer reads that file, pinned like the others.
 - **Wikidata names without a native label** (proposed task): items without P1705 are missed. A fallback on `mul` and `en` labels timed out as one query, so split it by kind or by batches of items.
 - **More Leipzig corpora** (proposed task): only five South African corpora were found by name. Add the others (sot, tsn, tso, ven, ssw, nbl) if Leipzig publishes a listing that a script may read.

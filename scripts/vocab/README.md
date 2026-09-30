@@ -1,6 +1,6 @@
 # Benign-vocabulary importers (T-044)
 
-One importer per source that `data/benign-vocab/SOURCES.md` marks **Use**. Each downloads a pinned file, derives tokens, leaves out every token that is a lexicon spelling, and writes `data/benign-vocab/<kind>-<source>.txt` with the header `data/benign-vocab/README.md` asks for. Import nothing that `SOURCES.md` does not approve.
+One importer per source that `data/benign-vocab/SOURCES.md` marks **Use**. Each downloads a pinned file, derives tokens, leaves out every token that is a lexicon spelling, and writes `data/benign-vocab/<kind>-<source>.txt` with the header `data/benign-vocab/README.md` asks for. The Leipzig lists go to `data/candidates/leipzig/` instead, which the engine never loads (the owner's choice, 2026-10-01, below). Import nothing that `SOURCES.md` does not approve.
 
 ```bash
 scripts/vocab/import-geonames.sh          # or import-osm, import-wikidata, import-nchlt, import-leipzig, import-hunspell
@@ -15,6 +15,8 @@ The importers need the network and are never part of `verify.sh`. Their tests ar
 
 - **Code.** Java in core's test tree, `za.co.screenwise.core.vocabimport`, run by the `vocab` Maven profile (`run.sh` calls `./mvnw -Pvocab -pl screenwise-core process-test-classes`). Java so that the importers use the engine's own rules: what a token is (`Words`, the primary normaliser) and when a token is a lexicon spelling (`DataSetValidator.findings()`). An imported file cannot disagree with validation. The test tree, because core main does no I/O.
 - **Pins.** `pins.tsv` holds one row per download: id, URL, SHA-256 of the exact file, the day it was retrieved. Files are cached in `$SCREENWISE_VOCAB_CACHE` (default `~/.cache/screenwise-vocab`), outside the repository, at `<id>/<sha256>`. A file whose hash differs from its pin is refused, so a rerun either uses the pinned bytes or stops. `--refresh` downloads, hashes and re-pins, and the diff of `pins.tsv` shows what changed.
+- **Contact.** Requests carry the User-Agent `ScreenwiseVocabularyImport/1.0`. Some services (Wikidata's query service among them) ask for a contact: set `SCREENWISE_VOCAB_CONTACT` in your shell when you run an import, and it is added in brackets. Never commit it; nothing in the repository sets it.
+- **Limits.** A streamed archive member over 4 GiB, or a file or member read whole (dictionary, README, answer) over 64 MiB, is refused rather than read.
 - **Reproducible.** The same pinned files and the same lexicon give the same bytes: tokens are sorted by code unit and deduplicated, and every header value comes from the pin, not the clock. Each source's test imports its sample twice and compares both runs with a checked-in expected file.
 - **Tokens.** The tokens the engine reads in the source text, taken as written, lower-cased with `Locale.ROOT`, composed (NFC), with `’` and `‐` written as `'` and `-`. Tokens holding a digit (numbers are not benign by default, design 5.3), emoji, and anything that would not load as one token are dropped.
 - **Lexicon spellings.** Every file goes through `DataSetValidator` together with `data/lexicon/*.csv`, read at run time. Each token that validation would report as a finding (term, variant, or the same once marks are dropped; universal entries too) is left out. The log names the entry ids and rules, never a token. So imported files produce no findings. When the lexicon changes, rerun the imports.
@@ -28,8 +30,8 @@ The importers need the network and are never part of `verify.sh`. Their tests ar
 | `import-osm.sh` | `places-za-osm.txt` | Geofabrik `south-africa-260101-free.shp.zip` (Geofabrik keeps each 1 January extract) | `name` of every feature in the places, POI, places-of-worship, road, transport, water, waterway, natural and land-use layers; not buildings, railways or traffic |
 | `import-wikidata.sh` | `names-first-za-wikidata.txt`, `names-surnames-za-wikidata.txt` | the JSON answer to `wikidata-names.rq` | given and family names borne by people with South African citizenship, as each name item writes itself (P1705) |
 | `import-nchlt.sh` | `words-<lang>-nchlt.txt`, eleven languages | SADiLaR NCHLT text corpora (2014 releases; the SHA-256 pins match SADiLaR's own MD5s) | tokens of the CLEAN corpus, counted by us |
-| `import-leipzig.sh` | `words-{af,en,zu,xh,nso}-leipzig.txt` | Leipzig downloadable corpora `afr_mixed_2019_1M`, `eng-za_web_2019_1M`, `zul_mixed_2014_100K`, `xho_mixed_2016_30K`, `nso_mixed_2013_10K` | tokens of the sentences file, counted by us; never the `-words.txt` member or the web service's frequency data (CC BY-NC, excluded) |
-| `import-hunspell.sh` | `words-<lang>-hunspell.txt`, ten languages, and `LICENCE-<locale>-hunspell.md` | LibreOffice `af_ZA` at commit `32b006a2`; the Translate.org.za dictionaries for the other nine as Mozilla add-on packages | `.dic` stems with affix flags stripped, in the `.aff` file's encoding; affixes are not expanded. The README, which carries the licence, is kept beside the list |
+| `import-leipzig.sh` | `../candidates/leipzig/words-{af,en,zu,xh,nso}-leipzig.txt` (candidates, not loaded) | Leipzig downloadable corpora `afr_mixed_2019_1M`, `eng-za_web_2019_1M`, `zul_mixed_2014_100K`, `xho_mixed_2016_30K`, `nso_mixed_2013_10K` | tokens of the sentences file, counted by us; never the `-words.txt` member or the web service's frequency data (CC BY-NC, excluded) |
+| `import-hunspell.sh` | `words-<lang>-hunspell.txt`, ten languages, `LICENCE-<locale>-hunspell.md`, and `LICENCE-zu_ZA-hunspell-gnu-gpl-3.md` | LibreOffice `af_ZA` at commit `32b006a2`; the Translate.org.za dictionaries for the other nine as Mozilla add-on packages | `.dic` stems with affix flags stripped, in the `.aff` file's encoding; affixes are not expanded. The README, which carries the licence, is kept beside the list |
 
 Leipzig has more corpora than these; the five above were the South African ones reachable at `downloads.wortschatz-leipzig.de` on 2026-09-30 (the download page is behind a bot check, so there is no listing to read). Add another by adding a row to `LeipzigSource.CORPORA` and `pins.tsv`.
 
@@ -51,5 +53,19 @@ A corpus word list keeps a token seen at least `minCount` times, and at most the
 
 - `words-af-hunspell.txt` is **reproduced** by `import-hunspell.sh` from the same LibreOffice dictionary, pinned; the only difference is that the lexicon spellings it held are now left out, so validation reports no findings for it.
 - `places-za-cities.txt` (GeoNames-derived, via two GitHub repositories) is **replaced** by `places-za-geonames.txt`, which holds every one of its tokens except one lexicon spelling.
-- The T-045 stand-ins `places-za.txt` and `names-za.txt` are **replaced**: the imported lists hold every one of their tokens.
+- The T-045 stand-ins are **replaced**. `places-za.txt`: all 98 of its tokens are in the GeoNames and OSM lists. `names-za.txt`: 98 of its 113 tokens are in the Wikidata name lists; the other 15 are all still listed by other imports, and 13 of them are also in the owner's `names-first-za.txt` and `names-surnames-za.txt`.
 - `places-za-curated.txt`, `places-za-nature.txt`, `names-first-za.txt`, `names-surnames-za.txt`, `words-traps.txt`, `words-staples-groups-2.txt`, `staples-groups.txt` and `words-en-profanitybench.txt` stay: they are not imports of an approved source, and each holds tokens no import has. The owner regenerates the LLM-drafted ones with the generator in `scripts/vocab/local/`, which stays out of git because it holds lexicon spellings (`.gitignore`).
+
+## Which lists are active (owner, 2026-10-01)
+
+More coverage also lets through names that are hateful by meaning but made of ordinary words: the golden-set items that should BLOCK and have no lexicon hit used to go to REVIEW only because a word was unknown. The owner chose option D of the T-044 inbox item: every import is active except Leipzig, whose lists add no correct ALLOW on the golden set and three false ones. They wait under `data/candidates/leipzig/` (`LeipzigSource.folder()`); activating them means moving them into `data/benign-vocab/` and changing `LeipzigSource.folder()` to match, so a rerun writes them there.
+
+| Lists active | Expected ALLOW answered ALLOW (of 130) | Expected BLOCK answered ALLOW (of 515) |
+| --- | --- | --- |
+| before T-044 | 65 | 17 |
+| all, Leipzig included | 99 | 45 |
+| **all but Leipzig (active)** | **99** | **42** |
+
+## GPL word lists
+
+The isiZulu and Setswana Hunspell lists are derived from GPL works and stay under GPL-3.0-or-later, as their headers say; the owner confirmed their use on 2026-10-01. The Setswana README carries the licence text; for isiZulu the importer keeps the GPL-3.0 text, pinned from gnu.org, as `LICENCE-zu_ZA-hunspell-gnu-gpl-3.md`.

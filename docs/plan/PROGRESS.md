@@ -12,20 +12,28 @@ Newest entry first. One entry per task session. Keep entries short and factual: 
     - Hunspell gives dictionary words: LibreOffice `af_ZA`, and nine Translate.org.za dictionaries from their Mozilla packages.
   - **Runner:** a `vocab` Maven profile, like `perf`. Pins (URL, SHA-256, day) are in `scripts/vocab/pins.tsv`; downloads are cached outside the repo and refused on a hash mismatch; `--refresh` re-pins.
   - **Rules shared with the engine:** tokens follow `Words` and the primary normaliser. Lexicon spellings are left out by running `DataSetValidator.findings()` itself, and the log names entry ids only.
-  - **Data:** 30 files, 665,232 tokens indexed (was 103,735).
+  - **Data:** 30 files, 25 of them active: 641,484 tokens indexed (was 103,735). The 5 Leipzig lists are candidates under `data/candidates/leipzig/` (owner's option D, 2026-10-01), so the engine does not load them.
     - `words-af-hunspell.txt` is reproduced from its pinned dictionary, less 228 lexicon spellings.
-    - `places-za-cities.txt` and the T-045 stand-ins `places-za.txt` and `names-za.txt` are replaced; the imports hold all their tokens.
+    - `places-za-cities.txt` is replaced: 1,026 of its 1,027 tokens are in the GeoNames and OSM lists, and the last is a lexicon spelling.
+    - The T-045 stand-ins are replaced. All 98 tokens of `places-za.txt` are in the place imports. 98 of the 113 in `names-za.txt` are in the Wikidata lists; the other 15 are still listed by other imports, 13 of them also in the owner's name lists.
     - Cross-dataset findings: 326 before, 92 after, none from an import.
   - `scripts/vocab/coverage.sh` prints golden-set coverage by language, aggregates only.
-- **Coverage (curated golden set, 735 items):**
-  - Known tokens 46.9% to 74.9%; items fully known 95 to 253.
-  - Verdicts ALLOW/BLOCK/REVIEW 100/448/187 to 173/447/115.
-  - Expected BLOCK answered ALLOW: 17 to 45. These are 28 items of ordinary words that only unknown words had sent to REVIEW. Inbox item with options A to D; the PR ships A.
+- **Coverage (curated golden set, 735 items), with option D:**
+  - Known tokens 46.9% to 73.2%; items fully known 95 to 232.
+  - Verdicts ALLOW/BLOCK/REVIEW 100/448/187 to 170/447/118.
+  - Expected ALLOW answered ALLOW: 65 to 99. Expected BLOCK answered ALLOW: 17 to 42. The 25 new ones are made of ordinary words; only unknown words had sent them to REVIEW. With Leipzig too it would have been 45 for no gain, hence D.
 - **Decisions:**
   - **Java, not Python.** The two rules that matter (token shape, lexicon collision) are Java, and tests must run in `verify` (ADR 0007).
   - **Test tree,** because core main does no I/O.
   - **Stats SA not imported:** statssa.gov.za serves a JavaScript bot check. The Leipzig download page has one too; its corpora were found by file name.
   - **The owner's generator** moved to `scripts/vocab/local/`, git-ignored, because it holds lexicon spellings.
+  - **Owner, 2026-10-01:** option D. The isiZulu and Setswana lists are derived from GPL works and stay under GPL-3.0-or-later, as their headers say; the owner confirmed their use. The GPL-3.0 text is kept beside the isiZulu list.
+  - **Review round 1:**
+    - Requests carry a neutral User-Agent, plus a contact only if `SCREENWISE_VOCAB_CONTACT` is set.
+    - Reads are capped at 4 GiB streamed and 64 MiB in memory.
+    - A byte order mark no longer hides a Hunspell `SET` line, and falling back to ISO 8859-1 is logged.
+    - Re-pinning happens only after a successful import.
+    - A test word that was a lexicon spelling was replaced.
 - **Traps:**
   - One NCHLT zip has non-UTF-8 member names, so `ZipFile` needs ISO 8859-1.
   - The English NCHLT corpus sits in `1.Corpus/`.
