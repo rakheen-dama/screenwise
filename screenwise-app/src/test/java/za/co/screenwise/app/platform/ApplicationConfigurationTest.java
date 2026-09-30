@@ -11,9 +11,43 @@ import org.springframework.core.io.ClassPathResource;
 class ApplicationConfigurationTest {
 
     private static Properties defaults() {
+        return load("application.yml");
+    }
+
+    private static Properties load(String file) {
         var yaml = new YamlPropertiesFactoryBean();
-        yaml.setResources(new ClassPathResource("application.yml"));
+        yaml.setResources(new ClassPathResource(file));
         return java.util.Objects.requireNonNull(yaml.getObject());
+    }
+
+    @Test
+    void behindTheProxyTheSessionCookieIsSecureAndHttpsIsBelieved() {
+        // The TLS terminator's X-Forwarded-Proto makes requests secure, which is also what turns on
+        // Spring Security's HSTS header; staging.spec.ts proves both through prof-staging's proxy.
+        Properties production = load("application-prod.yml");
+
+        assertThat(production.getProperty("server.servlet.session.cookie.secure"))
+                .isEqualTo("true");
+        assertThat(production.getProperty("server.forward-headers-strategy")).isEqualTo("native");
+    }
+
+    @Test
+    void theDefaultProfileNeitherTrustsForwardedHeadersNorMarksCookiesSecure() {
+        // Without a proxy in front, a client could claim https; prof-dev runs on plain http.
+        Properties properties = defaults();
+
+        assertThat(properties.getProperty("server.forward-headers-strategy")).isNull();
+        assertThat(properties.getProperty("server.servlet.session.cookie.secure"))
+                .isNull();
+    }
+
+    @Test
+    void healthDetailsAreShownOnlyToOperators() {
+        Properties properties = defaults();
+
+        assertThat(properties.getProperty("management.endpoint.health.show-details"))
+                .isEqualTo("when-authorized");
+        assertThat(properties.getProperty("management.endpoint.health.roles")).isEqualTo("SCOPE_screenwise.ops");
     }
 
     @Test
