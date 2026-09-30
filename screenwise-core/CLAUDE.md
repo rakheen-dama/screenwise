@@ -12,5 +12,6 @@
 - Snapshot build failures name the component, entry id and field, never a value: the app logs them when a reload fails.
 - Every package gets a `package-info.java` with `@NullMarked`; `CoreArchitectureTest` fails without it.
 - Hot-path code must not allocate carelessly: no regex compilation, no stream pipelines, no boxing inside per-character loops.
+- The benign-vocabulary importers (`vocabimport`, T-044) live in the test tree because they download and write files; the `vocab` profile runs them (`scripts/vocab/`), never `verify`. They reuse `Words`, the primary normaliser and `DataSetValidator.findings()`, so keep those the single source of the token and collision rules.
 - Tests use synthetic tokens from the test fixtures (for example `zzbadword`, `zzslur`). Never put real offensive terms in Java sources or tests. See `docs/standards/sensitive-content.md`.
 - Coverage gate here is 90% line, 85% branch. Property tests (a law checked over many inputs) are welcome for normalisation and matching, written in plain JUnit; there is no property-testing library (see `docs/standards/testing-strategy.md`).

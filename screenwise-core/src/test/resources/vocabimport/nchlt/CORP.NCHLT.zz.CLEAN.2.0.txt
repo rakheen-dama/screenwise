@@ -1,0 +1,11 @@
+﻿______________________________________________________________
+License: Creative Commons Attribution 2.5 South Africa
+URL: http://creativecommons.org/licenses/by/2.5/za/
+Name and version: NCHLT Clean Sample Text Corpus v2.0
+______________________________________________________________
+
+<fn>sample-document.txt</fn>
+Umphakathi uzobamba umhlangano. Umphakathi uyamema.
+Umhlangano wokugcina stokvel. Zzbadword zzbadword stokvel 2024 2024.
+<fn>second.txt</fn>
+Umhlangano womphakathi. Isikhathi.

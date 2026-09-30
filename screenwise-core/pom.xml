@@ -168,5 +168,43 @@
         </plugins>
       </build>
     </profile>
+    <!--
+      Benign-vocabulary importers (T-044): scripts/vocab/run.sh and coverage.sh, which run
+      ./mvnw -Pvocab -pl screenwise-core process-test-classes -Dvocab.main=... -Dvocab.args=...
+      The importers live in core's test tree (za.co.screenwise.core.vocabimport) because they download and write
+      files, which core main never does; their tests run in verify on checked-in samples, offline. This profile
+      only runs one of them on the test class path once the tests compile. No test runs.
+    -->
+    <profile>
+      <id>vocab</id>
+      <properties>
+        <vocab.main>za.co.screenwise.core.vocabimport.VocabImport</vocab.main>
+        <vocab.args/>
+      </properties>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>exec-maven-plugin</artifactId>
+            <version>${exec-maven-plugin.version}</version>
+            <executions>
+              <execution>
+                <id>vocab</id>
+                <phase>process-test-classes</phase>
+                <goals>
+                  <goal>exec</goal>
+                </goals>
+                <configuration>
+                  <!-- The JDK that runs Maven, not whichever java is first on the PATH. -->
+                  <executable>${java.home}/bin/java</executable>
+                  <classpathScope>test</classpathScope>
+                  <commandlineArgs>-Xmx4g -classpath %classpath ${vocab.main} ${vocab.args}</commandlineArgs>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
   </profiles>
 </project>

@@ -1,0 +1,1 @@
+Synthetic packaged dictionary README

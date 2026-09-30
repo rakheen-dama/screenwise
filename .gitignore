@@ -34,3 +34,7 @@ __pycache__/
 
 # Model artefacts are stored in object storage, not git
 *.onnx
+
+# Owner's local generator for the LLM-drafted vocabulary lists (T-044). It holds lexicon
+# spellings, so it is never committed (docs/standards/sensitive-content.md).
+scripts/vocab/local/

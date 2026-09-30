@@ -1,0 +1,6 @@
+1001	Riverbank	Riverbank	Rivierbank,Zzalternate	-26.0	28.0	P	PPL	ZA		06				0		1500	Africa/Johannesburg	2026-09-30
+1002	Stokvel Hill	Stokvel Hill		-26.0	28.0	T	HLL	ZA		06				0		1500	Africa/Johannesburg	2026-09-30
+1003	Tšhwane Spruit	Tshwane Spruit		-26.0	28.0	H	STM	ZA		06				0		1500	Africa/Johannesburg	2026-09-30
+1004	Farm 123 Zzbadword	Farm 123 Zzbadword		-26.0	28.0	S	FRM	ZA		06				0		1500	Africa/Johannesburg	2026-09-30
+1005	O’Brien's Kloof	O'Brien's Kloof		-26.0	28.0	T	VAL	ZA		06				0		1500	Africa/Johannesburg	2026-09-30
+1006	Riverbank	Riverbank		-26.0	28.0	P	PPLX	ZA		06				0		1500	Africa/Johannesburg	2026-09-30
