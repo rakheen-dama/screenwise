@@ -100,6 +100,10 @@ screenwise:
       deep-review:
         capacity: 20
         per-second: 5
+      # Appeals put work in front of reviewers every client shares.
+      appeal:
+        capacity: 10
+        per-second: 1
       # clients:
       #   <client id>:
       #     screen: { capacity: 200, per-second: 100 }

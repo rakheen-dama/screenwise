@@ -61,16 +61,17 @@ class QueueControllerTest {
     }
 
     @Test
-    void anAppealShowsItsReasonCodeAndTheUsersReasonBlurredWhenTheTextIsSevere() throws Exception {
+    void anAppealShowsItsReasonCodeAndTheUsersReasonAlwaysBlurred() throws Exception {
         store.rows.add(
-                new QueueRow(ITEM, DECISION, "client-a", "APPEAL", AT, "zzslur club", "Named after a river.", true));
+                new QueueRow(ITEM, DECISION, "client-a", "APPEAL", AT, "qwxv plonk", "Named after a river.", false));
 
         mvc.perform(get("/admin/queue/items"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("<span data-testid=\"queue-reason\">APPEAL</span>")))
                 .andExpect(content()
                         .string(containsString(
-                                "<p data-testid=\"appeal-reason\" class=\"severe\">Named after a river.</p>")));
+                                "<p class=\"severe\" data-testid=\"appeal-reason\">Named after a river.</p>")))
+                .andExpect(content().string(containsString("<span data-testid=\"queue-text\">qwxv plonk</span>")));
     }
 
     @Test

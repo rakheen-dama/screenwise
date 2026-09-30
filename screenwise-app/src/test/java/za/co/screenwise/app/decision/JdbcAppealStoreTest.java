@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -52,8 +51,7 @@ class JdbcAppealStoreTest {
         verify(jdbc).sql(sql.capture());
         assertThat(sql.getValue())
                 .contains("'APPEAL', 'OPEN', :appealReason")
-                .contains(
-                        "on conflict (client_id, decision_id) where reason = 'APPEAL' and status = 'OPEN' do nothing");
+                .contains("on conflict (client_id, decision_id) where status = 'OPEN' do nothing");
         verify(statement).param("id", id);
         verify(statement).param("clientId", "client-a");
         verify(statement).param("decisionId", decisionId);
@@ -62,13 +60,18 @@ class JdbcAppealStoreTest {
     }
 
     @Test
-    void anAppealAlreadyOpenAnswersWithItsIdReadForTheSameClient() {
+    void anItemAlreadyOpenWhateverItsReasonAnswersWithItsIdReadForTheSameClient() {
         UUID open = UUID.randomUUID();
         when(statement.update()).thenReturn(0);
         when(openQuery.optional()).thenReturn(Optional.of(open));
 
         assertThat(store.open(decisionId, "client-b", null)).isEqualTo(open);
-        verify(jdbc).sql(contains("select id from review_queue_item"));
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        verify(jdbc, times(2)).sql(sql.capture());
+        assertThat(sql.getAllValues().get(1))
+                .contains("select id from review_queue_item")
+                .contains("status = 'OPEN'")
+                .doesNotContain("reason");
         verify(statement, times(2)).param("clientId", "client-b");
         verify(statement, times(2)).param("decisionId", decisionId);
     }

@@ -15,8 +15,9 @@ import za.co.screenwise.app.security.ClientId;
  *
  * <ul>
  *   <li>Another client's decision is 404, like one that does not exist.
- *   <li>While the client has an appeal of the decision open, another appeal answers with it and
- *       queues nothing, whatever its reason.
+ *   <li>While the decision has an open queue item, an earlier appeal or a deep-review escalation,
+ *       an appeal answers with that item and queues nothing, whatever its reason: a reviewer decides
+ *       a decision once at a time.
  *   <li>A decision past its retention period is 409: the reviewer could see only its hash.
  *   <li>The optional reason is screened text: at most {@value #REASON_MAX_CODE_POINTS} code points,
  *       no control characters, never logged. A blank reason counts as none.

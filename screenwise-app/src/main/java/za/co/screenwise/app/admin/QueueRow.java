@@ -13,9 +13,9 @@ import org.jspecify.annotations.Nullable;
  * @param reason why it is queued: {@code DEEP_REVIEW_ESCALATED} or {@code APPEAL}
  * @param createdAt when it was queued
  * @param text the screened text; null while the async writer has not stored the decision yet
- * @param appealReason what the user wrote in an appeal; null for other items, an appeal without
- *     one, or one past retention
- * @param severe true if any signal was SEVERE: the text and the appeal reason are blurred until clicked
+ * @param appealReason what the user wrote in an appeal, unscreened and so always blurred until
+ *     clicked; null for other items, an appeal without one, or one past retention
+ * @param severe true if any signal was SEVERE: the text is blurred until clicked
  */
 record QueueRow(
         UUID itemId,

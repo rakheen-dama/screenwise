@@ -53,6 +53,8 @@ class JdbcDeepReviewRepositoryTest {
 
         verify(jdbc).sql(contains("insert into deep_review"));
         verify(jdbc).sql(contains("insert into review_queue_item"));
+        // An open appeal of the decision is already the item a reviewer decides (T-035).
+        verify(jdbc).sql(contains("on conflict (client_id, decision_id) where status = 'OPEN' do nothing"));
         verify(statement, times(2)).param("clientId", "client-a");
         verify(statement, times(2)).param("decisionId", decisionId);
         verify(statement).param("reason", JdbcDeepReviewRepository.QUEUE_REASON);

@@ -5,8 +5,9 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * The answer to an appeal: the queue item a human reviewer will decide. A repeated appeal while one
- * is open answers with the same item. Poll {@code GET /v1/decisions/{id}} for the outcome.
+ * The answer to an appeal: the queue item a human reviewer will decide. While the decision has an
+ * open item (an earlier appeal or a deep-review escalation), an appeal answers with that item. Poll
+ * {@code GET /v1/decisions/{id}} for the outcome.
  *
  * @param appealId the review queue item
  * @param decisionId the decision appealed

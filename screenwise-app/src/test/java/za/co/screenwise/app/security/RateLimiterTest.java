@@ -28,7 +28,22 @@ class RateLimiterTest {
     private static ApiLimitProperties.RateLimits limits(
             int screen, int deepReview, Map<String, ApiLimitProperties.ClientLimits> clients) {
         return new ApiLimitProperties.RateLimits(
-                new TokenBucket.Limit(screen, 1), new TokenBucket.Limit(deepReview, 1), clients);
+                new TokenBucket.Limit(screen, 1), new TokenBucket.Limit(deepReview, 1), APPEALS, clients);
+    }
+
+    private static final TokenBucket.Limit APPEALS = new TokenBucket.Limit(1, 1);
+
+    @Test
+    void appealsHaveTheirOwnBucketAndOverride() {
+        var override = new ApiLimitProperties.ClientLimits(null, null, new TokenBucket.Limit(2, 1));
+        var limiter = limiter(limits(1, 1, Map.of("client-a", override)), 100);
+
+        assertThat(limiter.take(A, Kind.SCREEN)).isZero();
+        assertThat(limiter.take(A, Kind.APPEAL)).isZero();
+        assertThat(limiter.take(A, Kind.APPEAL)).isZero();
+        assertThat(limiter.take(A, Kind.APPEAL)).isPositive();
+        assertThat(limiter.take(B, Kind.APPEAL)).isZero();
+        assertThat(limiter.take(B, Kind.APPEAL)).isPositive();
     }
 
     @Test
@@ -53,7 +68,7 @@ class RateLimiterTest {
 
     @Test
     void aClientOverrideReplacesTheDefaultForThatClientAndKindOnly() {
-        var override = new ApiLimitProperties.ClientLimits(new TokenBucket.Limit(3, 1), null);
+        var override = new ApiLimitProperties.ClientLimits(new TokenBucket.Limit(3, 1), null, null);
         var limiter = limiter(limits(1, 1, Map.of("client-a", override)), 100);
 
         assertThat(limiter.take(A, Kind.SCREEN)).isZero();
@@ -94,8 +109,8 @@ class RateLimiterTest {
 
     @Test
     void atTheCapTheMapIsSweptAtMostOncePerIntervalSoNewClientsCannotForceAScanEachTime() {
-        var fastRefill =
-                new ApiLimitProperties.RateLimits(new TokenBucket.Limit(1, 10), new TokenBucket.Limit(1, 10), Map.of());
+        var fastRefill = new ApiLimitProperties.RateLimits(
+                new TokenBucket.Limit(1, 10), new TokenBucket.Limit(1, 10), APPEALS, Map.of());
         var limiter = limiter(fastRefill, 2);
         limiter.take(A, Kind.SCREEN);
         limiter.take(B, Kind.SCREEN);

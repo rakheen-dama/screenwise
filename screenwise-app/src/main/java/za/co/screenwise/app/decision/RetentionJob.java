@@ -56,8 +56,13 @@ class RetentionJob {
             return;
         }
         Instant cutoff = clock.instant().minus(period);
+        hashDecisionText(cutoff, hasher);
+        // Apart from the hashing, so a decision that keeps failing to hash cannot hold reasons back.
+        clearAppealReasons(cutoff);
+    }
+
+    private void hashDecisionText(Instant cutoff, TextHasher hasher) {
         int total = 0;
-        int cleared = 0;
         try {
             int batch;
             do {
@@ -65,7 +70,6 @@ class RetentionJob {
                 total += batch;
                 hashed.increment(batch);
             } while (batch == batchSize);
-            cleared = store.clearAppealReasons(cutoff);
         } catch (RuntimeException e) {
             failures.increment();
             log.warn(
@@ -76,6 +80,18 @@ class RetentionJob {
         }
         if (total > 0) {
             log.info("Retention hashed the original text of {} decisions created before {}", total, cutoff);
+        }
+    }
+
+    private void clearAppealReasons(Instant cutoff) {
+        int cleared;
+        try {
+            cleared = store.clearAppealReasons(cutoff);
+        } catch (RuntimeException e) {
+            failures.increment();
+            log.warn(
+                    "Retention could not clear appeal reasons: {}", e.getClass().getName());
+            return;
         }
         if (cleared > 0) {
             log.info("Retention cleared the reasons of {} appeals queued before {}", cleared, cutoff);

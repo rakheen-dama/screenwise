@@ -30,6 +30,7 @@ final class FakeRetentionStore implements RetentionStore {
     final List<Instant> cutoffs = new ArrayList<>();
     final List<Integer> limits = new ArrayList<>();
     boolean fail;
+    boolean failClearing;
 
     Row add(Instant createdAt, String text) {
         Row row = new Row(createdAt, text, text.toLowerCase(Locale.ROOT));
@@ -57,7 +58,7 @@ final class FakeRetentionStore implements RetentionStore {
 
     @Override
     public int clearAppealReasons(Instant cutoff) {
-        if (fail) {
+        if (failClearing) {
             throw new IllegalStateException("database unavailable");
         }
         appealCutoffs.add(cutoff);

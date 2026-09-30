@@ -10,18 +10,19 @@ import org.springframework.stereotype.Component;
 @Component
 class JdbcAppealStore implements AppealStore {
 
-    // review_queue_item_open_appeal allows one OPEN appeal per client and decision; a concurrent insert
-    // waits for the other transaction and, once it commits, does nothing. The predicate is literal
-    // because ON CONFLICT infers a partial index only from a WHERE clause that implies the index's.
+    // review_queue_item_one_open allows one OPEN item per client and decision, whatever its reason; a
+    // concurrent insert waits for the other transaction and, once it commits, does nothing. The
+    // predicate is literal because ON CONFLICT infers a partial index only from a WHERE clause that
+    // implies the index's.
     private static final String INSERT = """
             insert into review_queue_item (id, decision_id, client_id, reason, status, appeal_reason)
             values (:id, :decisionId, :clientId, 'APPEAL', 'OPEN', :appealReason)
-            on conflict (client_id, decision_id) where reason = 'APPEAL' and status = 'OPEN' do nothing
+            on conflict (client_id, decision_id) where status = 'OPEN' do nothing
             """;
 
     private static final String OPEN = """
             select id from review_queue_item
-            where client_id = :clientId and decision_id = :decisionId and reason = 'APPEAL' and status = 'OPEN'
+            where client_id = :clientId and decision_id = :decisionId and status = 'OPEN'
             """;
 
     // Each round either inserts or finds the open item, unless a reviewer resolves that item in between;

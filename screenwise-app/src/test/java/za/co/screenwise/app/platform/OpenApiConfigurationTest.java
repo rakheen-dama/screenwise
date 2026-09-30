@@ -79,7 +79,7 @@ class OpenApiConfigurationTest {
         assertThat(responses(api, "GET", "/v1/decisions/{id}"))
                 .containsOnlyKeys("200", "400", "401", "403", "404", "406", "503");
         assertThat(responses(api, "POST", "/v1/decisions/{id}/appeal"))
-                .containsOnlyKeys("200", "400", "401", "403", "404", "406", "409", "413", "415", "503");
+                .containsOnlyKeys("200", "400", "401", "403", "404", "406", "409", "413", "415", "429", "503");
         assertThat(responses(api, "GET", "/v1/taxonomy"))
                 .containsOnlyKeys("200", "304", "401", "403", "406")
                 .hasEntrySatisfying("304", response -> {

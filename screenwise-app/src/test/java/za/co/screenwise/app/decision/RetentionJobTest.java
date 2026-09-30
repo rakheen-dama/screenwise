@@ -51,6 +51,25 @@ class RetentionJobTest {
     }
 
     @Test
+    void reasonsAreClearedEvenWhenHashingFailsAndEachFailureIsCounted() {
+        store.add(NOW.minus(Duration.ofDays(400)), "Riverbank Runners Club");
+        store.appealReasons.add(NOW.minus(Duration.ofDays(400)));
+        store.fail = true;
+        RetentionJob job = job(true, 500);
+
+        job.run();
+
+        assertThat(store.appealReasons).isEmpty();
+        assertThat(meters.counter("screenwise.retention.failures").count()).isEqualTo(1.0);
+
+        store.fail = false;
+        store.failClearing = true;
+        assertThatCode(job::run).doesNotThrowAnyException();
+        assertThat(store.rows.getFirst().hashed).isTrue();
+        assertThat(meters.counter("screenwise.retention.failures").count()).isEqualTo(2.0);
+    }
+
+    @Test
     void onItHashesOriginalTextOlderThanThePeriodAndLeavesTheRest() {
         FakeRetentionStore.Row old = store.add(NOW.minus(PERIOD).minusSeconds(1), "Riverbank Runners Club");
         FakeRetentionStore.Row recent = store.add(NOW.minus(PERIOD).plusSeconds(1), "Hillside Readers");
