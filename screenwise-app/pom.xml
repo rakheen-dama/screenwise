@@ -115,17 +115,6 @@
       <artifactId>checker-qual</artifactId>
       <scope>provided</scope>
     </dependency>
-    <!--
-      DEMONSTRATION ONLY (T-039 acceptance criterion 1), reverted in the next commit: commons-text
-      1.9 has a critical advisory (CVE-2022-42889) with a fix, so CI's image scan must fail on it.
-      Unused; runtime scope only so it lands in the image.
-    -->
-    <dependency>
-      <groupId>org.apache.commons</groupId>
-      <artifactId>commons-text</artifactId>
-      <version>1.9</version>
-      <scope>runtime</scope>
-    </dependency>
     <!-- Used directly for @NullMarked; declared rather than borrowed from Spring's transitive one. -->
     <dependency>
       <groupId>org.jspecify</groupId>
