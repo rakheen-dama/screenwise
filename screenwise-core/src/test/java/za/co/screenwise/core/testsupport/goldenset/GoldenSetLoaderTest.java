@@ -363,10 +363,19 @@ class GoldenSetLoaderTest {
         ObjectNode node = valid();
         node.set(
                 "tags",
-                JSON.readTree(
-                        "[\"trap\",\"evasion\",\"codeswitch\",\"injection\",\"restricted\",\"regression\",\"uncertainty\"]"));
+                JSON.readTree("[\"trap\",\"evasion\",\"codeswitch\",\"injection\",\"restricted\",\"regression\","
+                        + "\"uncertainty\",\"agglutination\",\"codeswitch-af\",\"codeswitch-en\",\"context\",\"kaaps\","
+                        + "\"mild\",\"political\",\"scam\",\"slang\",\"spacing\",\"targeted\",\"unicode\"]"));
 
-        assertThat(parse(node).entries().getFirst().tags()).hasSize(7);
+        assertThat(parse(node).entries().getFirst().tags()).containsExactlyInAnyOrder(GoldenTag.values());
+    }
+
+    @Test
+    void aTagIsWrittenWithHyphensNotUnderscores() {
+        ObjectNode node = valid();
+        node.set("tags", JSON.readTree("[\"codeswitch_en\"]"));
+
+        assertThat(parse(node).problems()).isNotEmpty();
     }
 
     @Test

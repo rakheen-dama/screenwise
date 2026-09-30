@@ -49,3 +49,12 @@ No independently documented South African hate-speech dataset (Afrikaans, Sesoth
 
 - **The owner** approves this table by merging the PR. The Stats SA row was approved on 2026-09-25.
 - **Agents** write the importers for approved rows (T-024 onwards): download, derive word lists, and write files with the source and licence in the header. They never scrape a source that is not approved here.
+
+## Added 2026-09-30 (Claude, for the owner's approval)
+
+| Source | What it gives | Licence (where found) | Status | Notes |
+| --- | --- | --- | --- | --- |
+| **lutangar/cities.json** (GitHub) | 975 South African populated places, GeoNames-derived | **CC BY 4.0** (repository README) | **Use** | Tokenised into `places-za-cities.txt`; credit GeoNames and the repository. GeoNames itself was unreachable from the build environment. |
+| **datasets/world-cities** (GitHub, Open Knowledge Foundation) | 304 South African cities with province names | **CC BY 4.0** data (README); code MIT | **Use** | Merged into `places-za-cities.txt`; credit GeoNames. |
+| **LibreOffice `af_ZA` Hunspell dictionary** (Translate.org.za) | 100,636 Afrikaans word forms after stripping affix flags | **LGPL**, parts BSD and public domain (`README_af_ZA.txt`, kept as `LICENCE-af_ZA-hunspell.md`) | **Use** | `words-af-hunspell.txt`. A general dictionary lists vulgar words too; validation reports those as expected lexicon findings and the lexicon wins. Contains place and surname forms such as bafokeng and mofokeng. |
+| `places-za-curated.txt`, `places-za-nature.txt`, `names-first-za.txt`, `names-surnames-za.txt`, `words-traps.txt`, `words-staples-groups-2.txt` | Knowledge-drafted lists: 1,080 place tokens incl. townships and suburbs, 238 nature names, 687 first names, 607 surnames, 286 Scunthorpe-type trap words, 680 group-name staples and function words | Owner's own | **In use, unreviewed** | LLM draft (Claude), 2026-09-30. Regenerate from `scripts/vocab/curated.py`. Stand-ins until the Wikidata, GeoNames and SADiLaR imports (T-044). |
