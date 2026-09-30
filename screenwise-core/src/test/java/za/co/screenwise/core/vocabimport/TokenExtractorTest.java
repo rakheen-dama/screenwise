@@ -46,16 +46,16 @@ class TokenExtractorTest {
     @Test
     void keepsMarksAndComposesThem() {
         // e + combining acute composes to é, the form the validator compares after NFC.
-        assertThat(tokens("Ntate Tšhwane Vénda")).containsExactly("ntate", "tšhwane", "vénda");
+        assertThat(tokens("Polokwane Tšhwane Ve\u0301nda")).containsExactly("polokwane", "tšhwane", "vénda");
     }
 
     @Test
     void dropsInvisibleCharactersInsideAWordRatherThanKeepingThemInTheToken() {
-        assertThat(tokens("river​bank")).isEmpty();
+        assertThat(tokens("river\u200Bbank")).isEmpty();
     }
 
     @ParameterizedTest
-    @CsvSource({"İstanbul,i̇stanbul", "ÇAKIR,çakir", "STRASSE,strasse"})
+    @CsvSource({"İstanbul,i\u0307stanbul", "ÇAKIR,çakir", "STRASSE,strasse"})
     void lowerCasesWithTheRootLocale(String raw, String expected) {
         assertThat(tokens(raw)).containsExactly(expected);
     }

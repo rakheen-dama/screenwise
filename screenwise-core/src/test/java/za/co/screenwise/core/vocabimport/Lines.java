@@ -21,7 +21,7 @@ final class Lines {
         BufferedReader reader = new BufferedReader(new InputStreamReader(in, charset), 1 << 16);
         boolean first = true;
         for (String line = reader.readLine(); line != null; line = reader.readLine()) {
-            if (first && line.startsWith("﻿")) {
+            if (first && line.startsWith("\uFEFF")) {
                 line = line.substring(1);
             }
             first = false;

@@ -49,7 +49,7 @@ final class Samples {
     }
 
     /**
-     * A pin for a sample input. Its hash is the id's, not the archive's: an archive built here may
+     * A pin for a sample input. Its hash is the id's, not the archive's: an archive built by these tests may
      * compress differently on another JDK, and only the fetcher checks hashes.
      */
     static Pin pin(String id) {
