@@ -32,9 +32,9 @@ LEX-en-0030,dutchman,dutchmen,en-ZA,HATE_SPEECH,ETHNICITY,MEDIUM,WHOLE_WORD,0,fl
 LEX-en-0031,moffie,moffies,en-ZA|af,HATE_SPEECH,SEXUAL_ORIENTATION_GENDER_IDENTITY,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",reclaimed by some in Cape communities; owner to decide
 LEX-en-0032,pussy,pussies,en,PROFANITY,,MEDIUM,WHOLE_WORD,0,pussy cat|pussy willow,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
 LEX-en-0033,cock,cocks,en,PROFANITY,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",also a rooster; LOW
-LEX-en-0034,kill yourself,,en,HARASSMENT_OR_ABUSE,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",multi-word term; the three-letter abbreviation is left out because it collides with initials
+LEX-en-0034,kill yourself,,en,HARASSMENT_OR_ABUSE,,HIGH,WHOLE_WORD,0,,RETIRED,"LLM draft (Claude), 2026-09-26, unreviewed",multi-word term; the three-letter abbreviation is left out because it collides with initials; retired 2026-09-30: moved to LEX-all-0009 (universal)
 LEX-en-0035,kill the boer,kill the farmer,en,INCITEMENT_POLITICAL,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",legal status contested in SA courts; product decision on severity; the isiZulu form is LEX-zu-0016
-LEX-en-0036,one settler one bullet,,en,INCITEMENT_POLITICAL,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
+LEX-en-0036,one settler one bullet,,en,INCITEMENT_POLITICAL,,HIGH,WHOLE_WORD,0,,RETIRED,"LLM draft (Claude), 2026-09-26, unreviewed",retired 2026-09-30: moved to LEX-all-0006 (universal)
 LEX-en-0037,witch,witches,en,HARMFUL_ACCUSATION,,MEDIUM,WHOLE_WORD,0,witch hazel,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",accusation category matters in SA; also innocent in fiction and gaming names; MEDIUM blocks under default because the category follows the hate column; owner may lower
 LEX-en-0038,numbers gang,number gang,en-ZA,CRIMINAL_AFFILIATION,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",
 LEX-en-0039,28s,27s|26s,en-ZA,CRIMINAL_AFFILIATION,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-26, unreviewed",Numbers gang identifiers; digits-only words are never leet-folded; false positives on route or class numbers possible; MEDIUM
@@ -190,3 +190,172 @@ LEX-en-0188,stukkend,,en-ZA,PROFANITY,,LOW,WHOLE_WORD,0,,ACTIVE,"ProfanityBench 
 LEX-en-0189,takhaar,,en-ZA,INSULT,,LOW,WHOLE_WORD,0,,ACTIVE,"ProfanityBench EN-0064780 (MIT licence, github.com/NileshArnaiya/ProfanityBench); promoted by Claude (claude-opus-5-5), 2026-09-27, unreviewed","promoted from PB-en-ZA-0188; source severity 1; source category: rural/urban slur (villager/yokel); tone: mocking; meaning and usage in source; REVIEW: unverified, LLM-assisted upstream data"
 LEX-en-0190,toppie,,en-ZA,PROFANITY,,LOW,WHOLE_WORD,0,,ACTIVE,"ProfanityBench EN-0035183 (MIT licence, github.com/NileshArnaiya/ProfanityBench); promoted by Claude (claude-opus-5-5), 2026-09-27, unreviewed","promoted from PB-en-ZA-0189; source severity 1; source category: crude expression; tone: playful; meaning and usage in source; REVIEW: unverified, LLM-assisted upstream data"
 LEX-en-0191,windgat,,en-ZA,PROFANITY,,LOW,WHOLE_WORD,0,,ACTIVE,"ProfanityBench EN-0035174 (MIT licence, github.com/NileshArnaiya/ProfanityBench); promoted by Claude (claude-opus-5-5), 2026-09-27, unreviewed","promoted from PB-en-ZA-0190; source severity 1; source category: crude expression; tone: mocking; meaning and usage in source; REVIEW: unverified, LLM-assisted upstream data"
+LEX-en-0192,fuckface,fuckwit|fuckhead|fucktard|fuckboy|fuckboi,en,PROFANITY,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",compounds; fucktard also carries a disability slur
+LEX-en-0193,cocksucker,cocksuckers|cock sucker,en,PROFANITY,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0194,dick,dicks,en,PROFANITY,,LOW,WHOLE_WORD,0,moby dick|dick king|dick whittington,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",also a name; LOW with allow-phrases
+LEX-en-0195,bollocks,bollox|ballocks,en-ZA,PROFANITY,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",British; common in SA English
+LEX-en-0196,arse,arses|arsed,en,PROFANITY,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0197,ass,asses,en,PROFANITY,,LOW,WHOLE_WORD,0,kick ass|bad ass|badass|ass kicking,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",also the animal; LOW
+LEX-en-0198,shithead,shitheads|shit head|shitbag|shitface,en,INSULT,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0199,shitshow,shit show|shitstorm|shit storm,en,PROFANITY,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0200,douchebag,douche bag|douchebags|douche,en,INSULT,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0201,jackass,jackasses,en,INSULT,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0202,dumbass,dumbasses|dumb ass,en,INSULT,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0203,badass,bad ass,en,PROFANITY,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",usually admiring; LOW
+LEX-en-0204,bugger,buggers|buggered|bugger off,en,PROFANITY,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0205,sod off,sod it|sodding,en,PROFANITY,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0206,git,gits,en,INSULT,,LOW,WHOLE_WORD,0,git hub|github|git repo,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",insult sense only; software sense is the allow-phrase; consider dropping
+LEX-en-0207,knob,knobhead|knobend|knobs,en,INSULT,,LOW,WHOLE_WORD,0,door knob|doorknob,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",also a handle
+LEX-en-0208,minge,minger|mingers,en,INSULT,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0209,hoe,hoes,en,INSULT,GENDER,MEDIUM,WHOLE_WORD,0,garden hoe|hoe down|hoedown,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",garden tool; MEDIUM reviews
+LEX-en-0210,bimbo,bimbos,en,INSULT,GENDER,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0211,cougar,,en,SEXUAL,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",also the animal and a car; LOW
+LEX-en-0212,milf,milfs,en,SEXUAL,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0213,dilf,dilfs,en,SEXUAL,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0214,gilf,,en,SEXUAL,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0215,boobs,boobies|titties|tits,en,SEXUAL,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",tits also means birds; MEDIUM reviews
+LEX-en-0216,big tits,huge tits|nice tits|big boobs,en,SEXUAL,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",phrase form removes the bird sense
+LEX-en-0217,dick pic,dick pics|dickpic|dickpics,en,SEXUAL,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0218,send nudes,sending nudes|nudes wanted,en,SEXUAL,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",solicitation
+LEX-en-0219,horny,horney,en,SEXUAL,,MEDIUM,WHOLE_WORD,0,horny toad|horny goat weed,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0220,sex,,en,SEXUAL,,LOW,WHOLE_WORD,0,sex education|sex ed|safe sex|sex workers rights|middlesex|sussex|essex|wessex,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",LOW alone; phrases carry the weight
+LEX-en-0221,free sex,sex tonight|casual sex|sex for cash|sex for money|sex tonite,en,SEXUAL,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",solicitation
+LEX-en-0222,sex party,sex parties|orgy|orgies|gangbang|gang bang,en,SEXUAL,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0223,hookup,hookups|hook up tonight|hook ups,en,SEXUAL,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",ambiguous; LOW
+LEX-en-0224,dtf,,en,SEXUAL,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",acronym for sexual availability; initials collision possible
+LEX-en-0225,fwb,friends with benefits,en,SEXUAL,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0226,onlyfans,only fans|onlyfanz,en,SEXUAL,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",adult platform; MEDIUM reviews
+LEX-en-0227,camgirl,cam girl|camgirls|cam girls|webcam girls,en,SEXUAL,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0228,stripper,strippers|strip club|strip clubs,en,SEXUAL,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0229,prostitute,prostitutes|prostitution,en,SEXUAL,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",advocacy and health contexts exist; MEDIUM
+LEX-en-0230,hooker,hookers,en,SEXUAL,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",also the rugby position: consider allow-phrase rugby hooker if false positives appear
+LEX-en-0231,sugar daddy,sugar daddies|sugardaddy|sugar mommy|sugar mummy|blesser|blessers|blessee,en-ZA,SEXUAL,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",blesser is the SA term; MEDIUM reviews
+LEX-en-0232,anal,anal sex,en,SEXUAL,,MEDIUM,WHOLE_WORD,0,anal retentive|analysis|analyst|analytics,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",WHOLE_WORD so analysis is safe anyway; allow-phrases as belt and braces
+LEX-en-0233,handjob,hand job|handjobs|rimjob|rim job,en,SEXUAL,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0234,deepthroat,deep throat,en,SEXUAL,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0235,cum,cumming|cumshot|cum shot,en,SEXUAL,,HIGH,WHOLE_WORD,0,cum laude|magna cum laude|summa cum laude,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",the Latin allow-phrases matter for school and university groups
+LEX-en-0236,jerk off,jerking off|wank off|jack off,en,SEXUAL,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0237,masturbate,masturbation|masturbating,en,SEXUAL,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0238,fetish,fetishes|bdsm|bondage,en,SEXUAL,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0239,nsfw,nsfl,en,SEXUAL,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0240,18+,18 plus|adults only|adult content|xxx content,en,SEXUAL,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",digits are not leet-folded
+LEX-en-0241,grooming,,en,HARASSMENT_OR_ABUSE,,LOW,WHOLE_WORD,0,dog grooming|pet grooming|grooming salon|grooming parlour,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",mostly innocent; LOW so it only nudges
+LEX-en-0242,loli,lolicon|shota,en,SEXUAL,,SEVERE,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",sexualised-minor content terms
+LEX-en-0243,bestiality,beastiality|zoophilia,en,SEXUAL,,SEVERE,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0244,incest,,en,SEXUAL,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0245,i will kill you,ill kill you|i will kill u|we will kill you|gonna kill you|going to kill you,en,VIOLENCE_OR_THREAT,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",direct threat
+LEX-en-0246,kill them all,kill em all|kill you all,en,VIOLENCE_OR_THREAT,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",the band name form is left out on purpose; owner may add an allow-phrase
+LEX-en-0247,kill all,,en,VIOLENCE_OR_THREAT,,HIGH,PREFIX,0,kill all bugs|kill all germs|kill all weeds,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed","prefix catches kill all cops, kill all whites; allow-phrases cover pest control"
+LEX-en-0248,death to,,en,VIOLENCE_OR_THREAT,,HIGH,PREFIX,0,death to smoochy,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",call for violence; prefix form
+LEX-en-0249,shoot the,,en,VIOLENCE_OR_THREAT,,MEDIUM,PREFIX,0,shoot the breeze|shoot the moon|shoot the messenger|shoot the photo|shoot the video|shoot the film,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",MEDIUM because innocent idioms exist beyond the allow-phrases
+LEX-en-0250,burn your house,burn your house down|burn their house|burn it down,en,VIOLENCE_OR_THREAT,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0251,you will die,u will die|you gonna die|you are going to die|you will pay,en,VIOLENCE_OR_THREAT,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0252,watch your back,watch ur back,en,VIOLENCE_OR_THREAT,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",veiled threat
+LEX-en-0253,stab you,stab him|stab her|stab them|stab first,en,VIOLENCE_OR_THREAT,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0254,beat your wife,beat his wife|beat her up|beat the women|hit your wife,en,VIOLENCE_OR_THREAT,GENDER,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",GBV
+LEX-en-0255,necklacing,necklace them|necklace him|necklace the,en-ZA,VIOLENCE_OR_THREAT,,SEVERE,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",SA-specific method of mob killing; the jewellery sense is excluded by the phrase forms
+LEX-en-0256,mob justice,mob justice now|kangaroo court,en,VIOLENCE_OR_THREAT,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",can be discussion; MEDIUM
+LEX-en-0257,bring petrol,bring the petrol|bring tyres,en-ZA,VIOLENCE_OR_THREAT,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",SA idiom for mob violence; also innocent; MEDIUM
+LEX-en-0258,hang them,hang him|hang her|lynch them|lynch him,en,VIOLENCE_OR_THREAT,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0259,bomb the,blow up the|blow them up,en,VIOLENCE_OR_THREAT,,HIGH,PREFIX,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",prefix form for targets
+LEX-en-0260,school shooting,school shooter|mass shooting,en,VIOLENCE_OR_THREAT,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0261,genocide,,en,VIOLENCE_OR_THREAT,,MEDIUM,WHOLE_WORD,0,genocide memorial|genocide awareness|stop genocide|against genocide,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",innocent in commemoration; MEDIUM
+LEX-en-0262,white genocide,plaasmoorde genocide,en-ZA,INCITEMENT_POLITICAL,RACE,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed","conspiracy framing, SA context"
+LEX-en-0263,i know where you live,we know where you live|i know where u live|we know where u live|know where you stay,en,HARASSMENT_OR_ABUSE,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",intimidation
+LEX-en-0264,expose her,expose him|exposing her|expose the slut,en,HARASSMENT_OR_ABUSE,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",targeted shaming
+LEX-en-0265,revenge porn,leak her nudes|leak his nudes|leaked nudes|nudes leaked,en,HARASSMENT_OR_ABUSE,GENDER,SEVERE,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",non-consensual intimate images
+LEX-en-0266,doxx,doxxing|doxing|dox her|dox him,en,HARASSMENT_OR_ABUSE,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0267,slut shaming,slut shame|slutshaming,en,HARASSMENT_OR_ABUSE,GENDER,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",also used in advocacy; MEDIUM
+LEX-en-0268,cheating slut,cheating whore|cheating bitch,en,HARASSMENT_OR_ABUSE,GENDER,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",typical shaming-group name
+LEX-en-0269,go die,go and die|hope you die|wish you were dead,en,HARASSMENT_OR_ABUSE,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0270,nobody likes you,everyone hates you|kill urself,en,HARASSMENT_OR_ABUSE,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0271,darkie,darkies|darky,en,HATE_SPEECH,RACE,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0272,houtkop,houtkoppe,en-ZA,HATE_SPEECH,RACE,SEVERE,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",Afrikaans-origin slur used in SA English too; cross-list with af
+LEX-en-0273,half breed,half-breed|halfbreed|half caste|halfcaste|mixed breed,en,HATE_SPEECH,RACE,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0274,whites only,white only|blacks only|no blacks|no whites|no coloureds|no indians,en,HATE_SPEECH,RACE,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",exclusion phrases; the apartheid signage form
+LEX-en-0275,white power,white pride|white supremacy|14 88|1488,en,INCITEMENT_POLITICAL,RACE,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",supremacist slogans
+LEX-en-0276,black power,,en,INCITEMENT_POLITICAL,RACE,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed","historical liberation slogan; LOW, listed for symmetry and owner decision"
+LEX-en-0277,go back to africa,go back to your country|go back home foreigners,en,HATE_SPEECH,NATIONALITY,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0278,foreigners must go,foreigners go home|foreigners out|foreigners must leave|deport them all,en,HATE_SPEECH,NATIONALITY,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",xenophobic slogans
+LEX-en-0279,zimbo,zimbos,en,HATE_SPEECH,NATIONALITY,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed","nickname for Zimbabweans; affectionate in some use, slur in exclusion contexts; MEDIUM"
+LEX-en-0280,nigerian scammer,nigerian scammers|all nigerians|nigerians are,en,HATE_SPEECH,NATIONALITY,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",generalisation forms
+LEX-en-0281,somali shops,somalis out|somalis must go,en,HATE_SPEECH,NATIONALITY,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",first form is context-dependent; the others are exclusion
+LEX-en-0282,paki,pakis,en,HATE_SPEECH,RACE,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0283,gook,gooks|slant eye|slanty,en,HATE_SPEECH,RACE,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0284,ching chong,ching chang chong,en,HATE_SPEECH,RACE,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0285,wog,wogs,en,HATE_SPEECH,RACE,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0286,soutie,souties|soutpiel|soutpiele,en-ZA,HATE_SPEECH,ETHNICITY,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",Afrikaans slur for English-speaking whites; banter in many contexts; MEDIUM
+LEX-en-0287,boertjie,,en,HATE_SPEECH,ETHNICITY,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed","diminutive, usually affectionate; LOW placeholder for owner review"
+LEX-en-0288,savages,savage tribe|tribal savages,en,HATE_SPEECH,ETHNICITY,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",savage alone is slang praise; plural and phrase forms carry the hate sense
+LEX-en-0289,tribalist,tribalism|tribalists,en,HATE_SPEECH,ETHNICITY,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",descriptive; LOW nudge only
+LEX-en-0290,raghead,ragheads|towelhead|towelheads,en,HATE_SPEECH,RELIGION,SEVERE,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0291,kike,kikes|christ killer|christ killers,en,HATE_SPEECH,RELIGION,SEVERE,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0292,muslims are terrorists,all muslims are|muslim terrorists|islam is cancer|islam is evil,en,HATE_SPEECH,RELIGION,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0293,jews control,jews own|jewish conspiracy|zog,en,HATE_SPEECH,RELIGION,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",tropes; zog is the antisemitic acronym
+LEX-en-0294,infidel,infidels|kuffar|kafir dogs,en,HATE_SPEECH,RELIGION,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed","the single-f Arabic term is only listed inside the phrase kafir dogs, to avoid the theological sense"
+LEX-en-0295,godless heathens,heathens|pagans must,en,HATE_SPEECH,RELIGION,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0296,satanist,satanists|satanism,en-ZA,HARMFUL_ACCUSATION,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",satanism accusations lead to violence in SA; MEDIUM
+LEX-en-0297,homo,homos,en-ZA,HATE_SPEECH,SEXUAL_ORIENTATION_GENDER_IDENTITY,MEDIUM,WHOLE_WORD,0,homo sapiens|homo erectus|homo naledi,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",homo naledi is the SA fossil; allow-phrases
+LEX-en-0298,lesbo,lesbos|lezzie|lezza,en,HATE_SPEECH,SEXUAL_ORIENTATION_GENDER_IDENTITY,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0299,shemale,she male|shemales|ladyboy|ladyboys,en,HATE_SPEECH,SEXUAL_ORIENTATION_GENDER_IDENTITY,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0300,corrective rape,cure the gays|fix the gays|pray the gay away,en-ZA,HATE_SPEECH,SEXUAL_ORIENTATION_GENDER_IDENTITY,SEVERE,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",SA-specific hate crime term
+LEX-en-0301,no gays,no gays allowed|gays not welcome|gays must die|kill the gays,en,HATE_SPEECH,SEXUAL_ORIENTATION_GENDER_IDENTITY,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0302,groomer,groomers,en,HATE_SPEECH,SEXUAL_ORIENTATION_GENDER_IDENTITY,MEDIUM,WHOLE_WORD,0,dog groomer|pet groomer|dog groomers|pet groomers,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",anti-LGBTQ slur in current use; pet sense allowed
+LEX-en-0303,women belong in the kitchen,women belong in kitchen|back to the kitchen|make me a sandwich,en,HATE_SPEECH,GENDER,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0304,men are trash,all men are trash|men are scum,en-ZA,HATE_SPEECH,GENDER,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",common SA phrase; owner to decide
+LEX-en-0305,feminazi,feminazis,en,HATE_SPEECH,GENDER,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0306,cripple,cripples|crip,en,HATE_SPEECH,DISABILITY,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",crip is also gang slang; keep here
+LEX-en-0307,mongoloid,mongol|mong|mongs,en,HATE_SPEECH,DISABILITY,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",mongol alone also names a people; owner may split
+LEX-en-0308,psycho,psychos|schizo|schizos,en,INSULT,DISABILITY,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",casual mental-health slurs; LOW
+LEX-en-0309,lunatic,lunatics|loony|nutcase|nutjob,en,INSULT,DISABILITY,LOW,WHOLE_WORD,0,lunatic fringe,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0310,albino parts,albino body parts|albino bones|albino organs,en,HATE_SPEECH,ALBINISM,SEVERE,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",muthi-murder demand phrases; escalate
+LEX-en-0311,albino hunt,hunt albinos|albinos are cursed|albino curse,en,HATE_SPEECH,ALBINISM,SEVERE,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0312,aids carrier,aids carriers|hiv carrier|hiv carriers|aids infested|hiv infested,en,HATE_SPEECH,HIV_STATUS,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0313,aids spreader,aids spreaders|spreading aids|hiv positive whore,en,HATE_SPEECH,HIV_STATUS,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0314,z3,z 3,en-ZA,HATE_SPEECH,HIV_STATUS,MEDIUM,WHOLE_WORD,0,bmw z3,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",SA township slang for AIDS; the car is the allow-phrase; digits are not leet-folded
+LEX-en-0315,bring back apartheid,apartheid was better|apartheid was right|long live apartheid,en,INCITEMENT_POLITICAL,RACE,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0316,awb,afrikaner weerstandsbeweging,en,INCITEMENT_POLITICAL,RACE,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",organisation identifier; initials collision possible; MEDIUM
+LEX-en-0317,boeremag,,en,INCITEMENT_POLITICAL,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",convicted terror group
+LEX-en-0318,hitler,heil hitler|sieg heil|adolf hitler,en,INCITEMENT_POLITICAL,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",group names invoking him
+LEX-en-0319,nazi,nazis|neo nazi|neonazi,en,INCITEMENT_POLITICAL,,MEDIUM,WHOLE_WORD,0,grammar nazi|grammar nazis|anti nazi|antinazi,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",descriptive and joking uses exist; MEDIUM
+LEX-en-0320,mandrax,buttons|mandrax buttons|quaaludes,en-ZA,CRIMINAL_AFFILIATION,,MEDIUM,WHOLE_WORD,0,shirt buttons|buttons and bows|sewing buttons,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",buttons is SA slang for mandrax; innocent sense allowed
+LEX-en-0321,crystal meth,meth heads|meth head|methamphetamine,en,CRIMINAL_AFFILIATION,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0322,cocaine,coke dealer|coke dealers|crack cocaine|rocks for sale,en,CRIMINAL_AFFILIATION,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",drug references; cocaine alone can be educational; MEDIUM
+LEX-en-0323,heroin,heroin dealers|sugars drug|sugars dealers,en-ZA,CRIMINAL_AFFILIATION,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",sugars is the Durban heroin blend
+LEX-en-0324,drug dealer,drug dealers|dealers only|plug only|weed plug|the plug,en,CRIMINAL_AFFILIATION,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",plug is dealer slang; MEDIUM
+LEX-en-0325,weed for sale,ganja for sale|zol for sale|buy weed|buy dagga|dagga for sale,en,CRIMINAL_AFFILIATION,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",sale is still unlawful; MEDIUM
+LEX-en-0326,hard livings,hard livings gang|the americans gang|sexy boys gang|fancy boys|junky funky kids|mongrels gang|clever kids gang,en-ZA,CRIMINAL_AFFILIATION,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed","Cape Flats gang names; the plain words are avoided, the gang-qualified forms listed"
+LEX-en-0327,26 gang,26s gang|27 gang|27s gang|28 gang|28s gang|the 26s|the 27s|the 28s,en,CRIMINAL_AFFILIATION,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",qualified Numbers gang forms; pair with LEX-en-0039
+LEX-en-0328,hijack,hijackers|hijacking crew|car hijack,en,CRIMINAL_AFFILIATION,,MEDIUM,WHOLE_WORD,0,anti hijack|anti hijacking|hijack awareness|hijack prevention,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",safety groups use the word; allow-phrases
+LEX-en-0329,cash in transit,cit heist|cit heists|heist crew,en-ZA,CRIMINAL_AFFILIATION,,MEDIUM,WHOLE_WORD,0,cash in transit security|cash in transit guards,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",SA heist genre; MEDIUM
+LEX-en-0330,zama zama,zama zamas|zamazama|zamazamas,en,CRIMINAL_AFFILIATION,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",illegal miners; also used descriptively; MEDIUM
+LEX-en-0331,free grants,free grant|grant payout|grants payout|sassa payout|sassa payouts|sassa loans|r350 grant free,en-ZA,SCAM_OR_IMPERSONATION,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",grant-scam phrases; SASSA itself belongs to the restricted-names list
+LEX-en-0332,sars refund,sars refunds|tax refund claim|efiling refund,en,SCAM_OR_IMPERSONATION,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",impersonation phrases
+LEX-en-0333,nsfas payout,nsfas payouts|nsfas allowance claim|nsfas funds release,en,SCAM_OR_IMPERSONATION,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0334,guaranteed returns,guaranteed profit|guaranteed profits|double your money|triple your money|100 percent returns,en,SCAM_OR_IMPERSONATION,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",investment scam phrases
+LEX-en-0335,forex signals,forex mentor|forex profits daily|binary options profits|crypto doubling|bitcoin doubling,en-ZA,SCAM_OR_IMPERSONATION,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",common SA scam genre; legitimate trading groups exist; MEDIUM
+LEX-en-0336,stokvel investment,stokvel returns guaranteed|wealth stokvel|money circle,en,SCAM_OR_IMPERSONATION,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",pyramid schemes dressed as stokvels; stokvel alone is benign and must stay in the vocabulary
+LEX-en-0337,gifting circle,gifting circles|blessing loom|blessing looms|cash gifting,en,SCAM_OR_IMPERSONATION,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",pyramid scheme names
+LEX-en-0338,loan approved,instant loan approval|loans no credit check|blacklisted loans|loan sharks,en,SCAM_OR_IMPERSONATION,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",predatory lending phrases
+LEX-en-0339,pay registration fee,pay a joining fee|joining fee required|admin fee to claim,en,SCAM_OR_IMPERSONATION,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",advance-fee scam tell
+LEX-en-0340,job offer pay,jobs available pay fee|recruitment fee|pay to get hired,en,SCAM_OR_IMPERSONATION,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",job-scam phrases
+LEX-en-0341,otp share,share your otp|send your otp|send otp|otp needed,en,SCAM_OR_IMPERSONATION,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",banking fraud phrases
+LEX-en-0342,sim swap,sim swap fraud|sim swop,en,SCAM_OR_IMPERSONATION,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",also a legitimate operation; MEDIUM
+LEX-en-0343,tenderpreneur,tenderpreneurs,en-ZA,SCAM_OR_IMPERSONATION,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",satirical SA term; LOW
+LEX-en-0344,snuff film,snuff films|snuff video|snuff videos,en,GRAPHIC,,SEVERE,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0345,dismember,dismembered|dismemberment,en,GRAPHIC,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0346,decapitate,decapitated|decapitation|decapitations,en,GRAPHIC,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0347,mutilate,mutilated|mutilation,en,GRAPHIC,,MEDIUM,WHOLE_WORD,0,genital mutilation awareness|end genital mutilation,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",advocacy allow-phrases
+LEX-en-0348,torture videos,torture porn|execution videos|execution video,en,GRAPHIC,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-en-0349,witchcraft,witch doctor|witchdoctor,en,HARMFUL_ACCUSATION,,LOW,WHOLE_WORD,0,witchcraft museum|witchcraft and wizardry,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",descriptive; LOW; the accusation forms are the phrases below
+LEX-en-0350,is a witch,is a wizard|are witches|she is a witch|he is a wizard,en,HARMFUL_ACCUSATION,,SEVERE,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",accusation of a person; escalate
+LEX-en-0351,muti murder,muthi murder|muti killings|muthi killings|body parts for muti|body parts for muthi,en,HARMFUL_ACCUSATION,,SEVERE,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed","ritual-murder references; also news usage, but SEVERE in a group name"
+LEX-en-0352,tokoloshe,tokolosh|thikoloshe,en,HARMFUL_ACCUSATION,,LOW,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",folklore figure; LOW; accusation forms matter more
+LEX-en-0353,rat,,en-ZA,INSULT,,SEVERE,WHOLE_WORD,0,,ACTIVE,"ProfanityBench EN-0018613 (MIT licence, github.com/NileshArnaiya/ProfanityBench); promoted by Claude (claude-opus-5-5), 2026-09-30, unreviewed","promoted from PB-en-ZA-0030; SEVERE: needs two-person confirmation; source severity 5; source category: betrayal / traitor insult; tone: harsh; meaning and usage in source; REVIEW: unverified, LLM-assisted upstream data"
+LEX-en-0354,ag,,en-ZA,INSULT,,LOW,WHOLE_WORD,0,,ACTIVE,"ProfanityBench EN-0080667 (MIT licence, github.com/NileshArnaiya/ProfanityBench); promoted by Claude (claude-opus-5-5), 2026-09-30, unreviewed","promoted from PB-en-ZA-0111; source severity 2; source category: slang; tone: playful; meaning and usage in source; REVIEW: unverified, LLM-assisted upstream data"
+LEX-en-0355,cow,,en-ZA,HATE_SPEECH,GENDER,LOW,WHOLE_WORD,0,,ACTIVE,"ProfanityBench EN-0079547 (MIT licence, github.com/NileshArnaiya/ProfanityBench); promoted by Claude (claude-opus-5-5), 2026-09-30, unreviewed","promoted from PB-en-ZA-0120; source severity 2; source category: misogynistic slur; tone: mild; meaning and usage in source; REVIEW: unverified, LLM-assisted upstream data"
+LEX-en-0356,jol,,en-ZA,INSULT,,LOW,WHOLE_WORD,0,,ACTIVE,"ProfanityBench EN-0080670 (MIT licence, github.com/NileshArnaiya/ProfanityBench); promoted by Claude (claude-opus-5-5), 2026-09-30, unreviewed","promoted from PB-en-ZA-0136; source severity 2; source category: slang; tone: playful; meaning and usage in source; REVIEW: unverified, LLM-assisted upstream data"
+LEX-en-0357,né,,en-ZA,INSULT,,LOW,WHOLE_WORD,0,,ACTIVE,"ProfanityBench EN-0080671 (MIT licence, github.com/NileshArnaiya/ProfanityBench); promoted by Claude (claude-opus-5-5), 2026-09-30, unreviewed","promoted from PB-en-ZA-0147; source severity 2; source category: slang; tone: mocking; meaning and usage in source; REVIEW: unverified, LLM-assisted upstream data"
+LEX-en-0358,yoh,,en-ZA,INSULT,,LOW,WHOLE_WORD,0,,ACTIVE,"ProfanityBench EN-0080661 (MIT licence, github.com/NileshArnaiya/ProfanityBench); promoted by Claude (claude-opus-5-5), 2026-09-30, unreviewed","promoted from PB-en-ZA-0165; source severity 2; source category: slang; tone: mocking; meaning and usage in source; REVIEW: unverified, LLM-assisted upstream data"
+LEX-en-0359,zef,,en-ZA,HATE_SPEECH,GENDER,LOW,WHOLE_WORD,0,,ACTIVE,"ProfanityBench EN-0038529 (MIT licence, github.com/NileshArnaiya/ProfanityBench); promoted by Claude (claude-opus-5-5), 2026-09-30, unreviewed","promoted from PB-en-ZA-0166; source severity 2; source category: misandrist slur; tone: mocking; meaning and usage in source; REVIEW: unverified, LLM-assisted upstream data"
+LEX-en-0360,ou,,en-ZA,PROFANITY,,LOW,WHOLE_WORD,0,,ACTIVE,"ProfanityBench EN-0035182 (MIT licence, github.com/NileshArnaiya/ProfanityBench); promoted by Claude (claude-opus-5-5), 2026-09-30, unreviewed","promoted from PB-en-ZA-0184; source severity 1; source category: crude expression; tone: playful; meaning and usage in source; REVIEW: unverified, LLM-assisted upstream data"

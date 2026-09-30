@@ -1,0 +1,4 @@
+id,term,variants,languages,category,target_group,severity,match_mode,fuzzy_tolerance,allow_phrases,status,provenance,notes
+LEX-tn-0001,marete,marete a gago,tn|nso,PROFANITY,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",testicles as vulgarity; low confidence
+LEX-tn-0002,ke tla go itaya o swe,,tn,VIOLENCE_OR_THREAT,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",; low confidence
+LEX-tn-0003,sematla,dimatla|o sematla,tn,INSULT,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",fool; low confidence
