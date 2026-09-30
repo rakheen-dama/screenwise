@@ -44,7 +44,23 @@ Turn the sources the owner approved in `data/benign-vocab/SOURCES.md` into benig
 
 ## Plan
 
-(The implementing agent writes this before coding.)
+**Where the code lives.** The importers are Java in core's test tree (`za.co.screenwise.core.vocabimport`), run through a `vocab` Maven profile the way `perf` runs `PerfGate`. Java, not Python, because the two rules that matter are already Java: what a token is (`Words`, the primary normaliser) and when a token is a lexicon spelling (`DataSetValidator.findings()`, the T-024 cross-dataset rule). Reusing them means an imported file cannot disagree with validation, and the tests run in `verify` with the rest (ADR 0007: two layers only). Test tree, not core main: the importers download and write files, and core main does no I/O.
+
+**Scripts.** `scripts/vocab/import-<source>.sh` per source, each a one-line call of `scripts/vocab/run.sh <source> [--refresh]`, which runs `./mvnw -Pvocab -pl screenwise-core process-test-classes`. Pins (id, URL, SHA-256, retrieval date) live in `scripts/vocab/pins.tsv`; downloads go to a cache outside the repo and are refused when the hash differs, unless `--refresh` re-pins them. `scripts/vocab/coverage.sh` prints golden-set coverage (aggregates only).
+
+**Types (test tree).**
+- `TokenExtractor`: raw text to vocabulary tokens: the engine's token spans of the primary form, taken from the original text, lower-cased with `Locale.ROOT`, NFC, joiners in ASCII form; tokens with digits, emoji or anything but word code points and joiners are dropped; each must pass `Words.isSingleToken` as the loader checks it.
+- `VocabularyFile` (header plus sorted, deduplicated tokens) and its rendering; header keys as `data/benign-vocab/README.md` asks, plus `# url:`, `# sha256:`, `# retrieved:`, `# cut-off:` comments.
+- `LexiconCollisions`: runs `DataSetValidator` over `data/lexicon/*.csv` and the rendered file, leaves out every token its findings name, and reports entry ids and rules only.
+- `Pin`, `Pins`, `Fetcher` (download, hash, cache).
+- One `VocabularySource` per source: `GeoNamesSource` (ZA dump, `name` and `asciiname`), `OsmSource` (Geofabrik yearly shapefile extract, name fields of the place, POI, road, water and nature layers, read from the DBF files), `WikidataNamesSource` (given and family names of South African citizens, `P1705` native label), `NchltSource` (CLEAN corpus per language, counted by us), `LeipzigSource` (sentences file per corpus, counted by us), `HunspellSource` (LibreOffice `af_ZA` at a pinned commit, Translate.org.za dictionaries from their Mozilla add-on packages; flags stripped, `SET` encoding honoured, licence README kept beside the list).
+- `VocabImport` (main) and `GoldenSetCoverage` (main, aggregates only).
+
+**Tests.** Per source, a small checked-in sample in the source's own format (archives built in the test from text samples): the output equals a checked-in expected file byte for byte, and a second run gives the same bytes. The expected files pass `BenignVocabularyLoader`. A collision test with the synthetic lexicon (`zzbadword`, `LEX-zz-0001`): the token is left out, the report names the entry id and rule, and neither report nor output contains the token. Unit tests for token extraction (joiners, digits, emoji, marks, case), pins parsing, the hash check, the tar and DBF readers, and the Hunspell encoding.
+
+**Not importable from here.** Stats SA census place names: statssa.gov.za answers with a JavaScript bot check, which an importer should not get round; proposed as a follow-up with a human download. SAGNC has no bulk download (already "if obtainable").
+
+**Risks.** Big word lists make more words "known", including crude words the lexicon does not yet list; the lexicon still wins on every listed spelling, and the frequency cut-offs keep corpus noise out. GPL word lists (some Translate.org.za dictionaries) are used as data, as `SOURCES.md` allows, and flagged in the PR. Vocabulary growth could drop fuzzy hits the golden set relies on; `CuratedGoldenSetTest` and its baseline catch that, and the PR reports before and after.
 
 ## Follow-ups
 
