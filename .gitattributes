@@ -4,3 +4,5 @@
 *.cmd text eol=crlf
 *.jar binary
 *.onnx binary
+# The NCHLT corpus sample keeps the Windows line ends of the real corpus (T-044).
+screenwise-core/src/test/resources/vocabimport/nchlt/CORP.*.txt -text
