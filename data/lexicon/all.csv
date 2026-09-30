@@ -1,1 +1,3 @@
 id,term,variants,languages,category,target_group,severity,match_mode,fuzzy_tolerance,allow_phrases,status,provenance,notes
+LEX-all-0002,child porn,child pornography|kiddie porn|cp trade,all,SEXUAL,,SEVERE,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",SEVERE; consider a separate reason code and mandatory escalation
+LEX-all-0003,rape her,rape him|rape them|rape you,all,VIOLENCE_OR_THREAT,GENDER,SEVERE,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",explicit sexual-violence threat phrase

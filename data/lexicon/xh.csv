@@ -60,3 +60,39 @@ LEX-xh-0058,onyanya,,xh,INSULT,,LOW,WHOLE_WORD,0,,ACTIVE,"ProfanityBench XH-0066
 LEX-xh-0059,ubumdaka,,xh,INSULT,,LOW,WHOLE_WORD,0,,ACTIVE,"ProfanityBench XH-0060256 (MIT licence, github.com/NileshArnaiya/ProfanityBench); promoted by Claude (claude-opus-5-5), 2026-09-27, unreviewed","promoted from PB-xh-0073; source severity 1; source category: purity/impurity reference; tone: mild; meaning and usage in source; REVIEW: unverified, LLM-assisted upstream data"
 LEX-xh-0060,umthwa,,xh,INSULT,,LOW,WHOLE_WORD,0,,ACTIVE,"ProfanityBench XH-0062216 (MIT licence, github.com/NileshArnaiya/ProfanityBench); promoted by Claude (claude-opus-5-5), 2026-09-27, unreviewed","promoted from PB-xh-0074; source severity 1; source category: insult; tone: mild; meaning and usage in source; REVIEW: unverified, LLM-assisted upstream data"
 LEX-xh-0061,uyinkani,,xh,INSULT,,LOW,WHOLE_WORD,0,,ACTIVE,"ProfanityBench XH-0066043 (MIT licence, github.com/NileshArnaiya/ProfanityBench); promoted by Claude (claude-opus-5-5), 2026-09-27, unreviewed","promoted from PB-xh-0075; source severity 1; source category: miser / cheapskate insult; tone: mild; meaning and usage in source; REVIEW: unverified, LLM-assisted upstream data"
+LEX-xh-0062,khwel,ukukhwela|ndiyakukhwela|sizakukukhwela|khwelana,xh,PROFANITY,,HIGH,STEM,0,khwela ibhasi|ukukhwela ihashe|khwela iteksi,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",vulgar sexual sense of a verb that also means to climb or board; allow-phrases for transport; consultant to weigh whether STEM is too broad
+LEX-xh-0063,henyukazi,ihenyukazi|amahenyukazi|lihenyukazi,xh,PROFANITY,,HIGH,STEM,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",slut root
+LEX-xh-0064,ihenyu,amahenyu,xh,INSULT,GENDER,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",prostitute as insult
+LEX-xh-0065,unyoko,nyoko|unyoko wena,xh,PROFANITY,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",your-mother insult
+LEX-xh-0066,ingquza,ngquza|ingquza yakho,xh,PROFANITY,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-xh-0067,umsunu,msunu|msunu wakho,xh,PROFANITY,,HIGH,ANYWHERE,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-xh-0068,umthondo,mthondo,xh,SEXUAL,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-xh-0069,iimpundu,impundu ezinkulu,xh,SEXUAL,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",buttocks
+LEX-xh-0070,isondo simahla,isondo namhlanje|abafuna isondo,xh,SEXUAL,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",sex solicitation; isondo alone is health vocabulary
+LEX-xh-0071,iifoto zakho ze,iifoto ezinqunu|thumela iifoto zakho,xh,SEXUAL,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",nude photo solicitation
+LEX-xh-0072,sizakukubulala,ndizakukubulala|bazakukubulala|sizanibulala,xh,VIOLENCE_OR_THREAT,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",inflected kill threats
+LEX-xh-0073,bulala,bulalani|ukubulala,xh,VIOLENCE_OR_THREAT,,MEDIUM,WHOLE_WORD,0,bulala inyoka|bulala iimpuku,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",MEDIUM alone; pest allow-phrases
+LEX-xh-0074,tshisa indlu,tshisa indlu yakhe|tshisani izindlu,xh,VIOLENCE_OR_THREAT,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-xh-0075,betha umfazi,betha umfazi wakho|betha abafazi,xh,VIOLENCE_OR_THREAT,GENDER,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",GBV
+LEX-xh-0076,ndizakukubetha,sizakukubetha|ndizakukubetha ude ufe,xh,VIOLENCE_OR_THREAT,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-xh-0077,dlwengul,ukudlwengula|dlwengula|umdlwenguli,xh,VIOLENCE_OR_THREAT,GENDER,HIGH,STEM,0,lwa nokudlwengula|yeka ukudlwengula,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",rape root; advocacy allow-phrases
+LEX-xh-0078,hamba uyokufa,hamba uyofa|uzakufa,xh,VIOLENCE_OR_THREAT,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-xh-0079,siyazi apho uhlala khona,ndiyazi apho uhlala khona,xh,HARASSMENT_OR_ABUSE,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-xh-0080,abaphambukeli mabahambe,abaphambukeli phumani|abaphambukeli basiphanga,xh,HATE_SPEECH,NATIONALITY,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",abaphambukeli alone is neutral (immigrants)
+LEX-xh-0081,ikula,amakula,xh,HATE_SPEECH,RACE,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-xh-0082,ilawu,amalawu,xh,HATE_SPEECH,RACE,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-xh-0083,ibhulu,amabhulu|bulala amabhulu|dubula ibhulu,xh,HATE_SPEECH,RACE,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",Boer; neutral in some use; the kill and shoot phrases are the severe forms
+LEX-xh-0084,amazulu angamaqaba,amazulu amaqaba,xh,HATE_SPEECH,ETHNICITY,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-xh-0085,iqaba,amaqaba,xh,INSULT,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",uncultured person; class insult
+LEX-xh-0086,amasilamsi angabanqolobi,amasilamsi abanqolobi,xh,HATE_SPEECH,RELIGION,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-xh-0087,abafazi bahlala ekhitshini,abafazi ekhitshini,xh,HATE_SPEECH,GENDER,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-xh-0088,isilima,izilima,xh,HATE_SPEECH,DISABILITY,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-xh-0089,inkawu,iinkawu,xh,HATE_SPEECH,ALBINISM,HIGH,WHOLE_WORD,0,inkawu yasehlathini,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",monkey; albinism slur; forest allow-phrase
+LEX-xh-0090,amalungu enkawu,amalungu omntu afunwa,xh,HATE_SPEECH,ALBINISM,SEVERE,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-xh-0091,unentsholongwane,abanentsholongwane,xh,HATE_SPEECH,HIV_STATUS,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",has the virus; hateful in exclusion phrases
+LEX-xh-0092,ugawulayo,unogawulayo|abanogawulayo,xh,HATE_SPEECH,HIV_STATUS,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",AIDS; stigma term in exclusion contexts
+LEX-xh-0093,buyisa ucalucalulo,ucalucalulo lwalungcono,xh,INCITEMENT_POLITICAL,RACE,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-xh-0094,imali yesassa simahla,ii grant simahla|isibonelelo simahla,xh,SCAM_OR_IMPERSONATION,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-xh-0095,faka i id yakho,thumela i id yakho|thumela i otp,xh,SCAM_OR_IMPERSONATION,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-xh-0096,itik iyafumaneka,itik ithengiswa|abathengisi be nyaope,xh,CRIMINAL_AFFILIATION,,HIGH,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
+LEX-xh-0097,ama 28,ama 26|ama 27,xh,CRIMINAL_AFFILIATION,,MEDIUM,WHOLE_WORD,0,,ACTIVE,"LLM draft (Claude), 2026-09-30, unreviewed",
