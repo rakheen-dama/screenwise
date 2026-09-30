@@ -12,7 +12,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Executors;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -120,8 +120,12 @@ class DecisionWriterTest {
         repository.badRows.add(rejected.id());
 
         assertThat(writer.awaitWritten(landed.id(), Duration.ZERO)).isEqualTo(DecisionWriter.WriteState.STILL_PENDING);
-        var waiting = Executors.newVirtualThreadPerTaskExecutor()
-                .submit(() -> writer.awaitWritten(rejected.id(), Duration.ofSeconds(5)));
+        var waiting = new CompletableFuture<DecisionWriter.WriteState>();
+        Thread waiter = Thread.ofPlatform()
+                .start(() -> waiting.complete(writer.awaitWritten(rejected.id(), Duration.ofSeconds(5))));
+        // Drain only once the waiter holds the entry and is parked on it: a waiter that looked the
+        // id up after the drain would see NOT_PENDING, and the test would race (seen once in CI).
+        await().atMost(Duration.ofSeconds(5)).until(() -> waiter.getState() == Thread.State.TIMED_WAITING);
         writer.drainOnce();
         writer.drainOnce();
 

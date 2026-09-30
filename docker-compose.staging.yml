@@ -1,0 +1,114 @@
+# prof-staging: the production-like stack (T-039). The same image as prof-test, run the way a
+# deployment runs it: profile prod only (no e2e, no seed, no console users), credentials from the
+# environment, data brought in by the import command, and a proxy standing in for the
+# TLS-terminating load balancer. The proxy routes the client API only; /admin and /actuator are
+# not reachable through it.
+#
+# scripts/e2e.sh starts it at the end of a full run (scripts/lib/prof-staging.sh) and runs @smoke
+# and @staging against it. By hand, in this order, because the import needs the schema the app
+# migrates at start-up, and readiness stays DOWN until the lexicon is imported:
+#   export STAGING_DB_PASSWORD=... STAGING_KEYCLOAK_ADMIN_PASSWORD=...
+#   docker compose -f docker-compose.staging.yml up -d --wait postgres keycloak
+#   docker compose -f docker-compose.staging.yml up -d app proxy
+#   (wait for http://localhost:8082/actuator/health/liveness)
+#   docker compose -f docker-compose.staging.yml run --rm --no-deps app \
+#     --screenwise.import=/data --operator="$USER" --revision="<git commit>"
+#   docker compose -f docker-compose.staging.yml up -d --wait
+# Ports continue the offsets of prof-dev (5432, 8180, 8080) and prof-test (5433, 8181, 8081).
+name: prof-staging
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: prof-staging-postgres
+    environment:
+      POSTGRES_DB: screenwise
+      POSTGRES_USER: screenwise
+      POSTGRES_PASSWORD: ${STAGING_DB_PASSWORD:?set STAGING_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+      - prof-staging-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U screenwise -d screenwise && psql -U screenwise -d screenwise -tAc \"select count(*) from pg_extension where extname in ('pg_trgm','vector')\" | grep -q '^2$'"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Token issuer, test-only: start-dev with the local realm, whose client secrets are public values
+  # in this repository, so the e2e clients get tokens. Never copy this service into a deployment: a
+  # deployment points screenwise.api.auth.* at its own issuer, with secrets from the secret store.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.7.4
+    container_name: prof-staging-keycloak
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${STAGING_KEYCLOAK_ADMIN_PASSWORD:?set STAGING_KEYCLOAK_ADMIN_PASSWORD}
+      KC_HOSTNAME: http://localhost:8182
+      KC_HEALTH_ENABLED: "true"
+      KC_DB: dev-mem
+    ports:
+      - "127.0.0.1:8182:8080"
+    volumes:
+      - ./keycloak/screenwise-realm.json:/opt/keycloak/data/import/screenwise-realm.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+      start_period: 10s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    # scripts/e2e.sh reuses the image prof-test just built (SCREENWISE_IMAGE=screenwise-app:e2e).
+    image: ${SCREENWISE_IMAGE:-screenwise-app:staging}
+    container_name: prof-staging-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/screenwise?logServerErrorDetail=false
+      SPRING_DATASOURCE_USERNAME: screenwise
+      SPRING_DATASOURCE_PASSWORD: ${STAGING_DB_PASSWORD:?set STAGING_DB_PASSWORD}
+      SCREENWISE_API_AUTH_ISSUER: http://localhost:8182/realms/screenwise
+      SCREENWISE_API_AUTH_AUDIENCE: screenwise-api
+      SCREENWISE_API_AUTH_JWKSETURI: http://keycloak:8080/realms/screenwise/protocol/openid-connect/certs
+      SCREENWISE_API_AUTH_CLIENTIDCLAIM: azp
+    volumes:
+      # The data root for the import command; the service itself never reads it.
+      - ./data/examples:/data/examples:ro
+    # Resource limits as a deployment sets them (docs/runbook/deploy.md): heap is 75% of the limit.
+    cpus: 2
+    mem_limit: 1g
+    # Direct access, as an orchestrator's probes and an operator's port-forward have; clients go
+    # through the proxy.
+    ports:
+      - "127.0.0.1:8082:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health/readiness | grep -q '\"UP\"'"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+      start_period: 20s
+
+  # Stands in for the TLS-terminating load balancer: plain http here, but it tells the app the
+  # client came over https, as the real one does (deploy/staging/nginx.conf).
+  proxy:
+    image: nginx:1.28-alpine
+    container_name: prof-staging-proxy
+    depends_on:
+      - app
+    ports:
+      - "127.0.0.1:8092:80"
+    volumes:
+      - ./deploy/staging/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+
+volumes:
+  prof-staging-data:

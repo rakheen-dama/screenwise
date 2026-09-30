@@ -51,7 +51,7 @@ python3 scripts/tasks.py status | next | show T-020 | set T-020 in_progress | va
 
 - `screenwise-core` is pure Java: no Spring, no I/O, deterministic, thread-safe, immutable snapshots swapped atomically. Libraries are fine (ICU4J is one); frameworks and I/O are not.
 - Testing has two layers only: unit tests in Maven, Playwright against `prof-test`. No Testcontainers, no Spring integration tests, no `*IT` classes (ADR 0007).
-- Nothing is installed by hand: extensions, seed data and test users come from the Compose stacks and the `e2e` profile. Compose projects are `prof-dev` and `prof-test`; keep the names and the port offsets.
+- Nothing is installed by hand: extensions, seed data and test users come from the Compose stacks and the `e2e` profile. Compose projects are `prof-dev`, `prof-test` and `prof-staging` (production-like, T-039); keep the names and the port offsets.
 - Signals are separate from verdicts. Engine code produces scores and evidence; only the policy layer turns them into ALLOW, BLOCK or REVIEW.
 - The screening hot path never waits on the database or the network. One accepted exception: fetching the token issuer's keys for a key id not seen before, bounded and cached (ADR 0010).
 - Every decision records lexicon, model and policy versions. Anything that changes behaviour is versioned.

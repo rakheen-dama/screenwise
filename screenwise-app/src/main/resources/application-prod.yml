@@ -1,0 +1,16 @@
+# Production-like settings (T-039): what every instance behind the TLS-terminating proxy runs with,
+# prof-staging included. Activate with SPRING_PROFILES_ACTIVE=prod. Never together with e2e
+# (TestProfileGuard refuses it). Everything else comes from the environment:
+# docs/runbook/configuration.md and docs/runbook/deploy.md.
+server:
+  # The proxy terminates TLS and says so in X-Forwarded-Proto (and the client address in
+  # X-Forwarded-For). Tomcat's RemoteIpValve believes those headers only from a private-range
+  # address (server.tomcat.remoteip.internal-proxies), so the app must not be reachable from the
+  # internet except through the proxy. A request the proxy marks https is secure, which is also what
+  # makes Spring Security send Strict-Transport-Security.
+  forward-headers-strategy: native
+  servlet:
+    session:
+      cookie:
+        # The console's session cookie never travels over plain http.
+        secure: true

@@ -74,7 +74,6 @@ services:
       SPRING_DATASOURCE_USERNAME: screenwise
       SPRING_DATASOURCE_PASSWORD: screenwise
       SCREENWISE_SEED_PATH: /seed
-      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
     volumes:
       # /seed is a data root; files are recognised by their path under it (examples/...).
       - ./data/examples:/seed/examples:ro

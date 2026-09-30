@@ -15,7 +15,13 @@ KEEP_STACK=1 ./scripts/e2e.sh --grep @smoke && node e2e/load/load.mjs  # the cap
 
 API calls carry tokens from the stack's Keycloak (`http://localhost:8181`, realm from `keycloak/screenwise-realm.json`): `tests/global-setup.ts` fetches one per test client with client credentials before the run, and `requestToken(clientId, scopes)` in `tests/keycloak.ts` asks for others. An app started from the IDE with the `e2e` profile cannot reach `keycloak:8080`, so start prof-test's Keycloak (`docker compose -f docker-compose.test.yml up -d --wait keycloak`) and set `SCREENWISE_API_AUTH_JWK_SET_URI=http://localhost:8181/realms/screenwise/protocol/openid-connect/certs` for it.
 
-`scripts/e2e.sh` always tears `prof-test` down (volumes included) unless `KEEP_STACK=1`, writes the app container log to `output/app.log`, and exits with Playwright's status. A full run (no Playwright arguments, on a stack it started) then runs the capacity profile's burst, 50 requests a second for a minute, and fails on any failed request or on the API latency limits in `perf/thresholds.json`; the results land in `output/perf/api-burst.json`. It is safe to rerun after an interrupted run. Dependencies are pinned by `package-lock.json`; `npm ci` reruns when it changes.
+`scripts/e2e.sh` always tears `prof-test` down (volumes included) unless `KEEP_STACK=1`, writes the app container log to `output/app.log`, and exits with Playwright's status. A full run (no Playwright arguments, on a stack it started) then adds three gates (T-038, T-039), in this order; each fails the run:
+
+1. The capacity profile's burst: 50 requests a second for a minute. It fails on any failed request or on the API latency limits in `perf/thresholds.json`. The results land in `output/perf/api-burst.json`.
+2. A Grype scan of the image. It fails on a critical advisory that has a fix.
+3. The same image on `prof-staging` (`docker-compose.staging.yml`, profile `prod`, behind an nginx proxy on 8092), with `@smoke` and `@staging` run against it. The app log lands in `output/staging-app.log`.
+
+`tests/api/staging.spec.ts` is skipped unless `E2E_PROXY_URL` is set. It is safe to rerun after an interrupted run. Dependencies are pinned by `package-lock.json`; `npm ci` reruns when it changes.
 
 ## Layout
 

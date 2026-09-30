@@ -1,15 +1,17 @@
 import { test, expect, asOps } from "../fixtures";
 
 // @smoke: a quick check that the stack is up, readiness included; `./scripts/e2e.sh --grep @smoke`.
+// Runs on prof-test and on prof-staging (profile prod), so health details are read with an
+// operator token, the only caller that sees them outside the e2e profile.
 test.describe("smoke @smoke", () => {
   test("liveness and readiness are UP", async ({ request }) => {
     const live = await request.get("/actuator/health/liveness");
     expect(live.status()).toBe(200);
-    const ready = await request.get("/actuator/health/readiness");
+    const ready = await request.get("/actuator/health/readiness", { headers: asOps() });
     expect(ready.status()).toBe(200);
     const readiness = await ready.json();
     expect(readiness.status).toBe("UP");
-    // T-006: readiness includes the Postgres extension check (details shown in the e2e profile).
+    // T-006: readiness includes the Postgres extension check.
     expect(readiness.components["db-extensions"].status).toBe("UP");
     expect(readiness.components["db-extensions"].details.extensions).toEqual(["pg_trgm", "vector"]);
   });
@@ -30,7 +32,7 @@ test.describe("smoke @smoke", () => {
   });
 
   test("readiness reports the snapshot (T-011)", async ({ request }) => {
-    const ready = await request.get("/actuator/health/readiness");
+    const ready = await request.get("/actuator/health/readiness", { headers: asOps() });
     const readiness = await ready.json();
     expect(readiness.components.snapshot.status).toBe("UP");
     expect(readiness.components.snapshot.details.state).toBe("CURRENT");

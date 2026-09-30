@@ -38,8 +38,8 @@
     <!--
       Build tools below run code at build time, including in CI on PR-authored code. The formatter
       (inside Spotless's configuration) and the Error Prone and NullAway processor paths may not be
-      seen by Dependabot, and no advisory scan runs in CI yet (T-001 follow-up 6). Re-check them
-      by hand when Boot moves.
+      seen by Dependabot, and CI's advisory scan (T-039) looks at the image, not at build tools.
+      Re-check them by hand when Boot moves.
     -->
     <spotless.version>3.10.2</spotless.version>
     <palantir-java-format.version>2.99.0</palantir-java-format.version>
@@ -78,9 +78,9 @@
       number keeps it correct if the pin moves again. Check with
       ./mvnw -pl screenwise-app -am dependency:tree | grep tomcat-embed-core
 
-      Nothing watches this property automatically, so a later Tomcat advisory would pass in silence
-      while this override held us on a by-then-vulnerable version. Until an advisory scan runs in
-      CI, re-checking it is a human's job when Boot moves.
+      Dependabot does not move this property. CI's image scan (scripts/e2e.sh, T-039) reads the
+      jars actually packaged, so a later critical Tomcat advisory fails the e2e job even while
+      this override holds; lesser ones still need a human's look when Boot moves.
     -->
     <tomcat.version>11.0.26</tomcat.version>
 

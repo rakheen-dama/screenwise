@@ -3,7 +3,7 @@ spring:
     name: screenwise
   # No default datasource: without SPRING_DATASOURCE_URL the app fails to start rather than guess a
   # database; wrong credentials show as readiness DOWN. prof-dev values: docs/runbook/prerequisites.md.
-  # Health details stay hidden outside the e2e profile: they would reveal database state.
+  # Health details are shown to screenwise.ops tokens only (management.endpoint.health below).
   threads:
     virtual:
       enabled: true
@@ -161,8 +161,8 @@ management:
       percentiles-histogram:
         "[http.server.requests]": true
   # Tracing (T-037) puts traceId and spanId on every log line written inside a request. There is
-  # no exporter on the classpath, so spans stay in the process; T-039 adds OTLP where the hosting
-  # target has a collector. The only attribute we add is the decision id (ScreeningService).
+  # no exporter on the classpath, so spans stay in the process, and SpanExportTest keeps it so until
+  # a span scrubber exists (docs/runbook/operations.md). The only attribute we add is the decision id.
   tracing:
     # Every trace starts here: no upstream tracer exists, and a client-chosen trace id could collide
     # with another client's in the logs or force sampling once spans are exported. Outgoing calls
@@ -174,6 +174,10 @@ management:
       enabled: false
   endpoint:
     health:
+      # Components and details (database extensions, served versions, reload state) for operators
+      # only: a request carrying a screenwise.ops token sees them; the probes' callers see the status.
+      show-details: when-authorized
+      roles: SCOPE_screenwise.ops
       probes:
         enabled: true
       group:
