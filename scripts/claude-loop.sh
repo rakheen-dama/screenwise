@@ -7,11 +7,14 @@
 #   - CI on the PR is green (waited for here),
 #   - the PR carries the label 'agent-approved', which /next-task adds only after the final
 #     code-reviewer (and security-reviewer, where needed) verdict is APPROVE,
+#   - every review comment on the current code (CodeRabbit's or a human's) has a reply on its
+#     thread: "fixed in <sha>", or why not,
 #   - the task is not human_gate: true, and the PR is not a draft.
 # A headless session ends whenever the model ends its turn, for example to "wait" for a background
 # command. If a session exits with its task unfinished (uncommitted changes, or no PR yet), the loop
 # resumes that same session (claude -p --resume) up to MAX_RESUMES times before it gives up.
-# If a PR cannot land (red CI after one repair session, no approval, a human gate), the loop stops
+# Red CI or unanswered review comments get one repair session on the same branch.
+# If a PR cannot land (still red or unanswered after that, no approval, a human gate), the loop stops
 # rather than stacking the next task on stale code. Draft '[BLOCKED]' PRs are parked work and do not
 # stop the loop: nothing ready depends on them.
 #
@@ -125,6 +128,16 @@ print(text)
 PY
 }
 
+# How many review comments on PR $1 sit on the current code with no reply on their thread.
+# Outdated comments (their line is gone) were acted on by a later commit and do not count.
+unanswered_comments() {
+  gh api "repos/{owner}/{repo}/pulls/$1/comments?per_page=100" --jq '
+    [.[] | select(.in_reply_to_id != null) | .in_reply_to_id] as $answered
+    | [.[] | select(.in_reply_to_id == null and .line != null)
+           | select(.id as $id | ($answered | index($id)) | not)]
+    | length' 2>/dev/null || echo "unknown"
+}
+
 # The session id recorded in transcript $1, or nothing.
 session_of() {
   python3 - "$1" <<'PY' 2>/dev/null || true
@@ -179,18 +192,25 @@ land() {
     return 1
   fi
 
-  if ! wait_for_ci "$pr"; then
-    echo "  CI is not green on #$pr; one repair session"
+  # CI includes CodeRabbit's check, so its comments are in once CI has finished.
+  local ci open repaired=""
+  while :; do
+    if wait_for_ci "$pr"; then ci="green"; else ci="red"; fi
+    state="$(gh pr view "$pr" --json state --jq .state)"
+    [[ "$state" == "MERGED" ]] && return 0
+    open="$(unanswered_comments "$pr")"
+    [[ "$ci" == "green" && "$open" == "0" ]] && break
+    if [[ -n "$repaired" ]]; then
+      echo "  #$pr after a repair session: CI $ci, $open unanswered review comments; stopping for a human"
+      return 1
+    fi
+    echo "  #$pr: CI $ci, $open unanswered review comments; one repair session"
+    repaired=1
     model="${MODEL_OVERRIDE:-$(python3 scripts/tasks.py show "$id" | sed -n 's/^model: //p')}"
     drive "$id" "${model:-opus}" || return 1
     update_main
-    state="$(gh pr view "$pr" --json state --jq .state)"
-    [[ "$state" == "MERGED" ]] && return 0
-    wait_for_ci "$pr" || { echo "  CI still red on #$pr; stopping for a human"; return 1; }
-  fi
+  done
 
-  state="$(gh pr view "$pr" --json state --jq .state)"
-  [[ "$state" == "MERGED" ]] && return 0
   if ! gh pr view "$pr" --json labels --jq '.labels[].name' | grep -qx "$APPROVED_LABEL"; then
     echo "  #$pr has no '$APPROVED_LABEL' label (review not clean); stopping for a human"
     return 1
