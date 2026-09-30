@@ -47,7 +47,7 @@ Engine, owner's laptop (macOS, JDK 25), per group name. The table shows the late
 | `policy` | 1 ms | 0.04 µs | 0.08 µs | 0% (not checked) |
 | `screen`, the whole engine | 5 ms | 71 to 72 µs | 0.17 to 0.19 ms | 0.2 to 0.7% |
 
-Matching is nearly all of the engine's time. The p99 is more than 25 times inside its limit. The worst single operations (10 to 27 ms) are collector and scheduler pauses, far rarer than one in a hundred. Medians repeat within 4% from fork to fork and from run to run, and the p99 within 11% run to run (0.17 to 0.19 ms over four runs).
+Matching is nearly all of the engine's time. The p99 is more than 25 times inside its limit. The worst single operations (10 to 27 ms) are collector and scheduler pauses, far rarer than one in a hundred. For the benchmarks at or above 1 µs (`normalise`, `match`, `screen`), medians repeat within 4% from fork to fork and from run to run. `coverage`, at 0.4 µs, moved 9 to 11% between forks and is reported, not checked. The whole engine's p99 repeats within 11% run to run (0.17 to 0.19 ms over four runs).
 
 API, `POST /v1/screen` through the security chain on prof-test, CI's `ubuntu-latest` runner (2 vCPU AMD EPYC 7763, 8 GiB, shared by the load generator and the whole stack), 300 warm-up requests, then the whole profile with 4,800 distinct names (CI run 36646077105):
 
