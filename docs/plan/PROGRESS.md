@@ -8,7 +8,7 @@ Newest entry first. One entry per task session. Keep entries short and factual: 
 - **Proposed tasks:** T-049 (ratchet limits into `baseline.json` plus a mismatch triage by cause for H-002 and H-005; first after the gate), T-050 (docs drift, enforcer guards for `jacoco.check.skip` and `spotless.check.skip`, one suppression comment, jackson-databind check, ADR 0009 status on the owner's word), T-051 (timing tests tagged out of `verify --fast`, measurements kept). Listed in `ORDER.md` after the gate.
 - **Bookkeeping:** T-036's criterion 3 ticked (its inbox item was answered 2026-09-27, ADR 0010 accepted).
 - **Decisions:** none taken; section 8 of the report lists seven for the owner (runbooks and console-less shadow mode, accepting the gate with the golden-set numbers, H-006, ADR 0009, the T-022 and T-047 inbox items, hosting target).
-- **Gate:** `./scripts/verify.sh` passed (2 min 23 s; 651 app tests, core suite, 0 skipped). Docker hangs locally (probe timed out once); e2e evidence is CI's `e2e` job on `main`, runs 36772578999, 36770234272, 36719547481, with the End-to-end step at 7 min 17 s to 9 min 27 s.
+- **Gate:** `./scripts/verify.sh` passed (2 min 23 s; 7,694 core and 651 app tests, 0 skipped). Docker hangs locally (probe timed out once); e2e evidence is CI's `e2e` job on `main`, runs 36789283774, 36772578999, 36770234272, 36719547481, with the End-to-end step at 7 min 17 s to 9 min 27 s.
 - **Follow-ups:** in the task file; the human-edited workflow items (ci.yml comment, `perf.yml`, image-build cache) cannot be done by an agent.
 
 ## 2026-09-30: T-044 Benign vocabulary importers for the approved sources
