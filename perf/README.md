@@ -23,7 +23,7 @@ Neither runs in `verify.sh`. Every full `./scripts/e2e.sh` run, and so CI's `e2e
 
 ## Reference machines
 
-- **CI runner** (`ubuntu-latest`; `load.mjs` prints the processor and memory it found): the gating reference for the API. The load generator shares the runner with the stack, so its numbers are pessimistic.
+- **CI runner** (`ubuntu-latest`: 2 vCPU AMD EPYC 7763, 8 GiB, as `load.mjs` printed it on 2026-09-30): the gating reference for the API. The load generator shares the runner with the stack, so its numbers are pessimistic.
 - **The owner's laptop**: where the engine numbers in `PROGRESS.md` and design 14 were taken.
 
 Numbers from both are in `docs/design/14-stack-deployment.md`.
