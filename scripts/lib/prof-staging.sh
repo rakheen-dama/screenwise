@@ -21,6 +21,7 @@ scan_image() {
   docker run --rm -v "$SCAN_DIR:/scan:ro" "$GRYPE_IMAGE" docker-archive:/scan/image.tar \
     --only-fixed --fail-on critical -o table || status=$?
   rm -rf "$SCAN_DIR"
+  SCAN_DIR=""
   return "$status"
 }
 
