@@ -5,7 +5,7 @@ phase: 1
 status: todo
 owner: agent
 model: opus
-depends_on: [T-026]
+depends_on: [T-026, T-040]
 human_gate: false
 design_refs: [docs/design/12-measurement.md, data/golden-set/README.md, docs/plan/gates/phase-1-gate.md]
 ---
@@ -32,7 +32,7 @@ Make the curated golden set a real gate. `data/golden-set/baseline.json` commits
 
 - [ ] `data/golden-set/baseline.json` holds limits for `ALL/ALL`, every `ALL/<language>` row with at least 20 items and every `<category>/ALL` row with at least 20 items, each at or tighter than the metric measured on `main` at the branch point, and `CuratedGoldenSetTest` passes.
 - [ ] A unit test fails when a qualifying row has no limit, or when `limits` is empty, proven by a fixture.
-- [ ] Lowering any committed limit by 0.01 in a scratch copy makes `CuratedGoldenSetTest` fail (shown once in the PR, then reverted).
+- [ ] Tightening any committed limit by 0.01 in a scratch copy (raising a minimum, lowering a maximum) makes `CuratedGoldenSetTest` fail (shown once in the PR, then reverted).
 - [ ] `target/golden-set/triage.md` is written by the curated run with counts per cause and the ids per cause; a unit test over synthetic items proves each cause is classified correctly; no text or term appears in it.
 - [ ] `data/golden-set/README.md` describes the ratchet and the triage report.
 - [ ] `./scripts/verify.sh` passes.

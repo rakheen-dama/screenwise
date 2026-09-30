@@ -22,7 +22,7 @@ Close the documentation drift and the two small enforcement gaps the Phase 1 gat
   - `docs/design/README.md` "Decisions made since": add ADRs 0009, 0010 and 0011 and the `prof-staging` Compose project.
   - `screenwise-core/CLAUDE.md:11`: place the `data` and `taxonomy` packages in the dependency statement.
   - `docs/design/08-restricted-names.md:14`: the match rules are `EXACT`, `CONTAINS_WORD` (whole word) and `CONTAINS_WITH_QUALIFIER`.
-  - `e2e/README.md:13,20,35`: `perf/thresholds.json` and `perf/README.md` are at the repository root.
+  - `e2e/README.md:20,35`: `perf/thresholds.json` and `perf/README.md` are at the repository root (line 35 sits in a table of `e2e/`-relative paths).
   - `docs/adr/0009-icu4j-confusable-folding.md` and `docs/adr/README.md`: set `accepted` only if the owner said so in the gate PR (decision 5); otherwise leave it and say so in the PR.
 - **Build guards.** Extend the `maven-enforcer-plugin` `requireProperty` block in `pom.xml` so `jacoco.check.skip` and `spotless.check.skip` must be `false` (or unset), the way `errorprone.extraArgs` is already pinned; show once in the PR that `./mvnw verify -Djacoco.check.skip=true` fails.
 - **Suppression comment.** `screenwise-app/src/test/java/za/co/screenwise/app/lexicon/JdbcLexiconEditStoreTest.java:87`: add the reason its sibling at line 53 has.
@@ -36,7 +36,7 @@ Close the documentation drift and the two small enforcement gaps the Phase 1 gat
 ## Acceptance criteria
 
 - [ ] Each drift row in the gate report's section 3.5 that names a file this task may edit is fixed, and `grep` for the old wording finds nothing.
-- [ ] `./mvnw -q enforcer:enforce -Djacoco.check.skip=true` fails, and so does `-Dspotless.check.skip=true`; the default build passes.
+- [ ] `./mvnw -q validate -Djacoco.check.skip=true` fails on the enforcer (the rules run in the `enforce-toolchain` execution bound to `validate`), and so does `-Dspotless.check.skip=true`; the default build passes.
 - [ ] No `@SuppressWarnings` in either module lacks a reason comment (checked by grep in the PR).
 - [ ] The PR states the jackson-databind finding's state with the CI run id it was read from.
 - [ ] `./scripts/verify.sh` passes.
