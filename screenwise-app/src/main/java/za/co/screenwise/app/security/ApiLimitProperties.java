@@ -24,7 +24,7 @@ record ApiLimitProperties(DataSize maxRequestSize, RateLimits rateLimits) {
         if (this.maxRequestSize.toBytes() < 1) {
             throw new IllegalArgumentException("screenwise.api.max-request-size must be positive");
         }
-        this.rateLimits = rateLimits == null ? new RateLimits(null, null, null) : rateLimits;
+        this.rateLimits = rateLimits == null ? new RateLimits(null, null, null, null) : rateLimits;
     }
 
     /**
@@ -33,19 +33,28 @@ record ApiLimitProperties(DataSize maxRequestSize, RateLimits rateLimits) {
      * @param screen {@code POST /v1/screen}; default a burst of 100 at 50 per second
      * @param deepReview {@code POST /v1/decisions/{id}/deep-review}, which costs LLM spend in Phase 2;
      *     default a burst of 20 at 5 per second
+     * @param appeal {@code POST /v1/decisions/{id}/appeal}, which puts work in front of the reviewers
+     *     every client shares; default a burst of 10 at 1 per second
      * @param clients overrides by client id
      */
-    record RateLimits(TokenBucket.Limit screen, TokenBucket.Limit deepReview, Map<String, ClientLimits> clients) {
+    record RateLimits(
+            TokenBucket.Limit screen,
+            TokenBucket.Limit deepReview,
+            TokenBucket.Limit appeal,
+            Map<String, ClientLimits> clients) {
 
         static final TokenBucket.Limit DEFAULT_SCREEN = new TokenBucket.Limit(100, 50);
         static final TokenBucket.Limit DEFAULT_DEEP_REVIEW = new TokenBucket.Limit(20, 5);
+        static final TokenBucket.Limit DEFAULT_APPEAL = new TokenBucket.Limit(10, 1);
 
         RateLimits(
                 TokenBucket.@Nullable Limit screen,
                 TokenBucket.@Nullable Limit deepReview,
+                TokenBucket.@Nullable Limit appeal,
                 @Nullable Map<String, ClientLimits> clients) {
             this.screen = screen == null ? DEFAULT_SCREEN : screen;
             this.deepReview = deepReview == null ? DEFAULT_DEEP_REVIEW : deepReview;
+            this.appeal = appeal == null ? DEFAULT_APPEAL : appeal;
             this.clients = clients == null ? Map.of() : Map.copyOf(clients);
         }
     }
@@ -55,6 +64,10 @@ record ApiLimitProperties(DataSize maxRequestSize, RateLimits rateLimits) {
      *
      * @param screen its screening limit
      * @param deepReview its deep-review limit
+     * @param appeal its appeal limit
      */
-    record ClientLimits(TokenBucket.@Nullable Limit screen, TokenBucket.@Nullable Limit deepReview) {}
+    record ClientLimits(
+            TokenBucket.@Nullable Limit screen,
+            TokenBucket.@Nullable Limit deepReview,
+            TokenBucket.@Nullable Limit appeal) {}
 }

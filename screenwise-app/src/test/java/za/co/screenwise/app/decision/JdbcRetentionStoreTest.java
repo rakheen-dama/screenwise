@@ -105,6 +105,18 @@ class JdbcRetentionStoreTest {
     }
 
     @Test
+    void clearsAppealReasonsQueuedBeforeTheCutoffAcrossClientsKeepingTheItems() {
+        when(statement.update()).thenReturn(2);
+
+        assertThat(store.clearAppealReasons(CUTOFF)).isEqualTo(2);
+
+        verify(jdbc).sql(contains("update review_queue_item set appeal_reason = null"));
+        verify(jdbc).sql(contains("where created_at < :cutoff and appeal_reason is not null"));
+        verify(statement).param("cutoff", OffsetDateTime.ofInstant(CUTOFF, ZoneOffset.UTC));
+        verify(statement, never()).param(eq("clientId"), any());
+    }
+
+    @Test
     void theRowNeverPrintsItsText() {
         assertThat(new JdbcRetentionStore.Expired(UUID.randomUUID(), OffsetDateTime.now(ZoneOffset.UTC), "Riverbank")
                         .toString())

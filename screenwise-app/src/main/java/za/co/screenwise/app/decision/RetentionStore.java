@@ -16,4 +16,12 @@ interface RetentionStore {
      * @return how many decisions were hashed; fewer than {@code limit} means none are left
      */
     int hashOriginalText(Instant cutoff, int limit, UnaryOperator<String> hash);
+
+    /**
+     * Clears the reason of every appeal of any client queued before {@code cutoff}: it is what a
+     * user wrote, so it is held no longer than decision text. The queue item and its verdict stay.
+     *
+     * @return how many reasons were cleared
+     */
+    int clearAppealReasons(Instant cutoff);
 }

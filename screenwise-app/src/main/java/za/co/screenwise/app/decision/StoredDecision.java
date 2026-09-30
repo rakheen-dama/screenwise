@@ -1,5 +1,6 @@
 package za.co.screenwise.app.decision;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -22,6 +23,7 @@ import za.co.screenwise.core.engine.Versions;
  * @param reasonCodes the first call's reason codes
  * @param versions the versions that produced it
  * @param signals the evidence behind it; never sent to a client
+ * @param createdAt when the first call made it
  * @param textHashed true once retention replaced the text with its salted hash: {@code text} is
  *     then the hash, not what was screened, and must not be treated as the text
  */
@@ -34,6 +36,7 @@ public record StoredDecision(
         List<ReasonCode> reasonCodes,
         Versions versions,
         List<Signal> signals,
+        Instant createdAt,
         boolean textHashed) {
 
     public StoredDecision {
@@ -44,6 +47,7 @@ public record StoredDecision(
         reasonCodes = List.copyOf(reasonCodes);
         Objects.requireNonNull(versions, "versions");
         signals = List.copyOf(signals);
+        Objects.requireNonNull(createdAt, "createdAt");
     }
 
     /** The stored form of {@code record}, as it reads back before and after the write. */
@@ -58,11 +62,13 @@ public record StoredDecision(
                 result.reasonCodes(),
                 result.versions(),
                 result.signals(),
+                record.createdAt(),
                 false);
     }
 
     /** This decision as it reads once retention has hashed its text. */
     public StoredDecision withTextHashed() {
-        return new StoredDecision(id, clientId, text, verdict, confidence, reasonCodes, versions, signals, true);
+        return new StoredDecision(
+                id, clientId, text, verdict, confidence, reasonCodes, versions, signals, createdAt, true);
     }
 }

@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.ZoneOffset;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
@@ -36,6 +37,40 @@ class DecisionControllerTest {
                 .andExpect(jsonPath("$.decisionId").value(decision.id().toString()))
                 .andExpect(jsonPath("$.verdict").value("BLOCK"))
                 .andExpect(content().string(not(containsString("zzb"))));
+    }
+
+    @Test
+    void aDecisionAHumanHasDecidedReportsTheHumanOutcomeWithNothingLeftToDo() throws Exception {
+        DecisionRecord decision = Decisions.review("client-a");
+        writer.submit(decision);
+        writer.drainOnce();
+        repository.laterStages.put(
+                decision.id(),
+                new LaterStages(
+                        Optional.of(
+                                new StageVerdict(DecisionVerdict.ESCALATED, "Sent on.", Decisions.AT.plusSeconds(5))),
+                        Optional.of(new StageVerdict(DecisionVerdict.BLOCK, null, Decisions.AT.plusSeconds(3600)))));
+
+        mvc.perform(get("/v1/decisions/{id}", decision.id()).requestAttr(ClientId.ATTRIBUTE, new ClientId("client-a")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verdict").value("BLOCK"))
+                .andExpect(jsonPath("$.recommendedAction").value("NONE"))
+                .andExpect(jsonPath("$.rationale").value("Sent on."))
+                .andExpect(jsonPath("$.outcome.stage").value("HUMAN_REVIEW"))
+                .andExpect(jsonPath("$.outcome.decidedAt").value("2026-09-25T11:15:30Z"));
+    }
+
+    @Test
+    void aPendingDecisionReportsTheScreenStage() throws Exception {
+        DecisionRecord decision = Decisions.review("client-a");
+        writer.submit(decision);
+
+        mvc.perform(get("/v1/decisions/{id}", decision.id()).requestAttr(ClientId.ATTRIBUTE, new ClientId("client-a")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verdict").value("REVIEW"))
+                .andExpect(jsonPath("$.recommendedAction").value("DEEP_REVIEW"))
+                .andExpect(jsonPath("$.outcome.stage").value("SCREEN"))
+                .andExpect(jsonPath("$.outcome.decidedAt").value("2026-09-25T10:15:30Z"));
     }
 
     @Test

@@ -31,6 +31,9 @@ screenwise:
       deep-review:
         capacity: 100000
         per-second: 100000
+      appeal:
+        capacity: 100000
+        per-second: 100000
       clients:
         client-limited:
           screen:

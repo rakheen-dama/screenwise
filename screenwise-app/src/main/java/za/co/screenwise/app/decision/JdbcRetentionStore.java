@@ -40,6 +40,13 @@ class JdbcRetentionStore implements RetentionStore {
             where id = :id and created_at = :createdAt
             """;
 
+    // Served by the partial index review_queue_item_appeal_reason_created. Concurrent runs are safe: the
+    // second waits on the first's row locks, then finds the reasons already cleared.
+    private static final String CLEAR_APPEAL_REASONS = """
+            update review_queue_item set appeal_reason = null
+            where created_at < :cutoff and appeal_reason is not null
+            """;
+
     private final JdbcClient jdbc;
     private final NamedParameterJdbcTemplate batch;
     private final TransactionTemplate transaction;
@@ -80,6 +87,13 @@ class JdbcRetentionStore implements RetentionStore {
             return updated;
         });
         return Objects.requireNonNull(hashed, "hashed");
+    }
+
+    @Override
+    public int clearAppealReasons(Instant cutoff) {
+        return jdbc.sql(CLEAR_APPEAL_REASONS)
+                .param("cutoff", OffsetDateTime.ofInstant(cutoff, ZoneOffset.UTC))
+                .update();
     }
 
     /** One expired decision; prints no text. */

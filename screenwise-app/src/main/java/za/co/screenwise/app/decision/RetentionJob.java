@@ -15,8 +15,9 @@ import org.springframework.stereotype.Component;
 /**
  * Replaces {@code decision.original_text} with a salted hash once the decision is older than the
  * retention period (docs/design/13-privacy-security.md). Verdicts, signals and
- * {@code normalised_text} are kept for metrics, as the owner decided (inbox, 2026-09-25). Exemplars
- * are not touched: their rule is an open inbox question (T-030).
+ * {@code normalised_text} are kept for metrics, as the owner decided (inbox, 2026-09-25). An
+ * appeal's reason, which a user wrote, is cleared once the appeal is older than the same period.
+ * Exemplars are not touched: their rule is an open inbox question (T-030).
  *
  * <p>Off unless {@code screenwise.retention.enabled}; see {@link RetentionProperties}. Each run
  * hashes in batches until none are left. Metrics: {@code screenwise.retention.hashed} and
@@ -55,6 +56,12 @@ class RetentionJob {
             return;
         }
         Instant cutoff = clock.instant().minus(period);
+        hashDecisionText(cutoff, hasher);
+        // Apart from the hashing, so a decision that keeps failing to hash cannot hold reasons back.
+        clearAppealReasons(cutoff);
+    }
+
+    private void hashDecisionText(Instant cutoff, TextHasher hasher) {
         int total = 0;
         try {
             int batch;
@@ -73,6 +80,21 @@ class RetentionJob {
         }
         if (total > 0) {
             log.info("Retention hashed the original text of {} decisions created before {}", total, cutoff);
+        }
+    }
+
+    private void clearAppealReasons(Instant cutoff) {
+        int cleared;
+        try {
+            cleared = store.clearAppealReasons(cutoff);
+        } catch (RuntimeException e) {
+            failures.increment();
+            log.warn(
+                    "Retention could not clear appeal reasons: {}", e.getClass().getName());
+            return;
+        }
+        if (cleared > 0) {
+            log.info("Retention cleared the reasons of {} appeals queued before {}", cleared, cutoff);
         }
     }
 }

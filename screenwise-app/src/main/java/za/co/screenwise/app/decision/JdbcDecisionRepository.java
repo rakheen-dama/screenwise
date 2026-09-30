@@ -57,7 +57,7 @@ class JdbcDecisionRepository implements DecisionRepository {
     private static final String FIND_DECISION = """
             select id, client_id, original_text, verdict, confidence,
                    array_to_string(reason_codes, ',') as reason_codes,
-                   lexicon_version, model_version, policy_version,
+                   lexicon_version, model_version, policy_version, created_at,
                    original_text_hashed_at is not null as text_hashed
             from decision
             where id = :id and client_id = :clientId
@@ -70,6 +70,22 @@ class JdbcDecisionRepository implements DecisionRepository {
                    cast(evidence ->> 'distance' as integer) as evidence_distance
             from decision_signal
             where decision_id = :id and client_id = :clientId
+            """;
+
+    // At most one row: deep_review_client_decision is unique.
+    private static final String FIND_DEEP_REVIEW = """
+            select verdict, output ->> 'rationale' as rationale, created_at
+            from deep_review
+            where decision_id = :id and client_id = :clientId
+            """;
+
+    // The latest verdict stands: an appeal can bring a decision back to a reviewer.
+    private static final String FIND_HUMAN_REVIEW = """
+            select verdict, null as rationale, created_at
+            from human_review
+            where decision_id = :id and client_id = :clientId
+            order by created_at desc, id desc
+            limit 1
             """;
 
     private final JdbcClient jdbc;
@@ -160,6 +176,21 @@ class JdbcDecisionRepository implements DecisionRepository {
                 .query(JdbcDecisionRepository::signalRow)
                 .list();
         return Optional.of(DecisionRows.stored(decision.get(), signals));
+    }
+
+    @Override
+    public LaterStages laterStages(UUID id, String clientId) {
+        return new LaterStages(
+                stage(FIND_DEEP_REVIEW, id, clientId).map(row -> DecisionRows.stage(id, "deep_review", row)),
+                stage(FIND_HUMAN_REVIEW, id, clientId).map(row -> DecisionRows.stage(id, "human_review", row)));
+    }
+
+    private Optional<DecisionRows.StageRow> stage(String sql, UUID id, String clientId) {
+        return jdbc.sql(sql)
+                .param("id", id)
+                .param("clientId", clientId)
+                .query(DecisionRows.StageRow.class)
+                .optional();
     }
 
     private static DecisionRows.SignalRow signalRow(ResultSet row, int rowNumber) throws SQLException {

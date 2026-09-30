@@ -20,7 +20,7 @@ class JdbcReviewQueueStore implements ReviewQueueStore {
 
     // LEFT JOIN: the async writer may not have stored the decision yet; the row shows without text.
     private static final String OPEN = """
-            select q.id, q.decision_id, q.client_id, q.reason, q.created_at, d.original_text,
+            select q.id, q.decision_id, q.client_id, q.reason, q.created_at, d.original_text, q.appeal_reason,
                    exists (select 1 from decision_signal s
                            where s.decision_id = q.decision_id and s.client_id = q.client_id
                              and s.severity = 'SEVERE') as severe
@@ -133,6 +133,7 @@ class JdbcReviewQueueStore implements ReviewQueueStore {
                 row.getString("reason"),
                 row.getTimestamp("created_at").toInstant(),
                 row.getString("original_text"),
+                row.getString("appeal_reason"),
                 row.getBoolean("severe"));
     }
 

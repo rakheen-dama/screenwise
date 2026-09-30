@@ -433,8 +433,11 @@ test.describe("GET /v1/decisions/{id}", () => {
 
     const res = await request.get(`/v1/decisions/${id}`, { headers: asA });
     expect(res.status()).toBe(200);
-    const stored = await res.json();
+    // The first call's answer, plus the stage that produced the current verdict (T-035).
+    const { outcome, ...stored } = await res.json();
     expect(stored).toEqual(r);
+    expect(outcome.stage).toBe("SCREEN");
+    expect(Date.parse(outcome.decidedAt)).not.toBeNaN();
 
     const asOther = await request.get(`/v1/decisions/${id}`, { headers: asB });
     expect(asOther.status()).toBe(404);

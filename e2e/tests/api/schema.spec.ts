@@ -35,13 +35,20 @@ test.describe("schema hardening", () => {
     expect(sql(`select max(version) from lexicon_version`)).toBe(before);
   });
 
-  test("retention hashes original_text of an old decision, clears its clientRef, keeps normalised_text, and stops its deep review", async ({
+  test("retention hashes original_text of an old decision, clears its clientRef and old appeal reasons, keeps normalised_text, and stops its deep review and appeal", async ({
     request,
     screenText,
   }) => {
     // The e2e profile keeps text for one day and runs the job every two seconds.
     const recent = uuid((await screenText(FIXTURE.benign)).decisionId);
     await expect.poll(() => sql(`select count(*) from decision where id = '${recent}'`)).toBe("1");
+    // A recent appeal keeps its reason (T-035).
+    const recentAppeal = await request.post(`/v1/decisions/${recent}/appeal`, {
+      headers: asA,
+      data: { reason: "zzappeal recent reason" },
+    });
+    expect(recentAppeal.status()).toBe(202);
+    const recentAppealId = uuid((await recentAppeal.json()).appealId);
 
     const old = randomUUID();
     // Two days back may be last month, whose partition start-up did not create.
@@ -53,10 +60,27 @@ test.describe("schema hardening", () => {
          values ('${old}', '${CLIENTS.a.id}', 'GROUP_NAME', 'default', '${FIXTURE.benign}', 'riverbank runners club',
                  'REVIEW', 0, '{UNCERTAIN}', 1, 'none', 1, now() - interval '2 days', 'grp-retention')`,
     );
+    // An appeal queued two days ago, already resolved: its reason is past the period.
+    const oldAppeal = randomUUID();
+    sqlWrite(
+      `insert into review_queue_item (id, decision_id, client_id, reason, status, appeal_reason, created_at)
+         values ('${oldAppeal}', '${old}', '${CLIENTS.a.id}', 'APPEAL', 'DONE', 'zzappeal old reason',
+                 now() - interval '2 days')`,
+    );
 
     await expect
       .poll(() => sql(`select original_text from decision where id = '${old}'`), { timeout: 30_000 })
       .toMatch(/^hmac-sha256:[0-9a-f]{64}$/);
+    await expect
+      .poll(() => sql(`select appeal_reason is null from review_queue_item where id = '${oldAppeal}'`), {
+        timeout: 30_000,
+      })
+      .toBe("t");
+    // The item and its status stay; only the reason goes. A recent reason is kept.
+    expect(sql(`select status from review_queue_item where id = '${oldAppeal}'`)).toBe("DONE");
+    expect(sql(`select appeal_reason from review_queue_item where id = '${recentAppealId}'`)).toBe(
+      "zzappeal recent reason",
+    );
     expect(
       sql(`select normalised_text || '/' || (original_text_hashed_at is not null) from decision where id = '${old}'`),
     ).toBe("riverbank runners club/true");
@@ -70,6 +94,35 @@ test.describe("schema hardening", () => {
     expect(review.status()).toBe(409);
     expect((await review.json()).detail).toContain("retention");
     expect(sql(`select count(*) from deep_review where decision_id = '${old}'`)).toBe("0");
+    // Nor can a reviewer, so an appeal is refused the same way (T-035).
+    const appeal = await request.post(`/v1/decisions/${old}/appeal`, { headers: asA, data: { reason: "zzappeal" } });
+    expect(appeal.status()).toBe(409);
+    expect((await appeal.json()).detail).toContain("retention");
+    expect(sql(`select count(*) from review_queue_item where decision_id = '${old}' and status = 'OPEN'`)).toBe("0");
+  });
+
+  test("a decision has one open queue item: an appeal of an escalated decision answers with the escalation's item", async ({
+    request,
+    screenText,
+  }) => {
+    const id = uuid((await screenText(FIXTURE.unknown)).decisionId);
+    const deep = await request.post(`/v1/decisions/${id}/deep-review?mode=sync`, { headers: asA });
+    expect((await deep.json()).verdict).toBe("ESCALATED");
+    const escalation = sql(`select id from review_queue_item where decision_id = '${id}' and status = 'OPEN'`);
+
+    const appeal = await request.post(`/v1/decisions/${id}/appeal`, { headers: asA, data: { reason: "zzappeal" } });
+    expect(appeal.status()).toBe(202);
+    expect((await appeal.json()).appealId).toBe(escalation);
+    expect(sql(`select count(*) || '/' || min(reason) from review_queue_item where decision_id = '${id}'`)).toBe(
+      "1/DEEP_REVIEW_ESCALATED",
+    );
+    // The index enforces it whoever writes.
+    expect(() =>
+      sqlWrite(
+        `insert into review_queue_item (id, decision_id, client_id, reason, status)
+           values ('${randomUUID()}', '${id}', '${CLIENTS.a.id}', 'APPEAL', 'OPEN')`,
+      ),
+    ).toThrow(/review_queue_item_one_open/);
   });
 
   test("two concurrent deep reviews of one decision store and queue it once", async ({ request, screenText }) => {

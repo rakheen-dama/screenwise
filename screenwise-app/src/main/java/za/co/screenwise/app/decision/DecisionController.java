@@ -19,11 +19,8 @@ class DecisionController {
         this.lookup = lookup;
     }
 
-    // SKELETON: completed by T-035 (current state after deep and human review)
     @GetMapping(path = "/v1/decisions/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     DecisionResponse get(@PathVariable UUID id, @RequestAttribute(ClientId.ATTRIBUTE) ClientId client) {
-        return lookup.find(id, client)
-                .map(DecisionResponse::of)
-                .orElseThrow(() -> ApiProblem.notFound("No decision with that id."));
+        return lookup.current(id, client).orElseThrow(() -> ApiProblem.notFound("No decision with that id."));
     }
 }

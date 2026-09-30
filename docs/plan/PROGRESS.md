@@ -2,6 +2,25 @@
 
 Newest entry first. One entry per task session. Keep entries short and factual: what changed, decisions and why, traps, follow-ups.
 
+## 2026-09-30: T-035 Decision current state, taxonomy and appeal endpoints
+
+- **What:**
+  - **Current state:** `GET /v1/decisions/{id}` derives the verdict from the first call, the `deep_review` row and the latest `human_review` row, both read by `client_id`. A human's verdict wins over deep review, which wins over the first call. It adds `outcome {stage, decidedAt}`, and `recommendedAction` is `NONE` once a human decides. `DecisionResponse.current` is a pure function, and a pending decision is answered without the database. `StoredDecision` gained `createdAt`. `DecisionLookup.find` became `current`.
+  - **Taxonomy:** `GET /v1/taxonomy` lists categories, target groups and severities. A strong ETag is taken from the constant names, a matching `If-None-Match` gets 304 (Spring's `ResponseEntity` handling), and the answer carries `Cache-Control: no-cache`. The 304 is in the OpenAPI document through `OpenApiConfiguration.REVALIDATED`.
+  - **Appeals:** `POST /v1/decisions/{id}/appeal` answers 202 `{appealId, decisionId, status}`. The optional reason is `Redacted`, at most 500 code points, and `platform.PrintableText` (moved from `ScreeningService`) checks its characters. Another client's decision is 404, a pending one 503, a hashed one 409. Appeals have their own per-client rate limit. The console queue shows the reason, always blurred.
+  - **Schema:** the migration adds `review_queue_item.appeal_reason` (checked at 500 characters) and `review_queue_item_one_open`, which allows one OPEN item per client and decision whatever its reason. Deep review's escalation insert and the appeal insert both do `ON CONFLICT DO NOTHING`, so an appeal of an escalated decision answers with the escalation's item. Retention clears appeal reasons older than the period, in its own `try`.
+- **Decisions:**
+  - **An appeal reason is personal information.** It follows the decision-text retention rule (13-privacy-security.md, runbook). `security.md` asks for an inbox question for a new PI column. The owner's standing guidance keeps the inbox for lexicon, restricted names and the golden set, so the column and its rule are recorded here and in the PR instead.
+  - **Any verdict can be appealed.** Deep review's `rationale` stays after a human decides, as history. `outcome` appears only on `GET`.
+  - **The taxonomy handler is named `taxonomy`,** so springdoc's operationIds stay unique (`DecisionController.get` is `get`).
+- **Traps:** `jsonPath(...).value(List)` compares badly with a JSON array; use Hamcrest `contains`. Thymeleaf keeps a line break inside a tag's attributes, and it writes `th:classappend` classes after the static attributes. `docs/api/openapi.yaml` was written by hand, emulating SnakeYAML's folding (plain scalars break at the first space past column 80; double-quoted ones split with `\`), because Docker needs approval in headless runs. CI's e2e is the check. A new migration's checksum can be read from `MigrationChecksumTest`'s failure after committing a placeholder line.
+- **Reviews:**
+  - `security-reviewer` round 1: APPROVE, with should-fixes: an appeal rate limit, retention in its own `try`, the PI-column rule. Nits: always blur, a database length check. All done except the inbox item (see Decisions).
+  - `code-reviewer` round 1: CHANGES_REQUIRED. The blocker was no e2e coverage of retention clearing reasons. Should-fixes: two open items for one decision, and the stale plan text. All fixed.
+  - Round 2: both APPROVE. The code reviewer's two doc nits (runbook rate limits, the `appeal` override example) are fixed.
+- **Gate:** `./scripts/verify.sh` passed locally. e2e runs in CI only, because local Docker needs approval in headless runs.
+- **Follow-ups:** in the task file.
+
 ## 2026-09-30: T-038 Latency benchmark and performance gate
 
 - **What:**

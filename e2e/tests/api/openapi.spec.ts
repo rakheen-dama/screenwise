@@ -42,14 +42,16 @@ test.describe("OpenAPI", () => {
     ).toBe(committed);
   });
 
-  test("the document at /v3/api-docs describes the three client calls without a token", async ({ request }) => {
+  test("the document at /v3/api-docs describes the client calls without a token", async ({ request }) => {
     const res = await request.get("/v3/api-docs");
     expect(res.status()).toBe(200);
     const doc = await res.json();
     expect(Object.keys(doc.paths).sort()).toEqual([
       "/v1/decisions/{id}",
+      "/v1/decisions/{id}/appeal",
       "/v1/decisions/{id}/deep-review",
       "/v1/screen",
+      "/v1/taxonomy",
     ]);
     expect(doc.components.securitySchemes.bearer.scheme).toBe("bearer");
     // The client id comes from the token; it must never be documented as something a client sends.

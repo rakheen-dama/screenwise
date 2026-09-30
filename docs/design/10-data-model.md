@@ -15,7 +15,7 @@ Postgres holds all state: lexicons, vocabulary, decisions, reviews, exemplars an
 | `audit_log` | actor, action, entity, before, after, at | Append-only | 1 |
 | `deep_review` | decision_id, provider, model, output (JSONB), verdict, latency_ms | One row per LLM call | 2 |
 | `human_review` | decision_id, reviewer_id, verdict, labels (JSONB), notes, created_at | Several rows when more than one reviewer is required | 2 |
-| `review_queue_item` | decision_id, reason, priority, status, assigned_to | Feeds the admin console | 2 |
+| `review_queue_item` | decision_id, reason, priority, status, assigned_to, appeal_reason | Feeds the admin console | 2 |
 | `model_version` | name, artefact_uri, metrics (JSONB), status | One active per model slot | 3 |
 | `exemplar` | normalised_text, embedding (vector), final_verdict, labels, source_review_id | Indexed with `pgvector` HNSW and `pg_trgm` GIN | 3 |
 
@@ -30,4 +30,5 @@ Postgres holds all state: lexicons, vocabulary, decisions, reviews, exemplars an
 - Policy profiles (T-043): `policy_profile.rules` is the JSON form in section 10; `status` is DRAFT, ACTIVE or RETIRED, and a partial unique index allows one ACTIVE version per name. Triggers refuse any UPDATE of `name`, `version` or `rules`, any DELETE of a row that is not DRAFT, any return to DRAFT, and TRUNCATE, so a version recorded on a decision always means one set of rules. Another trigger writes an `audit_log` row for every insert (with an MD5 of the rules), status change and delete (actor: the connected role), because activation is a database operation in Phase 1. A statement trigger sends `NOTIFY screenwise_versions` on every change. Names match `^[a-z][a-z0-9_-]{0,62}$`. The migration seeds `default`, `strict` and `lenient` at version 1.
 - Lexicon, restricted-name and policy changes publish a Postgres `NOTIFY`; each service instance reloads and swaps its in-memory structures atomically.
 - `decision.original_text` is the field with privacy weight. Retention, and a hashing option after the retention period, are covered in section 14.
-- Decisions are append-only. A later human review never rewrites the original verdict; it adds a row, and the current outcome is derived.
+- Decisions are append-only. A later human review never rewrites the original verdict; it adds a row, and the current outcome is derived. `GET /v1/decisions/{id}` reads the `deep_review` row and the latest `human_review` row, both by `client_id` (section 4, *Current state*, T-035).
+- Appeals (T-035): `review_queue_item.reason` is `DEEP_REVIEW_ESCALATED` or `APPEAL`. An appeal's `appeal_reason` is what the user wrote, handled as screened text, and the retention job clears it once the item is older than the retention period (section 14). A partial unique index allows one OPEN item per `(client_id, decision_id)`, whatever its reason. Deep review and appeals insert with `ON CONFLICT DO NOTHING`, so a repeated or concurrent appeal queues once, and an appeal and an escalation of the same decision share one item. `appeal_reason` is also bounded to 500 characters by a check.

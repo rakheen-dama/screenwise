@@ -17,7 +17,7 @@ import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
 
 /**
- * Applies the per-client rate limits to screening and deep review, after {@link ClientIdFilter} has
+ * Applies the per-client rate limits to screening, deep review and appeals, after {@link ClientIdFilter} has
  * named the client. Calls the security chain refused never get here, so they take no tokens; a
  * call that is later a 400 does, which is what makes probing cost something.
  */
@@ -26,6 +26,7 @@ final class RateLimitFilter extends OncePerRequestFilter {
     private static final PathPattern SCREEN = PathPatternParser.defaultInstance.parse("/v1/screen");
     private static final PathPattern DEEP_REVIEW =
             PathPatternParser.defaultInstance.parse("/v1/decisions/{id}/deep-review");
+    private static final PathPattern APPEAL = PathPatternParser.defaultInstance.parse("/v1/decisions/{id}/appeal");
     private static final String TOO_MANY = """
             {"type":"about:blank","title":"Too Many Requests","status":429,\
             "detail":"Rate limit reached; retry after the Retry-After interval."}""";
@@ -70,6 +71,9 @@ final class RateLimitFilter extends OncePerRequestFilter {
         }
         if (DEEP_REVIEW.matches(path)) {
             return RateLimiter.Kind.DEEP_REVIEW;
+        }
+        if (APPEAL.matches(path)) {
+            return RateLimiter.Kind.APPEAL;
         }
         return null;
     }

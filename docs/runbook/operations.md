@@ -84,7 +84,7 @@ Client calls carry OAuth2 client-credentials JWTs, validated in the process (`sc
 - **Issuer unreachable:** `Token issuer keys unavailable: <class>` at WARN; callers get 401 `invalid_token`, never an allowed call. Cached keys keep working through the outage for up to 50 minutes (ten times the 5-minute cache life); after that every call is 401 until the issuer is back.
 - **401 or 403 for a client that should work:** 401 `invalid_token` is a token the service rejected (expired, wrong issuer or audience, no `client_id` claim, unknown key); the reason is deliberately not in the response, so decode the token and compare with the configuration. 403 `insufficient_scope` is a valid token without the call's scope (`03-api.md`).
 - **Actuator:** only `/actuator/health/liveness` and `/readiness` are open; `info`, `prometheus` and the rest need a token with `screenwise.ops`, so the metrics scraper needs a client-credentials client of its own. Readiness reuses the Postgres extension check for 5 s.
-- **Rate limits** (`screenwise.api.rate-limits`): a token bucket per client for screening and one for deep review, per instance, so N instances allow a client N times the configured rate. `clients.<id>` overrides one client. Over the limit is 429 with `Retry-After`. The limiter holds at most 10,000 buckets; at the cap it drops full ones (which loses nothing) and refuses clients without a bucket if none is full, logging `Rate limiter holds ... active buckets`.
+- **Rate limits** (`screenwise.api.rate-limits`): a token bucket per client for each of screening, deep review and appeals (`appeal`, default a burst of 10 at 1 per second), per instance, so N instances allow a client N times the configured rate. `clients.<id>` overrides one client. Over the limit is 429 with `Retry-After`. The limiter holds at most 10,000 buckets; at the cap it drops full ones (which loses nothing) and refuses clients without a bucket if none is full, logging `Rate limiter holds ... active buckets`.
 - **Body cap** (`screenwise.api.max-request-size`, 8 KB): over it is 413, whether declared in `Content-Length` or found while reading a chunked body. Two neighbours are Tomcat's: `server.max-http-request-header-size` (8 KB; a large JWT lives in a header, and typical ones are 1 to 2 KB) and `server.tomcat.max-swallow-size` (2 MB of a refused body drained before the connection closes; T-039 may lower it).
 
 ## Connection pool
@@ -110,7 +110,7 @@ Review rows (`deep_review`, `human_review`, `review_queue_item`) carry `decision
 
 ## Retention
 
-`RetentionJob` replaces `decision.original_text` with `hmac-sha256:<hex>` once a decision is older than `screenwise.retention.period`, and sets `original_text_hashed_at`; it also clears `client_ref`, which clients may fill with identifiers (ADR 0011). Verdicts, signals and `normalised_text` stay. It is off by default. To turn it on, set:
+`RetentionJob` replaces `decision.original_text` with `hmac-sha256:<hex>` once a decision is older than `screenwise.retention.period`, and sets `original_text_hashed_at`; it also clears `client_ref`, which clients may fill with identifiers (ADR 0011). In the same run it clears `review_queue_item.appeal_reason` on appeals queued before the cutoff (T-035), because that is what a user wrote. Verdicts, signals and `normalised_text` stay, and so do the queue items. It is off by default. To turn it on, set:
 
 - `screenwise.retention.enabled=true`
 - `screenwise.retention.period`, the period the information officer confirmed (for example `365d`); there is no default

@@ -5,7 +5,7 @@
 <header th:replace="~{admin/fragments :: nav}"></header>
 <main>
   <h1>Review queue</h1>
-  <p class="hint">Text marked as severe is blurred; click it to read it.</p>
+  <p class="hint">Text marked as severe, and every appeal reason, is blurred; click it to read it.</p>
   <table>
     <thead>
       <tr><th>Queued</th><th>Client</th><th>Reason</th><th>Text</th><th>Decision</th></tr>
@@ -17,7 +17,11 @@
         <tr th:each="row : ${rows}" th:attr="data-testid=|queue-item-${row.decisionId}|">
           <td th:text="${#temporals.format(row.createdAt, 'yyyy-MM-dd HH:mm:ss', 'UTC')}">time</td>
           <td th:text="${row.clientId}">client</td>
-          <td th:text="${row.reason}">reason</td>
+          <td>
+            <span th:text="${row.reason}" data-testid="queue-reason">reason</span>
+            <!-- An appeal's reason is what a user wrote, and nothing screened it: always blurred. -->
+            <p class="severe" data-testid="appeal-reason" th:if="${row.appealReason != null}" th:text="${row.appealReason}">reason</p>
+          </td>
           <td>
             <span th:if="${row.text != null}" th:text="${row.text}" th:classappend="${row.severe} ? 'severe'"
                   data-testid="queue-text">text</span>

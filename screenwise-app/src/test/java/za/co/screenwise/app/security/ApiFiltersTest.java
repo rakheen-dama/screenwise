@@ -76,7 +76,10 @@ class ApiFiltersTest {
 
     private RateLimitFilter rateLimit(int screen, int deepReview) {
         var limits = new ApiLimitProperties.RateLimits(
-                new TokenBucket.Limit(screen, 1), new TokenBucket.Limit(deepReview, 1), Map.of());
+                new TokenBucket.Limit(screen, 1),
+                new TokenBucket.Limit(deepReview, 1),
+                new TokenBucket.Limit(1, 1),
+                Map.of());
         return new RateLimitFilter(new RateLimiter(limits, now::get, 100));
     }
 
@@ -122,6 +125,17 @@ class ApiFiltersTest {
         call(filter, "POST", path, "client-a");
 
         assertThat(call(filter, "POST", path, "client-a").getStatus()).isEqualTo(429);
+        assertThat(call(filter, "POST", "/v1/screen", "client-a").getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void appealsHaveTheirOwnLimit() throws Exception {
+        var filter = rateLimit(5, 5);
+        String path = "/v1/decisions/0199a7c2-5b1e-7c3a-9f10-2d4e6a8b0c12/appeal";
+        call(filter, "POST", path, "client-a");
+
+        assertThat(call(filter, "POST", path, "client-a").getStatus()).isEqualTo(429);
+        assertThat(call(filter, "POST", path, "client-b").getStatus()).isEqualTo(200);
         assertThat(call(filter, "POST", "/v1/screen", "client-a").getStatus()).isEqualTo(200);
     }
 

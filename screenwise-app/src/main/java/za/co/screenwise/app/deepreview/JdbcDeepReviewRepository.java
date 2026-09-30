@@ -28,9 +28,12 @@ class JdbcDeepReviewRepository implements DeepReviewRepository {
             on conflict (client_id, decision_id) do nothing
             """;
 
+    // review_queue_item_one_open: if the client already appealed the decision, that open item is the
+    // one a reviewer decides, so the escalation queues nothing more.
     private static final String INSERT_QUEUE_ITEM = """
             insert into review_queue_item (id, decision_id, client_id, reason, status)
             values (:id, :decisionId, :clientId, :reason, :status)
+            on conflict (client_id, decision_id) where status = 'OPEN' do nothing
             """;
 
     private final JdbcClient jdbc;

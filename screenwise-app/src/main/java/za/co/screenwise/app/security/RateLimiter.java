@@ -26,7 +26,8 @@ final class RateLimiter {
     /** Kinds of call, each with its own limit. */
     enum Kind {
         SCREEN,
-        DEEP_REVIEW
+        DEEP_REVIEW,
+        APPEAL
     }
 
     private record Key(ClientId client, Kind kind) {}
@@ -95,6 +96,7 @@ final class RateLimiter {
         TokenBucket.Limit chosen = switch (key.kind()) {
             case SCREEN -> override == null ? null : override.screen();
             case DEEP_REVIEW -> override == null ? null : override.deepReview();
+            case APPEAL -> override == null ? null : override.appeal();
         };
         if (chosen != null) {
             return chosen;
@@ -102,6 +104,7 @@ final class RateLimiter {
         return switch (key.kind()) {
             case SCREEN -> limits.screen();
             case DEEP_REVIEW -> limits.deepReview();
+            case APPEAL -> limits.appeal();
         };
     }
 }
