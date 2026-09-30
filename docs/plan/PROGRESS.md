@@ -15,7 +15,7 @@ Newest entry first. One entry per task session. Keep entries short and factual: 
   - **Data:** 25 files, 641,484 tokens indexed (was 103,735).
     - `words-af-hunspell.txt` is reproduced from its pinned dictionary, less 228 lexicon spellings.
     - `places-za-cities.txt` is replaced: 1,026 of its 1,027 tokens are in the GeoNames and OSM lists, and the last is a lexicon spelling.
-    - The T-045 stand-ins are replaced. All 98 tokens of `places-za.txt` are in the place imports. 98 of the 113 in `names-za.txt` are in the Wikidata lists; the other 15 are still listed by other imports, 13 of them also in the owner's name lists.
+    - The T-045 stand-ins are replaced. All 98 tokens of `places-za.txt` are in the place imports. 98 of the 113 in `names-za.txt` are in the Wikidata lists; the other 15 are still listed by other imports, 12 of them also in the owner's name lists.
     - Cross-dataset findings: 326 before, 92 after, none from an import.
   - `scripts/vocab/coverage.sh` prints golden-set coverage by language, aggregates only.
 - **Coverage (curated golden set, 735 items), as merged:**

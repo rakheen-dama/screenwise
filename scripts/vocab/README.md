@@ -49,7 +49,7 @@ A corpus word list keeps a token seen at least `minCount` times, and at most the
 
 - `words-af-hunspell.txt` is **reproduced** by `import-hunspell.sh` from the same LibreOffice dictionary, pinned; the only difference is that the lexicon spellings it held are now left out, so validation reports no findings for it.
 - `places-za-cities.txt` (GeoNames-derived, via two GitHub repositories) is **replaced** by `places-za-geonames.txt`, which holds every one of its tokens except one lexicon spelling.
-- The T-045 stand-ins are **replaced**. `places-za.txt`: all 98 of its tokens are in the GeoNames and OSM lists. `names-za.txt`: 98 of its 113 tokens are in the Wikidata name lists; the other 15 are all still listed by other imports, and 13 of them are also in the owner's `names-first-za.txt` and `names-surnames-za.txt`.
+- The T-045 stand-ins are **replaced**. `places-za.txt`: all 98 of its tokens are in the GeoNames and OSM lists. `names-za.txt`: 98 of its 113 tokens are in the Wikidata name lists; the other 15 are all still listed by other imports, and 12 of them are also in the owner's `names-first-za.txt` and `names-surnames-za.txt`.
 - `places-za-curated.txt`, `places-za-nature.txt`, `names-first-za.txt`, `names-surnames-za.txt`, `words-traps.txt`, `words-staples-groups-2.txt`, `staples-groups.txt` and `words-en-profanitybench.txt` stay: they are not imports of an approved source, and each holds tokens no import has. The owner regenerates the LLM-drafted ones with the generator in `scripts/vocab/local/`, which stays out of git because it holds lexicon spellings (`.gitignore`).
 
 ## Leipzig dropped (owner, 2026-10-01)
