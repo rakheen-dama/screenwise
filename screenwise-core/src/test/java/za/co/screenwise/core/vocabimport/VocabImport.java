@@ -6,9 +6,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import za.co.screenwise.core.testsupport.DataDirectory;
 
 /**
@@ -34,34 +36,53 @@ public final class VocabImport {
         if (args.length < 1 || args.length > 2 || (args.length == 2 && !args[1].equals("--refresh"))) {
             throw new IllegalArgumentException("usage: run.sh <" + String.join("|", ids()) + "|all> [--refresh]");
         }
-        boolean refresh = args.length == 2;
         Path data = DataDirectory.find();
-        Path pinsFile = pinsFile(data);
-        Fetcher fetcher = Fetcher.overHttps(cache());
-        LexiconCollisions lexicon = LexiconCollisions.read(data);
-        for (VocabularySource source : select(args[0])) {
-            Map<String, Pin> pins = new HashMap<>();
+        List<String> log = run(
+                select(args[0]),
+                pinsFile(data),
+                Fetcher.overHttps(cache()),
+                LexiconCollisions.read(data),
+                data.resolve("benign-vocab"),
+                args.length == 2 ? Optional.of(LocalDate.now(ZoneOffset.UTC)) : Optional.empty());
+        log.forEach(System.out::println);
+    }
+
+    /**
+     * Imports each source in turn. With {@code refreshOn}, each of a source's inputs is downloaded
+     * again and re-pinned with that day, and {@code pins.tsv} is rewritten only once the source's
+     * files are written, so the pins never name inputs the committed lists did not come from.
+     */
+    static List<String> run(
+            List<VocabularySource> sources,
+            Path pinsFile,
+            Fetcher fetcher,
+            LexiconCollisions lexicon,
+            Path directory,
+            Optional<LocalDate> refreshOn)
+            throws IOException {
+        List<String> log = new ArrayList<>();
+        for (VocabularySource source : sources) {
+            Pins pins = Pins.parse(Files.readString(pinsFile, StandardCharsets.UTF_8));
+            Map<String, Pin> used = new HashMap<>();
             Map<String, Path> files = new HashMap<>();
             for (String id : source.pins()) {
-                Pin pin = Pins.parse(Files.readString(pinsFile, StandardCharsets.UTF_8))
-                        .get(id);
-                if (refresh) {
-                    pin = fetcher.refresh(pin, LocalDate.now(ZoneOffset.UTC));
-                    Files.writeString(
-                            pinsFile,
-                            Pins.parse(Files.readString(pinsFile, StandardCharsets.UTF_8))
-                                    .with(pin)
-                                    .render(),
-                            StandardCharsets.UTF_8);
+                Pin pin = pins.get(id);
+                if (refreshOn.isPresent()) {
+                    pin = fetcher.refresh(pin, refreshOn.get());
+                    pins = pins.with(pin);
                 }
-                pins.put(id, pin);
+                used.put(id, pin);
                 files.put(id, fetcher.fetch(pin));
             }
-            List<String> log = VocabularyImport.run(
-                    source, new VocabularySource.Inputs(pins, files), lexicon, data.resolve("benign-vocab"));
-            System.out.println(source.id() + ":");
-            log.forEach(line -> System.out.println("  " + line));
+            List<String> written =
+                    VocabularyImport.run(source, new VocabularySource.Inputs(used, files), lexicon, directory);
+            if (refreshOn.isPresent()) {
+                Files.writeString(pinsFile, pins.render(), StandardCharsets.UTF_8);
+            }
+            log.add(source.id() + ":");
+            written.forEach(line -> log.add("  " + line));
         }
+        return log;
     }
 
     static List<String> ids() {
