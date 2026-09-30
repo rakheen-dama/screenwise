@@ -86,8 +86,8 @@ Start-up validates every `screenwise.*` record: a value out of range stops the s
 | `spring.datasource.hikari.connection-timeout` | `SPRING_DATASOURCE_HIKARI_CONNECTIONTIMEOUT` | `3000` (ms) | 1000 to 5000; bounded so a silent database fails calls (ADR 0011) |
 | `spring.datasource.hikari.validation-timeout` | `SPRING_DATASOURCE_HIKARI_VALIDATIONTIMEOUT` | `2000` (ms) | Below `connection-timeout` |
 | `spring.datasource.hikari.data-source-properties.socketTimeout` | — | `15` (s) | 10 to 60; a mixed-case map key, so change it in a file or in the JDBC URL |
-| `server.forward-headers-strategy` | `SERVER_FORWARDHEADERSSTRATEGY` | none; `native` under `prod` | `native` only behind a proxy that overwrites `X-Forwarded-*`; otherwise a client could claim https |
-| `server.tomcat.remoteip.internal-proxies` | `SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES` | private ranges (10/8, 172.16/12, 192.168/16, 169.254/16, 127/8, 100.64/10) | Narrow it to the proxy's addresses when the network holds other hosts |
+| `server.forward-headers-strategy` | `SERVER_FORWARDHEADERSSTRATEGY` | none; `native` under `prod` | `native` only behind a proxy that sets `X-Forwarded-Proto` itself; otherwise a client could claim https |
+| `server.tomcat.remoteip.internal-proxies` | `SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES` | Boot's private ranges, IPv4 and IPv6 (10/8, 172.16/12, 192.168/16, 169.254/16, 127/8, 100.64/10, loopback, link-local and unique-local) | Narrow it to the proxy's addresses when the network holds other hosts |
 | `server.servlet.session.cookie.secure` | `SERVER_SERVLET_SESSION_COOKIE_SECURE` | unset; `true` under `prod` | `true` whenever the console is served over https |
 | `server.max-http-request-header-size` | `SERVER_MAXHTTPREQUESTHEADERSIZE` | `8KB` | 8KB to 16KB; a JWT is typically 1 to 2 KB |
 | `server.tomcat.max-swallow-size` | `SERVER_TOMCAT_MAXSWALLOWSIZE` | `2MB` | 64KB to 2MB; how much of a refused body Tomcat drains |

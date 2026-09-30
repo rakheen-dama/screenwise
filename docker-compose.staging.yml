@@ -36,8 +36,9 @@ services:
       timeout: 3s
       retries: 20
 
-  # Token issuer. A deployment points screenwise.api.auth.* at its own issuer; staging imports the
-  # local realm so the e2e clients get tokens (their secrets are the realm's public local values).
+  # Token issuer, test-only: start-dev with the local realm, whose client secrets are public values
+  # in this repository, so the e2e clients get tokens. Never copy this service into a deployment: a
+  # deployment points screenwise.api.auth.* at its own issuer, with secrets from the secret store.
   keycloak:
     image: quay.io/keycloak/keycloak:26.7.4
     container_name: prof-staging-keycloak

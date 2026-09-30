@@ -2,8 +2,9 @@
 # which sets ROOT and OUT. Call prof_staging_down from the EXIT trap.
 
 # Grype, pinned by digest (v0.119.0-nonroot, 2026-09-17). Nothing updates this pin automatically:
-# Dependabot's docker ecosystem watches the Dockerfile only. Its vulnerability database is
-# downloaded on every run, so the advisories are current even when the scanner is not.
+# Dependabot's docker ecosystem watches the Dockerfile only, so bump it by hand when Boot moves,
+# like the pom's overrides. Its vulnerability database is downloaded on every run, so the
+# advisories are current even when the scanner is not.
 GRYPE_IMAGE="anchore/grype:v0.119.0-nonroot@sha256:946f9705680946f07250059edc4fbdc11c8e948055fe30c99e6f3e239d5e7ab3"
 
 # Fails when the image carries a critical advisory that has a fix: in the base image's packages or
@@ -12,18 +13,25 @@ GRYPE_IMAGE="anchore/grype:v0.119.0-nonroot@sha256:946f9705680946f07250059edc4fb
 scan_image() {
   local image="$1"
   echo "scan: $image with $GRYPE_IMAGE"
-  docker save "$image" -o "$OUT/image.tar"
+  # Outside e2e/output, which CI uploads: the archive is hundreds of MB. Read-only to the scanner.
+  SCAN_DIR="$(mktemp -d)"
+  docker save "$image" -o "$SCAN_DIR/image.tar"
+  chmod -R a+rX "$SCAN_DIR"
   local status=0
-  docker run --rm -v "$OUT:/scan" "$GRYPE_IMAGE" docker-archive:/scan/image.tar \
+  docker run --rm -v "$SCAN_DIR:/scan:ro" "$GRYPE_IMAGE" docker-archive:/scan/image.tar \
     --only-fixed --fail-on critical -o table || status=$?
-  rm -f "$OUT/image.tar"
+  rm -rf "$SCAN_DIR"
   return "$status"
 }
 
 STAGING_COMPOSE=(docker compose -f "$ROOT/docker-compose.staging.yml")
 STAGING_STARTED=""
+SCAN_DIR=""
 
 prof_staging_down() {
+  if [[ -n "$SCAN_DIR" ]]; then
+    rm -rf "$SCAN_DIR"
+  fi
   if [[ -n "$STAGING_STARTED" ]]; then
     if [[ -z "${KEEP_STACK:-}" ]]; then
       "${STAGING_COMPOSE[@]}" stop app >/dev/null 2>&1 || true
