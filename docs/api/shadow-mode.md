@@ -21,6 +21,9 @@ In Phase 1 you call Screenwise on real traffic, but you do not act on its answer
 | 400 | The request is invalid (for example empty text or over 100 characters). The problem detail says which field, never the text | Log the field, not the text |
 | 401 | The token is missing, expired or for another audience | Fetch a new token |
 | 403 | The token lacks the call's scope | Tell us |
+| 406 | The `Accept` header asks for something other than JSON | Send `Accept: application/json` (or none) |
+| 413 | The body is over 8 KB | A fault in your client; a valid request is under 3 KB |
+| 415 | The body is not `application/json` | Send `Content-Type: application/json` |
 | 429 | Over your rate limit | Back off for `Retry-After` |
 | 503 | The service cannot record a decision just now | Back off for `Retry-After` |
 

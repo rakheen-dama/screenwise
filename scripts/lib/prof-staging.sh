@@ -25,7 +25,9 @@ scan_image() {
   return "$status"
 }
 
-STAGING_COMPOSE=(docker compose -f "$ROOT/docker-compose.staging.yml")
+# -p as well as the file's name: a COMPOSE_PROJECT_NAME in the environment would otherwise win, and
+# the teardown's down --volumes could then hit another stack.
+STAGING_COMPOSE=(docker compose -p prof-staging -f "$ROOT/docker-compose.staging.yml")
 STAGING_STARTED=""
 SCAN_DIR=""
 
@@ -74,7 +76,7 @@ prof_staging_up() {
 
 staging_poll() {
   local tries=0
-  until curl -fsS -o /dev/null "http://localhost:8082/actuator/health/$1"; do
+  until curl -fsS --max-time 5 -o /dev/null "http://localhost:8082/actuator/health/$1"; do
     tries=$((tries + 1))
     [[ $tries -lt 90 ]] || staging_failed "$2"
     sleep 2
