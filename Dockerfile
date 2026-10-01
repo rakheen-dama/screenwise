@@ -18,7 +18,7 @@ COPY screenwise-app screenwise-app
 RUN mvn -B -q -pl screenwise-app -am -DskipTests package \
     && cp screenwise-app/target/screenwise-app-*.jar /app.jar
 
-FROM eclipse-temurin:25-jre@sha256:bb036ed6cfdc57e3da7c22634d15f1b840d2caf76183861c80e81ca4b5104abb
+FROM eclipse-temurin:25-jre@sha256:8da0490fa9a3c26867012019565948eef0ee69438f5c75ac28146967bae984b5
 RUN useradd --system --uid 10001 --no-create-home screenwise \
     && apt-get update && apt-get install -y --no-install-recommends wget && rm -rf /var/lib/apt/lists/*
 # /app is created as root, so the app cannot write next to its own jar.
