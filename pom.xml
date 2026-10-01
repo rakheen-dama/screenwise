@@ -47,7 +47,7 @@
     <nullaway.version>0.14.1</nullaway.version>
     <archunit.version>1.5.0</archunit.version>
     <!-- Unicode data for core (ADR 0009): confusable skeletons and the default-ignorable property. Not in the Boot BOM. -->
-    <icu4j.version>77.1</icu4j.version>
+    <icu4j.version>78.3</icu4j.version>
     <!-- 3.x is the line built for Spring Boot 4; the API-only starter (no Swagger UI). -->
     <springdoc.version>3.1.1</springdoc.version>
     <!--
